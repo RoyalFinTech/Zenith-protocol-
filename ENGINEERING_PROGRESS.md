@@ -1340,3 +1340,12 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Branded browser favicon and Apple touch icon now reference `/zenit-logo.png`; the PWA manifest uses `Zenith Protocol` / `Zenith`, standalone display, and the same raster PNG. Build script asserts the PNG and manifest exist and contain the expected brand configuration. The binary PNG could not be directly inspected through the text-only GitHub file fetch, so visual correctness of the exact red 3D artwork remains to be confirmed in the browser/install preview.
 - The live service has no startup errors in captured logs. External HTTP checks for `/` and `/health` could not be completed from this environment (the web fetch endpoint rejected the host); Render `healthCheckPath` is still empty. Keep `/health` configuration as an open operational item.
 - User's screenshot still showed a blank screen before this release. Do not call the issue resolved until a hard-refreshed live browser visibly renders the welcome screen after splash. After that, user can proceed with QR wallet/signature/PIN-to-dashboard acceptance. No production account or financial data was changed.
+
+
+## 2026-11-28 21:35 UTC — Independent splash recovery correction
+
+- Re-inspection of the live `b7144e6` release found a shared-failure dependency: the splash bootstrap hid the splash, then read `localStorage`, and only afterwards dispatched `zenit:splash-ready`. If storage access threw, the router never received its event. The watchdog also armed its timeout only after that same event, so it could remain dormant.
+- Corrected the order: the splash now dispatches route readiness immediately after marking itself complete and does not perform an unnecessary storage read.
+- The independent watchdog now arms a 20-second failsafe immediately when its own script executes, then resets to 15 seconds after splash readiness. A `pageshow` safety arm covers restored browser pages. Existing route-visible/modal guards remain intact.
+- Added regression assertions and production build-contract checks for the independent timer and storage-independent splash signal.
+- This is a code-level root-cause correction, not yet proof of visual recovery. Production deployment, live HTTP checks, and a real browser render must still be verified before the user is asked to test wallet login.
