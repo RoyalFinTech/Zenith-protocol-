@@ -82,10 +82,13 @@ const returningWalletStartupContract = [
   'id="cancelReturningLogin"',
   'backdrop.classList.add("returning-auth-open","open")',
   'async function waitForWalletBridgeReady',
+  'async function waitForReturningLoginReady(timeoutMs=8000)',
+  'window.addEventListener("zenit:app-ready",finish,{once:true})',
+  'function showStartupFallback()',
   'function restorePendingRegistration()',
   'async function handleSplashReady()',
   'window.zenitHasRestoredWalletConnection()',
-  'window.zenitOpenReturningLogin?.()',
+  'window.zenitOpenReturningLogin()',
   'zenitWalletHandoffIssuedAt'
 ];
 const missingReturningWalletStartup = returningWalletStartupContract.filter(fragment => !indexHtml.includes(fragment));
