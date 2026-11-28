@@ -97,6 +97,8 @@ const returningWalletStartupContract = [
   'window.addEventListener("zenit:app-ready",finish,{once:true})',
   '<script id="zenitIndependentStartupRecovery">',
   'startup route did not become visible within 15 seconds',
+  'armIndependentRecovery(20000)',
+  'Dispatch routing readiness before touching optional browser storage',
   'window.addEventListener("unhandledrejection", event =>',
   'window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"))',
   'function showStartupFallback(error)',
