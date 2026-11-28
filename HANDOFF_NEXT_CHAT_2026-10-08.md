@@ -1,3 +1,15 @@
+## 2026-11-28 database-ready checkpoint — read-only checks passed; device acceptance pending
+
+- Supabase project `fukvhfrqafudqwnnuimq` transitioned through `INACTIVE`, `COMING_UP`, and `RESTORING`, and now reports `ACTIVE_HEALTHY` in the latest check on 2026-11-28.
+- Read-only schema inspection confirms the current `app_users`, `wallet_accounts`, `user_sessions`, `pin_challenges`, and `pin_reset_challenges` structures required by the deployed auth routes. Supabase migration history is present through `20261008165004_whatsapp_identity_pin_recovery`.
+- The target member's read-only eligibility summary is: role `Member`; PIN configured; zero failed PIN attempts; no current PIN lock; one verified BNB Smart Chain (chain ID 56) wallet; zero active sessions; zero unexpired/unused PIN challenges. The raw PIN hash and wallet address were not selected or exposed.
+- These checks confirm the DB-side account state is eligible for the returning-wallet PIN flow. They do **not** prove that a real browser/QR wallet can sign, that the PIN request succeeds over the live Render API, or that the dashboard hydrates; the real desktop acceptance test remains outstanding.
+- No SQL writes, migrations, table changes, account updates, wallet rebindings, PIN resets, session creation, challenge creation, or financial/admin record changes were made during these checks.
+- Latest code-bearing commit is `2cb826d35907aa71b47f86345a2440a58a0f1568`; documentation follow-up branch head before this checkpoint is `b1742203124689847bb7ccdb45bc80d3fc2cfccf`. PR #47 remains draft/open/unmerged. Code CI run #1262 passed; documentation follow-up run #1264 is being checked.
+- Next gate: complete the user's real desktop QR-wallet → signature → PIN → dashboard test on the deployed app after this change reaches production. Never request the member's PIN or recovery OTP in chat.
+
+---
+
 ## 2026-11-28 engineering handoff — resume PR #47 / returning wallet → PIN → dashboard
 
 **Start here. Do not restart or redesign the project.** Work in `RoyalFinTech/Zenith-protocol-`, production branch `main`, Render Royal Workspace. Current task is continuation of the returning-wallet authentication regression, not a new auth architecture.
@@ -20,7 +32,7 @@
 - No Supabase restore, database mutation, Render setting/environment change, merge or production deployment was done in this continuation.
 
 ### Immediate next actions
-1. Re-check Supabase `get_project` until status is terminal. If it is `ACTIVE_HEALTHY`, run read-only table/migration/account checks and confirm the member's current wallet binding, PIN-configured status and account eligibility. If it remains `COMING_UP`/becomes `INACTIVE`, stop and ask the operator to authorize restoration; do not trigger restore automatically.
+1. Supabase now reports `ACTIVE_HEALTHY`. The 2026-11-28 read-only schema/migration and target-account checks are complete: Member role, PIN configured, zero failed attempts, no active PIN lock, one verified BNB Smart Chain wallet, zero active sessions and zero unexpired/unused PIN challenges. Proceed to the real desktop QR-wallet acceptance test; do not pause/restore or mutate the database.
 2. Re-check Render service and latest deploy SHA in the correct Royal Workspace. Confirm no unexpected workspace/service drift.
 3. Complete the real desktop QR-wallet acceptance test on BNB Smart Chain: click Connect Registered Wallet; connect/restore the registered wallet; approve the ownership signature; confirm the PIN screen appears; submit a test PIN privately in the app only; verify the server returns a token/session; confirm dashboard data hydrates. Never ask the user to disclose their PIN.
 4. Verify wrong PIN leaves no application session, repeated failures respect backend lock limits, restart/cancel does not produce onboarding, and Forgot PIN/WhatsApp recovery works only when configured. Test recovery cancellation restores the active login/PIN challenge.
