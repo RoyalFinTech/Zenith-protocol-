@@ -1878,7 +1878,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       });
       requestAnimationFrame(()=>$("#pinRecoveryCode")?.focus());
     };
-    requestView();backdrop.classList.add("open");
+    requestView();backdrop.classList.remove("returning-auth-open");backdrop.classList.add("open");
   }
   function openReturningLogin(){
     localStorage.setItem("zenitAuthMode","existing");
