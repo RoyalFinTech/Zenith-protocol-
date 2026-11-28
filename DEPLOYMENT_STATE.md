@@ -904,3 +904,14 @@ The original package lifecycle/admin implementation was already merged into main
 - `/health` route is present in `backend/src/server.ts`, but the Render service's configured `healthCheckPath` remains empty. External HTTP verification was not possible from this environment due DNS resolution failure. This is an outstanding observability/configuration gate, not evidence that the application health route failed.
 - Source checks confirm the returning-member PIN form and Forgot PIN access-help action are present and wired to the backend PIN reset request/verify routes. Actual WhatsApp delivery depends on the configured provider and was not exercised. Actual wallet QR/signature/PIN-to-dashboard acceptance still requires the operator's real device.
 - No production business/member/financial records were modified. Existing npm audit vulnerabilities and oversized frontend chunks are recorded for separate review; no dependency upgrades were applied.
+
+
+## 2026-11-28 18:14 UTC — Current production release
+
+- Current main SHA: `4f321a09547535d74c4723dbd51a3a16c917f74b`.
+- Current Render deployment: `dep-dc5gnhqrlj7c73eg7erg`, status `live`, production bundle commit `d02426bfd39aa9ae4ced533c6921533216105dc9`. This deployment includes current `main` frontend, raster favicon/PWA manifest and production build-contract changes.
+- CI run `46169513031` passed both frontend and backend jobs. Frontend login/trust tests and build passed. Backend lint, full bundle build, admin-provision guard, migration job, unit tests, and integration tests passed.
+- Runtime logs confirm API listening on port 10000 and Render service live; deploy-ended event succeeded.
+- `/health` endpoint exists in source but external HTTP fetch was not possible here; Render `healthCheckPath` remains empty. This remains a configuration/verification task.
+- Blank-screen visual resolution is NOT yet confirmed: startup fallback is hardened and tested statically, but the user's browser must confirm welcome/onboarding renders after splash. Do not tell user the visual bug is definitively fixed until that check.
+- PWA manifest now identifies Zenith Protocol and references `/zenit-logo.png` as its install icon; browser favicon and Apple touch icon use the same PNG. Confirm exact icon appearance after hard refresh and in the browser's install UI.
