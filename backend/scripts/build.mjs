@@ -30,6 +30,8 @@ if (!existsSync(builtIndex)) {
   throw new Error('Frontend build did not produce frontend/dist/index.html');
 }
 
+// Release gate refreshed 2026-11-28: rebuild against the current main tree so the
+// guarded splash recovery, browser favicon, and installable PWA manifest ship together.
 // The production frontend keeps the matrix UI in the existing index.html.
 // Preserve that UI, but correct the binary-tree indexing before the bundled
 // artifact is served. The root "YOU" is outside the numbered matrix nodes:
