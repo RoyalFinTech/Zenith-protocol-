@@ -99,6 +99,7 @@ assert.match(html, /function openPinRecoveryModal\(onCancel\)/);
 assert.match(html, /data-pin-recovery-cancel/);
 assert.match(html, /if\(typeof onCancel==="function"\)\{onCancel\(\);return;\}/);
 assert.match(html, /openPinRecoveryModal\(\(\)=>window\.dispatchEvent\(new CustomEvent\("zenit:pin-required",\{detail\}\)\)\)/);
+assert.match(html, /openPinRecoveryModal\(\(\)=>window\.zenitOpenReturningLogin\?\.\(\)\)/);
 assert.ok(html.includes(String.raw`if(!/^\d{4}$/.test(pin))`), "A normal four-digit PIN must pass the returning-login front-end validation.");
 assert.match(html, /VERIFY PIN & OPEN DASHBOARD/);
 assert.match(html, /CREATE PIN & OPEN DASHBOARD/);
