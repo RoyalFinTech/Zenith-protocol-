@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d0f">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" href="/zenit-logo.png?v=zenit-brand-20261128">
+  <link rel="apple-touch-icon" href="/zenit-logo.png?v=zenit-brand-20261128">
   <link rel="manifest" href="/manifest.webmanifest">
   <title>ZENIT PROTOCOL · Digital Wealth Network</title>
   <style>
@@ -1727,12 +1729,22 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         timer=setTimeout(finish,timeoutMs);
       });
     }
-    function showStartupFallback(){
-      document.getElementById("onboarding")?.classList.remove("hidden-screen");
-      document.getElementById("registrationScreen")?.classList.add("hidden-screen");
-      document.getElementById("appShell")?.classList.add("hidden");
-      finishSplash();
-      console.error("ZENIT startup routing: returning-login controller did not become ready");
+    function showStartupFallback(error){
+      // This function is deliberately self-contained: it can run when any later
+      // startup controller failed before its own initialisation completed.
+      const splash=document.getElementById("splash");
+      const onboarding=document.getElementById("onboarding");
+      const registration=document.getElementById("registrationScreen");
+      const appShell=document.getElementById("appShell");
+      if(splash){splash.classList.add("done");splash.setAttribute("aria-hidden","true");}
+      if(onboarding){onboarding.classList.remove("hidden-screen");onboarding.setAttribute("aria-hidden","false");}
+      registration?.classList.add("hidden-screen");
+      appShell?.classList.add("hidden");
+      document.body?.classList.remove("startup-pending");
+      console.error("ZENIT startup routing recovered to the welcome screen",error||"returning-login controller did not become ready");
+    }
+    function runSplashRouter(){
+      void handleSplashReady().catch(error=>showStartupFallback(error));
     }
     function restorePendingRegistration(){
       const token=localStorage.getItem("zenitWalletHandoffToken")||"";
@@ -1808,8 +1820,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       document.getElementById("onboarding")?.classList.remove("hidden-screen");
       finishSplash();
     }
-        window.addEventListener("zenit:splash-ready", handleSplashReady, { once: true });
-    if(window.__zenitSplashReady) void handleSplashReady();
+        window.addEventListener("zenit:splash-ready", runSplashRouter, { once: true });
+    if(window.__zenitSplashReady) runSplashRouter();
   </script>
 <script id="zenitRegistrationQaController">
 (() => {
