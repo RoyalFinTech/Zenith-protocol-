@@ -161,3 +161,15 @@ assert.match(html, /document\.getElementById\(returnTarget\)\?\.classList\.remov
 assert.match(html, /backdrop\.classList\.add\("returning-auth-open","open"\)/);
 assert.match(walletBridge, /if \(pinChallengePending \|\| localStorage\.getItem\('zenitPinChallenge'\)\) return false/);
 console.log('✓ returning-wallet route, PIN handoff and modal cancel regressions passed');
+
+
+// Splash startup must always have a self-contained visible recovery path.
+assert.match(html, /function showStartupFallback\(error\)/);
+assert.match(html, /splash\.classList\.add\("done"\)/);
+assert.match(html, /onboarding\.classList\.remove\("hidden-screen"\)/);
+assert.match(html, /function runSplashRouter\(\)/);
+assert.match(html, /handleSplashReady\(\)\.catch\(error=>showStartupFallback\(error\)\)/);
+assert.match(html, /window\.addEventListener\("zenit:splash-ready", runSplashRouter, \{ once: true \}\)/);
+assert.match(html, /rel="icon" type="image\/png" href="\/zenit-logo\.png/);
+assert.match(html, /rel="apple-touch-icon" href="\/zenit-logo\.png/);
+console.log('✓ startup exception recovery and raster brand icon checks passed');
