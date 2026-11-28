@@ -96,6 +96,8 @@ const returningWalletStartupContract = [
   'async function waitForReturningLoginReady(timeoutMs=8000)',
   'window.addEventListener("zenit:app-ready",finish,{once:true})',
   '<script id="zenitIndependentStartupRecovery">',
+  '<section class="onboarding" id="onboarding" aria-label="Zenit Protocol introduction">',
+  'if (visible(onboarding)) {',
   'startup route did not become visible within 15 seconds',
   'armIndependentRecovery(20000)',
   'Dispatch routing readiness before touching optional browser storage',
