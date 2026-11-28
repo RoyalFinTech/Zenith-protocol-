@@ -1,3 +1,18 @@
+## 2026-11-28 — PR #47 merged and authentication fix deployed
+
+- PR #47, `fix(auth): keep returning wallet login on PIN handoff`, was squash-merged into `main` as `d2ad0a3b1d59450c6b77cbaf3809afd21b845efe`.
+- GitHub Actions passed on the exact PR head `2ed118c0496430e150c1c192e953ef61bf33020d`: push run #1265 and pull-request run #1266 both completed successfully (frontend build/login/trust UI tests and backend lint, production build, migrations, unit and PostgreSQL integration tests).
+- Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` deployed that merge commit successfully. Deploy `dep-dc59eb0473hc73afrdk0` reached status `live` on 2026-11-28 08:58:28 UTC. Render recorded `build_ended` with `buildStatus=succeeded`, `deploy_ended` with `deployStatus=succeeded`, and the new instance logged `Zenit API listening on 0.0.0.0:10000`.
+- Production still uses the existing service configuration: branch `main`, root directory `backend`, build `npm ci && npm run build`, start `npm start`, auto-deploy on commit. No Render environment variables/secrets or unrelated settings were changed.
+- Supabase project `fukvhfrqafudqwnnuimq` is `ACTIVE_HEALTHY`. Read-only preflight confirmed the target member has role `Member`, a PIN configured, zero failed PIN attempts, no current PIN lock, one verified BNB Smart Chain wallet (chain ID 56), no active session and no active PIN challenge. The PIN hash and wallet address were not read.
+- Source/backend contract: for an existing member the signed-wallet endpoint produces a PIN challenge without issuing a session; the front-end then shows the four-digit PIN entry and posts to `/api/auth/pin/verify`. Only an accepted PIN creates the authenticated session and opens the dashboard. The PIN-screen Forgot PIN link reuses the existing WhatsApp recovery flow; cancel restores the screen/challenge that initiated recovery. First-time PIN setup does not show Forgot PIN.
+- **Still outstanding:** actual user-device acceptance of desktop QR wallet connection → ownership signature → PIN field → valid PIN → dashboard hydration. CI, DB preflight and Render startup are green, but they do not prove the browser-wallet interaction or actual WhatsApp OTP delivery. The user's PIN/recovery code must never be shared in chat.
+- External HTTP probes of `/health` and `/config/public` could not resolve the Render hostname from this environment. Do not claim those endpoints were HTTP-verified. Render's health-check path remains blank although the repo has a `/health` endpoint; no unrelated service-setting change was made.
+- The Render build repeated an existing dependency audit result of 9 npm vulnerabilities (3 moderate, 3 high, 3 critical) and a Vite large-chunk warning (>500 kB). No forced dependency upgrades were applied in this auth release.
+- This section supersedes earlier statements below that PR #47 was draft/unmerged or that the feature deployment was pending. Historical entries are retained as an audit trail.
+
+---
+
 ## 2026-11-28 database-ready checkpoint — read-only checks passed; device acceptance pending
 
 - Supabase project `fukvhfrqafudqwnnuimq` transitioned through `INACTIVE`, `COMING_UP`, and `RESTORING`, and now reports `ACTIVE_HEALTHY` in the latest check on 2026-11-28.
