@@ -1,3 +1,36 @@
+## 2026-11-28 engineering handoff — resume PR #47 / returning wallet → PIN → dashboard
+
+**Start here. Do not restart or redesign the project.** Work in `RoyalFinTech/Zenith-protocol-`, production branch `main`, Render Royal Workspace. Current task is continuation of the returning-wallet authentication regression, not a new auth architecture.
+
+### Current branch and changes
+- PR #47: https://github.com/RoyalFinTech/Zenith-protocol-/pull/47
+- Branch: `fix/returning-wallet-pin-route-modal-cancel-20261104`
+- Latest code head: `2cb826d35907aa71b47f86345a2440a58a0f1568`
+- PR is open and draft, not merged. CI PR run #1262 passed: https://github.com/RoyalFinTech/Zenith-protocol-/actions/runs/46127604130.
+- Source files changed in PR #47: `backend/scripts/build.mjs`, `frontend/index.html`, `frontend/src/wallet-bridge.ts`, `frontend/tests/login-wiring.test.mjs`.
+- It prevents splash/onboarding from overriding returning-wallet routing, hides onboarding behind wallet selection, restores the returning login screen if the selector/signature flow is cancelled or incomplete, stops wallet polling when the server issues a PIN challenge, and provides an accessible cancel control on the pre-PIN returning-member panel.
+- The four-digit PIN input is on the post-signature PIN challenge view (not on the first screen in the screenshot). That view submits to `/api/auth/pin/verify`; a session token is stored and the dashboard is opened only after backend verification succeeds. The wallet-signature route `/api/auth/verify` does not issue a returning-member session; it creates a PIN challenge without a token. `/api/auth/pin/setup` is only for accounts without an existing PIN and refuses to overwrite an existing PIN.
+- Forgot PIN is now also visible on the PIN challenge view when the returning account already has a PIN. It calls the existing WhatsApp recovery flow, not a new shortcut. Cancelling recovery restores the same PIN challenge; on the earlier returning-member access screen, cancelling recovery restores the access screen. A wallet-only signature never bypasses PIN. PIN and recovery codes must never be asked for in chat.
+- First-time account with no PIN sees CREATE PIN; it does not see Forgot PIN. Biometrics/passkeys remain disabled; do not re-add without a separate user request.
+
+### Live infrastructure — read again before changes
+- Render service `srv-dajmafdg1s2s73ba8k5g`, https://zenith-protocol-qvfe.onrender.com, Royal Workspace ID `tea-dadvf02d0e5s73eha320`, tracks `main`. Latest recorded live deploy is `dep-dbll4hflk1mc73ce0fe0` on runtime SHA `a3a302b78433bbd3c40e5fbb3ca7abb51b4cf5a0`; PR #47 has not been deployed. Recent startup logs show the API listening on port 10000, but no HTTP/auth acceptance was confirmed.
+- Render config: root directory `backend`; build `npm ci && npm run build`; start `npm start`; auto deploy on commit; health-check path remains blank although `/health` exists in repo. Do not change unrelated settings.
+- Supabase project `fukvhfrqafudqwnnuimq` was `INACTIVE` and then `COMING_UP` in latest reads on 2026-11-28. It has not yet been confirmed `ACTIVE_HEALTHY`. Do not attempt SQL/read-only table queries until status is `ACTIVE_HEALTHY`. The 2026-11-04 account and PIN-hash observations are historical and must be rechecked; no current account status is established.
+- No Supabase restore, database mutation, Render setting/environment change, merge or production deployment was done in this continuation.
+
+### Immediate next actions
+1. Re-check Supabase `get_project` until status is terminal. If it is `ACTIVE_HEALTHY`, run read-only table/migration/account checks and confirm the member's current wallet binding, PIN-configured status and account eligibility. If it remains `COMING_UP`/becomes `INACTIVE`, stop and ask the operator to authorize restoration; do not trigger restore automatically.
+2. Re-check Render service and latest deploy SHA in the correct Royal Workspace. Confirm no unexpected workspace/service drift.
+3. Complete the real desktop QR-wallet acceptance test on BNB Smart Chain: click Connect Registered Wallet; connect/restore the registered wallet; approve the ownership signature; confirm the PIN screen appears; submit a test PIN privately in the app only; verify the server returns a token/session; confirm dashboard data hydrates. Never ask the user to disclose their PIN.
+4. Verify wrong PIN leaves no application session, repeated failures respect backend lock limits, restart/cancel does not produce onboarding, and Forgot PIN/WhatsApp recovery works only when configured. Test recovery cancellation restores the active login/PIN challenge.
+5. Once production DB and live-device acceptance are green, mark PR #47 ready, merge using the repo's permitted method, then monitor Render until deploy is `live`; verify deployed SHA, startup logs, and public `/health` and `/config/public` responses. Update these docs after the gate.
+6. Continue other engineering TODOs from existing sections below only after the auth release gate; preserve financial/account records and don't do unrelated production mutation.
+
+**Important:** GitHub Actions passing is not production acceptance. The branch is not live. Don't claim deployment or wallet → PIN → dashboard success until the real checks above are complete.
+
+---
+
 ## 2026-11-04 release — PIN-only returning login and registration without email verification (MERGED)
 
 - User-authorized PR #46 was squash-merged into `main`. Merge commit: `283bc07517a75a08b9e7cb915e3177a43f061730`.

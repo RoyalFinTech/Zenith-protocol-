@@ -1,3 +1,17 @@
+## 2026-11-28 production and release status — PR #47 not merged/deployed
+
+- Render workspace: Royal's Workspace (`tea-dadvf02d0e5s73eha320`).
+- Production web service: `Zenith-protocol-`, ID `srv-dajmafdg1s2s73ba8k5g`, URL https://zenith-protocol-qvfe.onrender.com. It tracks `main`, has `rootDir=backend`, build `npm ci && npm run build`, start `npm start`, and auto-deploys commits.
+- Latest live deploy verified: `dep-dbll4hflk1mc73ce0fe0`, status `live`, deployed runtime SHA `a3a302b78433bbd3c40e5fbb3ca7abb51b4cf5a0` (2026-11-04). Main is now at docs-only SHA `2cf1c7324e10d8be99cd48bc968cd42d54940f3b`, whose parent is the deployed runtime SHA. A Render process restart on 2026-11-27 produced the startup line `Zenit API listening on 0.0.0.0:10000`; a restart is not a deployment of the current feature branch.
+- PR #47, branch `fix/returning-wallet-pin-route-modal-cancel-20261104`, head `2cb826d35907aa71b47f86345a2440a58a0f1568`, remains open/draft/unmerged. There is no matching Render deployment. The PR is intentionally not promoted until production database readiness and real-wallet acceptance can be verified.
+- Latest GitHub Actions PR run #1262 passed on the PR head: https://github.com/RoyalFinTech/Zenith-protocol-/actions/runs/46127604130. CI tests use isolated CI PostgreSQL and prove the source/build/test contract; they do not prove production Supabase connectivity or actual phone-wallet behaviour.
+- Supabase project `fukvhfrqafudqwnnuimq`, region `eu-west-1`, reported `COMING_UP` on 2026-11-28 (previous read: `INACTIVE`). The management status is not `ACTIVE_HEALTHY`; do not run DB queries or claim account readiness until a fresh `get_project` says `ACTIVE_HEALTHY`. No restore/pause action or SQL mutation was issued here. Once healthy, inspect current schema/migration state and current account eligibility read-only before live acceptance.
+- Health-check configuration drift remains: Render `healthCheckPath` is blank while repository `render.yaml` expects `/health`. No service setting was changed. Direct public HTTP checks of the Render app/health/config endpoints were not confirmed from this session; startup logs alone are not a health-check acceptance.
+- No production deploy was triggered; no Render environment variables/secrets/configuration or Supabase schema, migrations, user/account/PIN/session, wallet, membership, ledger, financial, or admin data was changed.
+- Next release sequence: confirm Supabase becomes `ACTIVE_HEALTHY`; perform read-only database and real-device wallet-signature → PIN verify → dashboard acceptance; confirm recovery behavior without collecting the user's PIN/OTP; merge the tested PR; monitor Render until its new deploy status is `live`; verify the actual deployed SHA and runtime logs, then run public `/health` and `/config/public` requests.
+
+---
+
 ## 2026-11-04 release — PIN-only returning login and registration without email verification (MERGED)
 
 - User-authorized PR #46 was squash-merged into `main`. Merge commit: `283bc07517a75a08b9e7cb915e3177a43f061730`.
