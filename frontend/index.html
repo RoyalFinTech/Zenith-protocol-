@@ -924,10 +924,9 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         ready=true;
         window.__zenitSplashReady=true;
         document.getElementById("splash")?.classList.add("done");
-        const hasSession=Boolean(localStorage.getItem("zenitToken"));
-        // Routing is asynchronous: let handleSplashReady decide between session,
-        // in-progress registration, returning-wallet access, and first-time onboarding.
-        void hasSession;
+        // Dispatch routing readiness before touching optional browser storage.
+        // Storage can be blocked by privacy settings; it must never strand the app
+        // after the splash has already been hidden.
         window.dispatchEvent(new CustomEvent("zenit:splash-ready"));
       }
       function tick(){
@@ -987,13 +986,17 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         if (routeResolved) return;
         setTimeout(() => revealWelcome(event.reason?.message || String(event.reason || "unhandled promise rejection")), 0);
       });
-      window.addEventListener("zenit:splash-ready", () => {
+      const armIndependentRecovery = (delay = 15000) => {
         clearTimeout(recoveryTimer);
-        recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within 15 seconds"), 15000);
+        recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within 15 seconds"), delay);
+      };
+      // Arm immediately, not only after the splash event. If the splash bootstrap
+      // itself throws (for example, blocked localStorage), recovery still runs.
+      armIndependentRecovery(20000);
+      window.addEventListener("zenit:splash-ready", () => armIndependentRecovery(15000), { once: true });
+      window.addEventListener("pageshow", () => {
+        if (!routeResolved && !window.__zenitSplashReady) armIndependentRecovery(20000);
       }, { once: true });
-      if (window.__zenitSplashReady) {
-        recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within 15 seconds"), 15000);
-      }
     })();
   </script>
 
