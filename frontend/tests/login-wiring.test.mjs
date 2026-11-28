@@ -18,7 +18,7 @@ assert.match(html, /async function waitForReturningLoginReady\(timeoutMs=8000\)/
 assert.match(html, /window\.addEventListener\("zenit:app-ready",finish,\{once:true\}\)/);
 assert.match(html, /if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}/);
 assert.match(html, /window\.zenitOpenReturningLogin\(\);/);
-assert.match(html, /function showStartupFallback\(\)/);
+assert.match(html, /function showStartupFallback\(error\)/);
 
 assert.match(html, /const hadOrphanedPinChallenge=Boolean\(localStorage\.getItem\("zenitPinChallenge"\)\)/);
 assert.match(html, /if\(hadOrphanedPinChallenge\)\{\s*localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);\s*\}/);
