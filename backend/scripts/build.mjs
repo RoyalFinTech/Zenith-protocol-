@@ -37,6 +37,15 @@ if (!existsSync(builtIndex)) {
 const indexHtml = readFileSync(builtIndex, 'utf8');
 const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-bridge.ts'), 'utf8');
 
+const pwaManifestPath = path.join(frontendDir, 'public', 'manifest.webmanifest');
+const rasterBrandIconPath = path.join(frontendDir, 'public', 'zenit-logo.png');
+if (!existsSync(pwaManifestPath) || !existsSync(rasterBrandIconPath)) {
+  throw new Error('PWA branding contract failed: raster ZENIT logo and web manifest must be bundled');
+}
+const pwaManifest = readFileSync(pwaManifestPath, 'utf8');
+if (!pwaManifest.includes('"name": "Zenith Protocol"') || !pwaManifest.includes('"short_name": "Zenith"') || !pwaManifest.includes('/zenit-logo.png')) {
+  throw new Error('PWA branding contract failed: install name and raster app icon must use Zenith Protocol branding');
+}
 const financialHeroPath = path.join(frontendDir, 'public', 'zenit-financial-workspace.svg');
 if (!existsSync(financialHeroPath)) {
   throw new Error('Onboarding artwork contract failed: local financial workspace asset is missing');
