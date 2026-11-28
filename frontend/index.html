@@ -1761,12 +1761,26 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         localStorage.removeItem("zenitPendingRegistrationEmail");
         localStorage.setItem("zenitAuthMode","existing");
       }
-      // A PIN challenge may have opened before splash readiness. Never replace it with onboarding.
-      if(localStorage.getItem("zenitPinChallenge")){finishSplash();return;}
+      // A challenge ID is only a browser-side pointer, not a resumable authenticated session.
+      // After a reload its PIN modal no longer exists, so clear the orphaned pointer and
+      // restore the returning-member login instead of dismissing the splash into a blank page.
+      const hadOrphanedPinChallenge=Boolean(localStorage.getItem("zenitPinChallenge"));
+      if(hadOrphanedPinChallenge){
+        localStorage.removeItem("zenitPinChallenge");
+        localStorage.setItem("zenitAuthMode","existing");
+      }
+      // If the member was already in the returning-login flow, keep that route on reload
+      // even when the wallet provider has not restored its connection yet.
+      if(localStorage.getItem("zenitAuthMode")==="existing"){
+        await waitForWalletBridgeReady();
+        window.zenitOpenReturningLogin?.();
+        finishSplash();
+        return;
+      }
       try{
         if(await waitForWalletBridgeReady()&&await window.zenitHasRestoredWalletConnection()){
           localStorage.setItem("zenitAuthMode","existing");
-          if(!localStorage.getItem("zenitPinChallenge"))window.zenitOpenReturningLogin?.();
+          window.zenitOpenReturningLogin?.();
           finishSplash();
           return;
         }
