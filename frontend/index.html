@@ -1954,7 +1954,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         if(button&&backdrop.classList.contains("open")){button.disabled=false;button.removeAttribute("aria-busy");}
       }
     });
-    $("#forgotPinAccess")?.addEventListener("click",()=>openPinRecoveryModal());
+    $("#forgotPinAccess")?.addEventListener("click",()=>openPinRecoveryModal(()=>window.zenitOpenReturningLogin?.()));
     void checkExisting();
   }
   window.zenitOpenReturningLogin=openReturningLogin;
