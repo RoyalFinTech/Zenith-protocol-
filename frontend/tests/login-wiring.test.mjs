@@ -22,7 +22,7 @@ assert.match(html, /function showStartupFallback\(\)/);
 
 assert.match(html, /const hadOrphanedPinChallenge=Boolean\(localStorage\.getItem\("zenitPinChallenge"\)\)/);
 assert.match(html, /if\(hadOrphanedPinChallenge\)\{\s*localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);\s*\}/);
-assert.match(html, /if\(localStorage\.getItem\("zenitAuthMode"\)==="existing"\)\{\s*await waitForWalletBridgeReady\(\);\s*window\.zenitOpenReturningLogin\?\.\(\);\s*finishSplash\(\);\s*return;\s*\}/);
+assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{\s*await waitForWalletBridgeReady\(\);\s*if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}\s*window\.zenitOpenReturningLogin\(\);\s*finishSplash\(\);\s*return;\s*\}/);
 assert.doesNotMatch(html, /if\(localStorage\.getItem\("zenitPinChallenge"\)\)\{finishSplash\(\);return;\}/);
 
 assert.doesNotMatch(html, /SPLASH_DURATION\s*=\s*8000/);
