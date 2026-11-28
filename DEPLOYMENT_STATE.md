@@ -894,3 +894,13 @@ The original package lifecycle/admin implementation was already merged into main
 - The first post-merge Render check confirmed the production service still serves `9cb8a0be828ae89cf63bb939641148d0e94e9f4e`. Render service rootDir is `backend`; PR #49 changed only `frontend/index.html` and its regression test, so the service's root-directory auto-deploy filter did not start a build.
 - Updated `backend/scripts/build.mjs` deployment contract to require the new returning-login readiness guard, app-ready signal, fallback, and direct controller invocation. This backend-root change is intended to trigger Render's normal auto-deploy and ensures the build rejects stale frontend routing.
 - Do not ask operator to test until Render deploy SHA equals the latest main SHA and the production health endpoint is confirmed. Then perform real-device QR wallet + ownership signature + PIN challenge + backend PIN verification + dashboard acceptance. Never bypass PIN or alter production member/financial records during QA.
+
+
+## 2026-11-28 — Production deployment verification
+
+- Latest production SHA: `47c571fe479caa290d4d3fd0e32a4bed293646d2` (`main`). Render deployment `dep-dc5giu8473hc73angrpg` status: `live`; build and deploy end events both report success.
+- GitHub Actions run `46168463147`: backend and frontend jobs both concluded `success`. This includes frontend login/trust UI tests, backend lint/build/unit tests/integration tests, and the migration job.
+- Render app startup log confirms `Zenit API listening on 0.0.0.0:10000` and Render reports `Your service is live`.
+- `/health` route is present in `backend/src/server.ts`, but the Render service's configured `healthCheckPath` remains empty. External HTTP verification was not possible from this environment due DNS resolution failure. This is an outstanding observability/configuration gate, not evidence that the application health route failed.
+- Source checks confirm the returning-member PIN form and Forgot PIN access-help action are present and wired to the backend PIN reset request/verify routes. Actual WhatsApp delivery depends on the configured provider and was not exercised. Actual wallet QR/signature/PIN-to-dashboard acceptance still requires the operator's real device.
+- No production business/member/financial records were modified. Existing npm audit vulnerabilities and oversized frontend chunks are recorded for separate review; no dependency upgrades were applied.
