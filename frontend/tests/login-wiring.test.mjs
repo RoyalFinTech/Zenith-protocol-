@@ -173,3 +173,13 @@ assert.match(html, /window\.addEventListener\("zenit:splash-ready", runSplashRou
 assert.match(html, /rel="icon" type="image\/png" href="\/zenit-logo\.png/);
 assert.match(html, /rel="apple-touch-icon" href="\/zenit-logo\.png/);
 console.log('✓ startup exception recovery and raster brand icon checks passed');
+
+
+// The splash watchdog must execute independently of the monolithic app controller.
+assert.match(html, /<script id="zenitIndependentStartupRecovery">/);
+assert.match(html, /window\.addEventListener\("error", event =>/);
+assert.match(html, /window\.addEventListener\("unhandledrejection", event =>/);
+assert.match(html, /startup route did not become visible within 15 seconds/);
+assert.match(html, /window\.dispatchEvent\(new CustomEvent\("zenit:startup-route-ready"\)\)/);
+assert.match(html, /if \(visible\(onboarding\) \|\| visible\(registration\) \|\| visible\(appShell\) \|\| backdrop\?\.classList\.contains\("open"\)\)/);
+console.log('✓ independent watchdog covers blank-screen startup failures');
