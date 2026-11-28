@@ -241,6 +241,18 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
       const challenge = await database.pool.query('select id from pin_challenges where id=$1 and user_id=$2 and used_at is null', [data.challengeId, userId]);
       expect(challenge.rows).toHaveLength(1);
+      const wrongPin = await request('/api/auth/pin/verify', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ challengeId: data.challengeId, pin: '0000' })
+      });
+      expect(wrongPin.status).toBe(401);
+      expect((await wrongPin.json() as { token?: string }).token).toBeUndefined();
+      const afterWrongPin = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
+      expect(afterWrongPin.rows[0]?.count).toBe(before.rows[0]?.count);
+      const unconsumed = await database.pool.query('select id from pin_challenges where id=$1 and user_id=$2 and used_at is null', [data.challengeId, userId]);
+      expect(unconsumed.rows).toHaveLength(1);
+
       const verified = await request('/api/auth/pin/verify', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
