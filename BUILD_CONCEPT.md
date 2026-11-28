@@ -1,3 +1,28 @@
+## 2026-11-28 database-ready checkpoint — read-only checks passed; device acceptance pending
+
+- Supabase project `fukvhfrqafudqwnnuimq` transitioned through `INACTIVE`, `COMING_UP`, and `RESTORING`, and now reports `ACTIVE_HEALTHY` in the latest check on 2026-11-28.
+- Read-only schema inspection confirms the current `app_users`, `wallet_accounts`, `user_sessions`, `pin_challenges`, and `pin_reset_challenges` structures required by the deployed auth routes. Supabase migration history is present through `20261008165004_whatsapp_identity_pin_recovery`.
+- The target member's read-only eligibility summary is: role `Member`; PIN configured; zero failed PIN attempts; no current PIN lock; one verified BNB Smart Chain (chain ID 56) wallet; zero active sessions; zero unexpired/unused PIN challenges. The raw PIN hash and wallet address were not selected or exposed.
+- These checks confirm the DB-side account state is eligible for the returning-wallet PIN flow. They do **not** prove that a real browser/QR wallet can sign, that the PIN request succeeds over the live Render API, or that the dashboard hydrates; the real desktop acceptance test remains outstanding.
+- No SQL writes, migrations, table changes, account updates, wallet rebindings, PIN resets, session creation, challenge creation, or financial/admin record changes were made during these checks.
+- Latest code-bearing commit is `2cb826d35907aa71b47f86345a2440a58a0f1568`; documentation follow-up branch head before this checkpoint is `b1742203124689847bb7ccdb45bc80d3fc2cfccf`. PR #47 remains draft/open/unmerged. Code CI run #1262 passed; documentation follow-up run #1264 is being checked.
+- Next gate: complete the user's real desktop QR-wallet → signature → PIN → dashboard test on the deployed app after this change reaches production. Never request the member's PIN or recovery OTP in chat.
+
+---
+
+## 2026-11-28 authentication acceptance contract — continuation
+
+- For a registered member, wallet ownership and PIN verification are distinct gates. The frontend must not issue a dashboard session after wallet connection or signature alone.
+- Backend `POST /api/auth/verify` validates the nonce/signature and creates a one-time PIN challenge for a returning member, returning no token. The frontend PIN view accepts exactly four digits and calls `POST /api/auth/pin/verify`. That route validates the challenge and stored PIN hash, consumes the challenge, and creates the authenticated session. Only then may the UI store the token, load `/api/me`, and reveal the dashboard.
+- For a member with no stored PIN, the challenge directs to first-time `/api/auth/pin/setup`; setup must reject an account that already has a PIN. The Forgot PIN action appears only for returning accounts that already have a PIN; it reuses the existing WhatsApp recovery mechanism.
+- The first returning-member screen (connect-wallet state) is deliberately pre-PIN. It should show the PIN field only after the connected wallet has signed and the backend has issued the challenge. This avoids accepting a PIN before wallet ownership is established.
+- Closing a recovery attempt must restore the screen from which recovery started. The pre-PIN login panel can be cancelled; the PIN-required state cannot be dismissed to gain access. Restart-wallet-verification may request a new challenge, but cannot create a session.
+- PR #47 adds routing/modal safeguards and the recovery affordance; it remains draft/unmerged/unreleased as of 2026-11-28. Current production authentication remains the last deployed code on `main` until PR #47 is merged and Render reports the corresponding deploy `live`.
+- Production acceptance is currently blocked by Supabase project `fukvhfrqafudqwnnuimq` reporting `COMING_UP` (not `ACTIVE_HEALTHY`) as of 2026-11-28. The account state and wallet-to-dashboard flow must be reverified against the live database and actual device after the database becomes healthy.
+- CI PR run #1262 passed on head `2cb826d35907aa71b47f86345a2440a58a0f1568`; it is not a substitute for production database/device acceptance.
+
+---
+
 ## 2026-11-04 release — PIN-only returning login and registration without email verification (MERGED)
 
 - User-authorized PR #46 was squash-merged into `main`. Merge commit: `283bc07517a75a08b9e7cb915e3177a43f061730`.

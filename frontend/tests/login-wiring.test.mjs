@@ -94,6 +94,12 @@ assert.match(html, /Checking whether your registered wallet is already connected
 assert.match(html, /void checkExisting\(\)/);
 assert.match(html, /RETRY WALLET SIGN-IN/);
 assert.match(html, /id="loginPinSubmit"/);
+assert.match(html, /id="forgotPinDuringChallenge"/);
+assert.match(html, /function openPinRecoveryModal\(onCancel\)/);
+assert.match(html, /data-pin-recovery-cancel/);
+assert.match(html, /if\(typeof onCancel==="function"\)\{onCancel\(\);return;\}/);
+assert.match(html, /openPinRecoveryModal\(\(\)=>window\.dispatchEvent\(new CustomEvent\("zenit:pin-required",\{detail\}\)\)\)/);
+assert.match(html, /openPinRecoveryModal\(\(\)=>window\.zenitOpenReturningLogin\?\.\(\)\)/);
 assert.ok(html.includes(String.raw`if(!/^\d{4}$/.test(pin))`), "A normal four-digit PIN must pass the returning-login front-end validation.");
 assert.match(html, /VERIFY PIN & OPEN DASHBOARD/);
 assert.match(html, /CREATE PIN & OPEN DASHBOARD/);
@@ -136,3 +142,11 @@ assert.match(authSource, /PIN verification before any application session exists
 assert.match(html, /data-action="test-push"/);
 assert.match(html, /backendFetch\(['"]\/api\/me\/push\/test['"]/);
 console.log('✓ branded PIN-only login, registration, dashboard handoff and WebAuthn freeze checks passed');
+
+assert.doesNotMatch(html, /if\(!hasSession\) document\.getElementById\("onboarding"\)/);
+assert.match(html, /const finishSplash=\(\)=>document\.getElementById\("splash"\)\?\.classList\.add\("done"\)/);
+assert.match(html, /id="cancelReturningLogin"/);
+assert.match(html, /document\.getElementById\(returnTarget\)\?\.classList\.remove\("hidden-screen"\)/);
+assert.match(html, /backdrop\.classList\.add\("returning-auth-open","open"\)/);
+assert.match(walletBridge, /if \(pinChallengePending \|\| localStorage\.getItem\('zenitPinChallenge'\)\) return false/);
+console.log('✓ returning-wallet route, PIN handoff and modal cancel regressions passed');
