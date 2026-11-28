@@ -915,3 +915,12 @@ The original package lifecycle/admin implementation was already merged into main
 - `/health` endpoint exists in source but external HTTP fetch was not possible here; Render `healthCheckPath` remains empty. This remains a configuration/verification task.
 - Blank-screen visual resolution is NOT yet confirmed: startup fallback is hardened and tested statically, but the user's browser must confirm welcome/onboarding renders after splash. Do not tell user the visual bug is definitively fixed until that check.
 - PWA manifest now identifies Zenith Protocol and references `/zenit-logo.png` as its install icon; browser favicon and Apple touch icon use the same PNG. Confirm exact icon appearance after hard refresh and in the browser's install UI.
+
+
+## 2026-11-28 21:35 UTC — Independent splash recovery correction
+
+- Re-inspection of the live `b7144e6` release found a shared-failure dependency: the splash bootstrap hid the splash, then read `localStorage`, and only afterwards dispatched `zenit:splash-ready`. If storage access threw, the router never received its event. The watchdog also armed its timeout only after that same event, so it could remain dormant.
+- Corrected the order: the splash now dispatches route readiness immediately after marking itself complete and does not perform an unnecessary storage read.
+- The independent watchdog now arms a 20-second failsafe immediately when its own script executes, then resets to 15 seconds after splash readiness. A `pageshow` safety arm covers restored browser pages. Existing route-visible/modal guards remain intact.
+- Added regression assertions and production build-contract checks for the independent timer and storage-independent splash signal.
+- This is a code-level root-cause correction, not yet proof of visual recovery. Production deployment, live HTTP checks, and a real browser render must still be verified before the user is asked to test wallet login.
