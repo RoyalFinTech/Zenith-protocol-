@@ -1349,3 +1349,11 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - The independent watchdog now arms a 20-second failsafe immediately when its own script executes, then resets to 15 seconds after splash readiness. A `pageshow` safety arm covers restored browser pages. Existing route-visible/modal guards remain intact.
 - Added regression assertions and production build-contract checks for the independent timer and storage-independent splash signal.
 - This is a code-level root-cause correction, not yet proof of visual recovery. Production deployment, live HTTP checks, and a real browser render must still be verified before the user is asked to test wallet login.
+
+
+## 2026-11-28 21:39 UTC — Progressive welcome-screen rendering
+
+- Added a second, stronger safeguard for the blank-after-splash report: the onboarding/welcome screen is now rendered in the initial HTML beneath the splash instead of being hidden until JavaScript routing succeeds. The splash remains the top layer during normal startup; once it finishes, a usable welcome screen is already present even if later scripts or route handlers fail.
+- Updated watchdog handling so an already-rendered welcome screen causes the splash to be dismissed, not incorrectly treated as a reason to leave the splash visible.
+- Added regression and production-build assertions for progressive rendering. Returning-member login remains an overlay on top of the welcome page and still requires wallet signature followed by backend PIN verification.
+- This change is intended to eliminate a blank page caused by failed client-side routing. It still requires a successful Render release and an actual browser render check; automated CI/build success alone is insufficient.
