@@ -13,7 +13,7 @@ assert.match(html, /minimum=1800/);
 assert.match(html, /maximum=4200/);
 assert.match(html, /zenit:splash-ready/);
 assert.match(html, /window\.__zenitSplashReady=true/);
-assert.match(html, /if\(window\.__zenitSplashReady\) void handleSplashReady\(\)/);
+assert.match(html, /if\(window\.__zenitSplashReady\) runSplashRouter\(\)/);
 assert.match(html, /async function waitForReturningLoginReady\(timeoutMs=8000\)/);
 assert.match(html, /window\.addEventListener\("zenit:app-ready",finish,\{once:true\}\)/);
 assert.match(html, /if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}/);
