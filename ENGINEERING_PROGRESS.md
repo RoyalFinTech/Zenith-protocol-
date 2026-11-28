@@ -1311,3 +1311,10 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Create Account now performs local format validation and submits directly to `/api/auth/register/request`. Availability checks remain advisory for user feedback and no longer make the primary action appear dead when that background request is delayed or unavailable.
 - The registration action remains delegated through the document click handler and the button is explicitly `type="button"`.
 - This is a source-only reliability correction; no member, financial, ledger, withdrawal, or admin records were changed.
+
+## 2026-11-28 — Splash routing deployment gate
+
+- Merged PR #49 at `686d38eb9e4051b0f3b843e2fb13769ac8aa4046` adds a readiness wait for the returning-member login controller and a visible startup fallback, preventing a blank screen if the controller does not initialise.
+- The first post-merge Render check confirmed the production service still serves `9cb8a0be828ae89cf63bb939641148d0e94e9f4e`. Render service rootDir is `backend`; PR #49 changed only `frontend/index.html` and its regression test, so the service's root-directory auto-deploy filter did not start a build.
+- Updated `backend/scripts/build.mjs` deployment contract to require the new returning-login readiness guard, app-ready signal, fallback, and direct controller invocation. This backend-root change is intended to trigger Render's normal auto-deploy and ensures the build rejects stale frontend routing.
+- Do not ask operator to test until Render deploy SHA equals the latest main SHA and the production health endpoint is confirmed. Then perform real-device QR wallet + ownership signature + PIN challenge + backend PIN verification + dashboard acceptance. Never bypass PIN or alter production member/financial records during QA.
