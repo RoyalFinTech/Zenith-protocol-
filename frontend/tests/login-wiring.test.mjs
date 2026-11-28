@@ -14,6 +14,12 @@ assert.match(html, /maximum=4200/);
 assert.match(html, /zenit:splash-ready/);
 assert.match(html, /window\.__zenitSplashReady=true/);
 assert.match(html, /if\(window\.__zenitSplashReady\) void handleSplashReady\(\)/);
+assert.match(html, /async function waitForReturningLoginReady\(timeoutMs=8000\)/);
+assert.match(html, /window\.addEventListener\("zenit:app-ready",finish,\{once:true\}\)/);
+assert.match(html, /if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}/);
+assert.match(html, /window\.zenitOpenReturningLogin\(\);/);
+assert.match(html, /function showStartupFallback\(\)/);
+
 assert.match(html, /const hadOrphanedPinChallenge=Boolean\(localStorage\.getItem\("zenitPinChallenge"\)\)/);
 assert.match(html, /if\(hadOrphanedPinChallenge\)\{\s*localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);\s*\}/);
 assert.match(html, /if\(localStorage\.getItem\("zenitAuthMode"\)==="existing"\)\{\s*await waitForWalletBridgeReady\(\);\s*window\.zenitOpenReturningLogin\?\.\(\);\s*finishSplash\(\);\s*return;\s*\}/);
