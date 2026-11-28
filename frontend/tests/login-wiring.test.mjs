@@ -14,6 +14,11 @@ assert.match(html, /maximum=4200/);
 assert.match(html, /zenit:splash-ready/);
 assert.match(html, /window\.__zenitSplashReady=true/);
 assert.match(html, /if\(window\.__zenitSplashReady\) void handleSplashReady\(\)/);
+assert.match(html, /const hadOrphanedPinChallenge=Boolean\(localStorage\.getItem\("zenitPinChallenge"\)\)/);
+assert.match(html, /if\(hadOrphanedPinChallenge\)\{\s*localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);\s*\}/);
+assert.match(html, /if\(localStorage\.getItem\("zenitAuthMode"\)==="existing"\)\{\s*await waitForWalletBridgeReady\(\);\s*window\.zenitOpenReturningLogin\?\.\(\);\s*finishSplash\(\);\s*return;\s*\}/);
+assert.doesNotMatch(html, /if\(localStorage\.getItem\("zenitPinChallenge"\)\)\{finishSplash\(\);return;\}/);
+
 assert.doesNotMatch(html, /SPLASH_DURATION\s*=\s*8000/);
 assert.doesNotMatch(html, /setTimeout\(releaseSplash/);
 assert.match(html, /@media \(max-width:820px\)[\s\S]*?\.onboard-art \{\s*display:flex;/);
