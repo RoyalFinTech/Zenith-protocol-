@@ -1831,7 +1831,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     wrap.appendChild(btn);
   }
   function bindPinInputs(){addPinToggle("registrationPin");addPinToggle("registrationPinConfirm");}
-  function openPinRecoveryModal(){
+  function openPinRecoveryModal(onCancel){
     const backdrop=$("#modalBackdrop"),modal=$("#modal");if(!backdrop||!modal)return;
     let challengeId="";let recoveryCooldownTimer=0;
     const closeRecovery=()=>{
