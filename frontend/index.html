@@ -951,6 +951,52 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     })();
   </script>
 
+  <!-- Independent startup watchdog: this script is intentionally outside the large
+       application controller so it still runs if that controller throws at runtime. -->
+  <script id="zenitIndependentStartupRecovery">
+    (() => {
+      let recoveryTimer = 0;
+      let routeResolved = false;
+      const visible = (element) => Boolean(element && !element.classList.contains("hidden-screen") && !element.classList.contains("hidden"));
+      const revealWelcome = (reason) => {
+        if (routeResolved) return;
+        const splash = document.getElementById("splash");
+        const onboarding = document.getElementById("onboarding");
+        const registration = document.getElementById("registrationScreen");
+        const appShell = document.getElementById("appShell");
+        const backdrop = document.getElementById("modalBackdrop");
+        // Never cover an active login/PIN modal or a screen that another route rendered.
+        if (visible(onboarding) || visible(registration) || visible(appShell) || backdrop?.classList.contains("open")) {
+          routeResolved = true;
+          return;
+        }
+        if (splash) { splash.classList.add("done"); splash.setAttribute("aria-hidden", "true"); }
+        if (onboarding) { onboarding.classList.remove("hidden-screen"); onboarding.setAttribute("aria-hidden", "false"); }
+        registration?.classList.add("hidden-screen");
+        appShell?.classList.add("hidden");
+        document.body?.classList.remove("startup-pending");
+        window.__zenitStartupRecovered = true;
+        console.error("[ZENIT startup watchdog] Restored welcome screen because startup routing did not render.", reason || "route timeout");
+      };
+      window.addEventListener("zenit:startup-route-ready", () => { routeResolved = true; clearTimeout(recoveryTimer); }, { once: true });
+      window.addEventListener("error", event => {
+        if (routeResolved) return;
+        setTimeout(() => revealWelcome(event.message || "uncaught frontend error"), 0);
+      });
+      window.addEventListener("unhandledrejection", event => {
+        if (routeResolved) return;
+        setTimeout(() => revealWelcome(event.reason?.message || String(event.reason || "unhandled promise rejection")), 0);
+      });
+      window.addEventListener("zenit:splash-ready", () => {
+        clearTimeout(recoveryTimer);
+        recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within 15 seconds"), 15000);
+      }, { once: true });
+      if (window.__zenitSplashReady) {
+        recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within 15 seconds"), 15000);
+      }
+    })();
+  </script>
+
   <section class="onboarding hidden-screen" id="onboarding" aria-label="Zenit Protocol introduction">
     <div class="onboard-art">
       <div class="onboard-human-scene">
@@ -1741,6 +1787,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       registration?.classList.add("hidden-screen");
       appShell?.classList.add("hidden");
       document.body?.classList.remove("startup-pending");
+      window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
       console.error("ZENIT startup routing recovered to the welcome screen",error||"returning-login controller did not become ready");
     }
     function runSplashRouter(){
@@ -1819,6 +1866,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       }catch(error){console.warn("Returning-wallet detection deferred:",error);}
       document.getElementById("onboarding")?.classList.remove("hidden-screen");
       finishSplash();
+      window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
     }
         window.addEventListener("zenit:splash-ready", runSplashRouter, { once: true });
     if(window.__zenitSplashReady) runSplashRouter();
