@@ -187,3 +187,7 @@ assert.match(html, /startup route did not become visible within 15 seconds/);
 assert.match(html, /window\.dispatchEvent\(new CustomEvent\("zenit:startup-route-ready"\)\)/);
 assert.match(html, /if \(visible\(onboarding\) \|\| visible\(registration\) \|\| visible\(appShell\) \|\| backdrop\?\.classList\.contains\("open"\)\)/);
 console.log('✓ independent watchdog covers blank-screen startup failures');
+
+assert.match(html, /<section class="onboarding" id="onboarding" aria-label="Zenit Protocol introduction">/);
+assert.match(html, /Progressive fallback: keep the welcome screen rendered beneath the splash/);
+assert.match(html, /if \(visible\(onboarding\)\) \{[\s\S]*?splash\.classList\.add\("done"\)/);
