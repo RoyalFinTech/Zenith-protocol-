@@ -887,3 +887,10 @@ The original package lifecycle/admin implementation was already merged into main
 - Backend uniqueness validation remains authoritative; the UI now submits valid registration data directly and surfaces the backend response.
 - Create Account remains explicitly type=button and delegated through the main action handler.
 - No production data rows were changed.
+
+## 2026-11-28 — Splash routing deployment gate
+
+- Merged PR #49 at `686d38eb9e4051b0f3b843e2fb13769ac8aa4046` adds a readiness wait for the returning-member login controller and a visible startup fallback, preventing a blank screen if the controller does not initialise.
+- The first post-merge Render check confirmed the production service still serves `9cb8a0be828ae89cf63bb939641148d0e94e9f4e`. Render service rootDir is `backend`; PR #49 changed only `frontend/index.html` and its regression test, so the service's root-directory auto-deploy filter did not start a build.
+- Updated `backend/scripts/build.mjs` deployment contract to require the new returning-login readiness guard, app-ready signal, fallback, and direct controller invocation. This backend-root change is intended to trigger Render's normal auto-deploy and ensures the build rejects stale frontend routing.
+- Do not ask operator to test until Render deploy SHA equals the latest main SHA and the production health endpoint is confirmed. Then perform real-device QR wallet + ownership signature + PIN challenge + backend PIN verification + dashboard acceptance. Never bypass PIN or alter production member/financial records during QA.
