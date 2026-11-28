@@ -1716,6 +1716,24 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         timer=setTimeout(finish,timeoutMs);
       });
     }
+    // The splash router is declared before the returning-login controller later in
+    // this document. Wait for that controller's explicit ready signal before routing.
+    async function waitForReturningLoginReady(timeoutMs=8000){
+      if(typeof window.zenitOpenReturningLogin==="function")return true;
+      return await new Promise(resolve=>{
+        let timer=0;
+        const finish=()=>{clearTimeout(timer);window.removeEventListener("zenit:app-ready",finish);resolve(typeof window.zenitOpenReturningLogin==="function");};
+        window.addEventListener("zenit:app-ready",finish,{once:true});
+        timer=setTimeout(finish,timeoutMs);
+      });
+    }
+    function showStartupFallback(){
+      document.getElementById("onboarding")?.classList.remove("hidden-screen");
+      document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+      document.getElementById("appShell")?.classList.add("hidden");
+      finishSplash();
+      console.error("ZENIT startup routing: returning-login controller did not become ready");
+    }
     function restorePendingRegistration(){
       const token=localStorage.getItem("zenitWalletHandoffToken")||"";
       const issuedAt=Number(localStorage.getItem("zenitWalletHandoffIssuedAt")||0);
@@ -1773,14 +1791,16 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       // even when the wallet provider has not restored its connection yet.
       if(localStorage.getItem("zenitAuthMode")==="existing"){
         await waitForWalletBridgeReady();
-        window.zenitOpenReturningLogin?.();
+        if(!await waitForReturningLoginReady()){showStartupFallback();return;}
+        window.zenitOpenReturningLogin();
         finishSplash();
         return;
       }
       try{
         if(await waitForWalletBridgeReady()&&await window.zenitHasRestoredWalletConnection()){
           localStorage.setItem("zenitAuthMode","existing");
-          window.zenitOpenReturningLogin?.();
+          if(!await waitForReturningLoginReady()){showStartupFallback();return;}
+          window.zenitOpenReturningLogin();
           finishSplash();
           return;
         }
