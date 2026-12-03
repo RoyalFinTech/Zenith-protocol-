@@ -147,8 +147,9 @@ const boundedReturningWalletSourceContract = [
   'async function withTimeout<T>',
   'Wallet signature timed out.',
   'Wallet verification request timed out.',
-  'withTimeout(syncCurrentAccount(), 36000'
+  'withTimeout(syncCurrentAccount(true), 75000'
 ];
+boundedReturningWalletSourceContract.push('async function syncCurrentAccount(allowAuthentication = false)', 'if (!allowAuthentication) return', 'syncCurrentAccount(false)', 'zenit:wallet-auth-progress');
 const missingBoundedReturningWalletSource = boundedReturningWalletSourceContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingBoundedReturningWalletSource.length > 0) {
   throw new Error(`Bounded returning-wallet source contract failed: missing ${missingBoundedReturningWalletSource.join(', ')}`);
