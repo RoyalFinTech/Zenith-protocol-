@@ -259,7 +259,7 @@ assert.match(html, /connectedAddress\.slice\(0,8\).*connectedAddress\.slice\(-4\
 
 
 // A saved PIN challenge is not a successful route until its listener rendered the PIN UI.
-assert.match(html, /const showReturningRecovery = \\(reason\\) =>/);
-assert.match(html, /const pinVisible = Boolean\\(modalOpen && modal\\?\\.querySelector\\("#loginPin"\\)\\)/);
-assert.match(html, /the PIN\\/login controller did not produce a visible screen/);
-assert.match(html, /RELOAD SECURE LOGIN/);
+assert.ok(html.includes('const showReturningRecovery = (reason) =>'));
+assert.ok(html.includes('const pinVisible = Boolean(modalOpen && modal?.querySelector("#loginPin"))'));
+assert.ok(html.includes('the PIN/login controller did not produce a visible screen'));
+assert.ok(html.includes('RELOAD SECURE LOGIN'));
