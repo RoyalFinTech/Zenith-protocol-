@@ -252,3 +252,7 @@ console.log('✓ returning users stay on login/PIN route with masked connected w
 
 assert.match(walletBridge, /zenitGetConnectedWalletAddress = \(\) =>/);
 assert.match(html, /const detectedAddress=result==="connected"[\s\S]*?window\.zenitSetWallet\?\.\(true,detectedAddress\)/);
+
+assert.match(html, /id="verifiedWalletIdentity"/);
+assert.match(html, /WALLET VERIFIED/);
+assert.match(html, /connectedAddress\.slice\(0,8\).*connectedAddress\.slice\(-4\)/);
