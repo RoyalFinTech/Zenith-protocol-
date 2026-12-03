@@ -953,3 +953,12 @@ The original package lifecycle/admin implementation was already merged into main
 - Release includes a non-blocking AppKit modal open, bounded AppKit-to-Wagmi connector reconciliation, a longer independent wallet handoff poll, clearer provider-sync diagnostics, frontend regression checks, and production build-contract guards.
 - Wallet connection is still not sufficient for dashboard access: returning users must complete backend wallet-signature verification and PIN verification. No production user records or financial records were changed.
 - Public HTTP/browser rendering remains unverified from this engineering environment: web fetch could not access the Render hostname. The service has no configured Render health-check path, so no health endpoint response is claimed. The user's actual MetaMask QR scan, signature approval, PIN entry, and dashboard landing still require physical-device acceptance.
+
+
+## 2026-12-03 18:34 UTC — Render build alert triage
+
+- Render sent a build-failure notification for two intermediate commits (be56d3f and 4c3d04e). Logs show the frontend TypeScript compiler failed with TS2304, Cannot find name 'setupWatchers', at frontend/src/wallet-bridge.ts lines 710 and 819. The removed watcher still had two references; this was a source compilation error, not a Render platform outage.
+- Commit 193ea38 removed both stale call sites. Release commit a40b27e added a build-contract guard that rejects any reintroduced setupWatchers() call.
+- Latest GitHub Actions run 47174471882 passed both backend and frontend jobs.
+- Latest Render deployment dep-dc8raa0u01pc73e6lsa0 is live on a40b27ecc62efbea85c9aadfdd4cac97be764c85. Build succeeded; new service instance started and logged Zenit API listening on port 10000; Render emitted Your service is live.
+- Main currently points to a40b27e. The two failed intermediate deploys were superseded by this successful deployment. This does not establish that a physical wallet QR/signature/PIN login has passed; that still needs browser/device acceptance.
