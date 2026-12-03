@@ -67,6 +67,7 @@ if (/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(indexHtml)) {
 
 const pinChallengeLifecycleContract = [
   'Do not wait for the independent 15-second watchdog',
+  'Paint the returning-member login immediately',
   'zenitPinChallengeExpiresAt',
   'Wallet verification expired',
   'Your PIN was not rejected',
