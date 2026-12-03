@@ -63,6 +63,14 @@ assert.match(walletBridge, /Date\.now\(\) \+ 30000/);
 assert.match(walletBridge, /zenit:wallet-ready/);
 assert.match(walletBridge, /let appHandoffComplete = false/);
 assert.match(walletBridge, /async function tryExistingWalletLogin\(\): Promise<'authenticated' \| 'connected' \| 'disconnected'>/);
+
+assert.match(walletBridge, /Passive AppKit account observation must never initiate signing or backend login/);
+assert.match(walletBridge, /if \\(authToken \\|\\| localStorage\\.getItem\\('zenitToken'\\)\\)/);
+assert.doesNotMatch(walletBridge, /async function tryExistingWalletLogin[\\s\\S]*?completeWalletLogin\\(\\)/);
+assert.doesNotMatch(walletBridge, /async function reconcileAppKitAccount[\\s\\S]*?syncCurrentAccount\\(\\)/);
+assert.match(walletBridge, /controller\\.abort\\(\\), 6000/);
+assert.match(html, /new Promise\\(resolve=>\\{probeTimer=window\\.setTimeout\\(\\(\\)=>resolve\\("timeout"\\),14000\\)/);
+assert.match(html, /Wallet check timed out\\. You can still press Connect Registered Wallet to retry\\./);
 assert.match(walletBridge, /let existing = await waitForConnectedAccount\(1800\)/);
 assert.match(walletBridge, /if \(appHandoffComplete\) return true/);
 assert.match(walletBridge, /\(window as any\)\.zenitTryExistingWalletLogin = \(\) => tryExistingWalletLogin\(\)/);
