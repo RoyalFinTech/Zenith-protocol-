@@ -189,7 +189,8 @@ console.log('✓ branded PIN-only login, registration, dashboard handoff and Web
 assert.doesNotMatch(html, /if\(!hasSession\) document\.getElementById\("onboarding"\)/);
 assert.match(html, /const finishSplash=\(\)=>document\.getElementById\("splash"\)\?\.classList\.add\("done"\)/);
 assert.match(html, /id="cancelReturningLogin"/);
-assert.match(html, /document\.getElementById\(returnTarget\)\?\.classList\.remove\("hidden-screen"\)/);
+assert.match(html, /const returnTarget=""; \/\/ Returning members must never navigate back to first-time onboarding\./);
+assert.match(html, /window\.location\.reload\(\)/, "Cancelling returning login must restart the returning route rather than reveal onboarding.");
 assert.match(html, /backdrop\.classList\.add\("returning-auth-open","open"\)/);
 assert.match(walletBridge, /if \(pinChallengePending \|\| localStorage\.getItem\('zenitPinChallenge'\)\) return false/);
 console.log('✓ returning-wallet route, PIN handoff and modal cancel regressions passed');
