@@ -707,7 +707,6 @@ async function buyPackage(packageCode: string, referralCode = '') {
   purchaseInFlight = true;
   try {
     await init();
-    setupWatchers();
     if (!adapter) throw new Error('Wallet adapter unavailable');
 
     let account = getAccount(adapter.wagmiConfig);
@@ -816,6 +815,5 @@ window.addEventListener('DOMContentLoaded', () => {
   }, true);
 
   init()
-    .then(() => setupWatchers())
     .catch((error) => console.warn('Wallet initialization deferred:', error));
 });
