@@ -1059,7 +1059,19 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         set("onboardValueTitle",d[7]); set("onboardValueText",d[8]);
         document.querySelectorAll(".page-dot").forEach((x,i)=>x.classList.toggle("active",i===step));
       }
-      function showRegistration(){
+      // A QR wallet can resume/reload the browser after the server has issued the
+    // PIN challenge. Reconstruct the required PIN screen from the persisted,
+    // server-issued challenge instead of leaving the app shell and welcome screen hidden.
+    const savedPinChallenge=localStorage.getItem("zenitPinChallenge");
+    if(savedPinChallenge){
+      window.setTimeout(()=>window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
+        challengeId:savedPinChallenge,
+        setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
+        address:localStorage.getItem("zenitPinChallengeAddress")||""
+      }})),0);
+    }
+
+    function showRegistration(){
         document.getElementById("splash")?.classList.add("done");
         document.getElementById("onboarding")?.classList.add("hidden-screen");
         document.getElementById("registrationScreen")?.classList.remove("hidden-screen");
@@ -1582,6 +1594,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       if(!response.ok||!data.token)throw new Error(data.error||"PIN authentication failed");
       localStorage.setItem("zenitToken",data.token);
       localStorage.removeItem("zenitPinChallenge");
+      localStorage.removeItem("zenitPinChallengeSetup");
+      localStorage.removeItem("zenitPinChallengeAddress");
       localStorage.removeItem("zenitWalletHandoffIssuedAt");
       localStorage.removeItem("zenitRegistrationVerified");
       localStorage.removeItem("zenitAuthMode");
@@ -1593,7 +1607,10 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     window.addEventListener("zenit:pin-required",e=>{
       const detail=e.detail||{};
       if(!detail.challengeId)return;
+      if(document.getElementById("loginPin") && localStorage.getItem("zenitPinChallenge")===detail.challengeId)return;
       localStorage.setItem("zenitPinChallenge",detail.challengeId);
+      localStorage.setItem("zenitPinChallengeSetup",detail.setup?"1":"0");
+      if(detail.address)localStorage.setItem("zenitPinChallengeAddress",detail.address);
       const setup=!!detail.setup;
       const title=setup?"Set your account PIN":"Welcome back";
       const description=setup
@@ -2061,7 +2078,20 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
           document.getElementById("registrationScreen")?.classList.add("hidden-screen");
           backdrop.classList.remove("open","returning-auth-open");
         });
-        if(localStorage.getItem("zenitPinChallenge")||document.getElementById("loginPin"))return;
+        const pendingChallenge=localStorage.getItem("zenitPinChallenge");
+        if(pendingChallenge){
+          // Do not assume the PIN event was rendered just because its ID was saved.
+          // Re-dispatch after wallet handoff if the PIN form is not actually in the DOM.
+          if(!document.getElementById("loginPin")){
+            window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
+              challengeId:pendingChallenge,
+              setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
+              address:localStorage.getItem("zenitPinChallengeAddress")||""
+            }}));
+          }
+          return;
+        }
+        if(document.getElementById("loginPin"))return;
         if(!$("#appShell")?.classList.contains("hidden")){backdrop.classList.remove("open","returning-auth-open");return;}
         setState(appState.wallet.connected?"connected":"disconnected");
         if(status)status.textContent=appState.wallet.connected
