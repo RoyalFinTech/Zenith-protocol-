@@ -64,6 +64,20 @@ if (/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(indexHtml)) {
   throw new Error('Frontend startup contract failed: .nav-link collection must use $$(), otherwise the app controller throws before readiness');
 }
 
+const pinChallengeLifecycleContract = [
+  'Do not wait for the independent 15-second watchdog',
+  'zenitPinChallengeExpiresAt',
+  'Wallet verification expired',
+  'Your PIN was not rejected',
+  'expiresAt: pinChallenge.expires_at',
+  'returning-member PIN challenge expiry must be surfaced by the backend'
+];
+for (const requirement of pinChallengeLifecycleContract) {
+  if (!indexHtml.includes(requirement) && !authSource.includes(requirement) && !walletBridgeSource.includes(requirement)) {
+    throw new Error('PIN challenge lifecycle contract failed: ' + requirement);
+  }
+}
+
 const connectedWalletResumeContract = [
   'let appHandoffComplete = false;',
   'function hasAppKitConnection()',
