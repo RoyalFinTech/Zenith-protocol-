@@ -548,6 +548,13 @@
     .returning-auth-wallet-mark { display:grid; place-items:center; width:38px; height:38px; flex:0 0 auto; border-radius:11px; color:#17130a; background:linear-gradient(145deg,#f4d982,#a77d2e); font-size:19px; font-weight:900; }
     .returning-auth-wallet strong { display:block; color:#edf2f8; font-size:11px; }
     .returning-auth-wallet small { display:block; margin-top:5px; color:#a9b8ca; font-size:10px; line-height:1.5; }
+    .returning-auth-wallet.is-connected { border-color:rgba(67,209,123,.48); background:rgba(67,209,123,.055); box-shadow:0 0 24px rgba(67,209,123,.08); }
+    .returning-auth-wallet-copy { min-width:0; flex:1; }
+    .returning-auth-wallet-copy strong { display:flex; align-items:center; gap:9px; }
+    .returning-auth-active-dot { display:inline-block; width:9px; height:9px; flex:0 0 auto; border-radius:50%; background:#647c96; box-shadow:0 0 0 3px rgba(100,124,150,.12); }
+    .returning-auth-wallet.is-connected .returning-auth-active-dot { background:#43d17b; box-shadow:0 0 7px #43d17b,0 0 0 4px rgba(67,209,123,.15),0 0 18px rgba(67,209,123,.55); animation:returning-wallet-pulse 1.8s ease-in-out infinite; }
+    .returning-auth-wallet-address { overflow-wrap:anywhere; color:#d9e6f2 !important; letter-spacing:.03em; }
+    @keyframes returning-wallet-pulse { 50% { box-shadow:0 0 12px #43d17b,0 0 0 5px rgba(67,209,123,.12),0 0 25px rgba(67,209,123,.65); } }
     .returning-auth-action { width:100%; min-height:49px; margin-top:8px; border:1px solid rgba(255,228,160,.28); border-radius:11px; color:#1b160b; background:linear-gradient(180deg,#f0d17a,#b68e3d); font-size:11px; font-weight:950; letter-spacing:.08em; box-shadow:0 10px 30px rgba(202,166,82,.15); }
     .returning-auth-action:disabled { opacity:.65; cursor:wait; }
     .returning-auth-note { margin:15px 0 0; color:#91a3b8; font-size:10px; line-height:1.7; text-align:center; }
@@ -965,10 +972,50 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         const appShell = document.getElementById("appShell");
         const backdrop = document.getElementById("modalBackdrop");
         // Never cover an active login/PIN modal or a screen that another route rendered.
+        const returningMember = (() => {
+          try { return localStorage.getItem("zenitAuthMode") === "existing" || !!localStorage.getItem("zenitPinChallenge"); }
+          catch (_) { return false; }
+        })();
+        if (returningMember) {
+          // Returning members never fall back to first-time onboarding. Keep a
+          // visible recovery route even if the main router or wallet bridge failed.
+          if (splash) { splash.classList.add("done"); splash.setAttribute("aria-hidden", "true"); }
+          onboarding?.classList.add("hidden-screen");
+          registration?.classList.add("hidden-screen");
+          appShell?.classList.add("hidden");
+          document.body?.classList.remove("startup-pending");
+          if (localStorage.getItem("zenitPinChallenge")) {
+            window.dispatchEvent(new CustomEvent("zenit:pin-required", { detail: {
+              challengeId: localStorage.getItem("zenitPinChallenge"),
+              setup: localStorage.getItem("zenitPinChallengeSetup") === "1",
+              address: localStorage.getItem("zenitPinChallengeAddress") || ""
+            }}));
+          } else if (typeof window.zenitOpenReturningLogin === "function") {
+            window.zenitOpenReturningLogin();
+          } else {
+            let recovery = document.getElementById("zenitReturningRecovery");
+            if (!recovery) {
+              recovery = document.createElement("section");
+              recovery.id = "zenitReturningRecovery";
+              recovery.setAttribute("role", "status");
+              recovery.style.cssText = "position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:#07111f;color:#f2f7fd;font:14px system-ui";
+              recovery.innerHTML = '<div style="width:min(100%,460px);padding:32px;border:1px solid rgba(240,207,114,.3);border-radius:20px;background:#0b1829;text-align:center"><strong style="letter-spacing:.15em;color:#f0cf72">ZENIT PROTOCOL</strong><h1 style="font-size:28px">Returning member login</h1><p style="color:#a9b8ca;line-height:1.7">Your account is not being sent to onboarding. The secure login screen is still initializing.</p><button id="zenitRetryReturningLogin" style="width:100%;padding:15px;border:0;border-radius:10px;background:#f0cf72;color:#17130a;font-weight:800">OPEN WALLET LOGIN</button></div>';
+              document.body.appendChild(recovery);
+              recovery.querySelector("#zenitRetryReturningLogin")?.addEventListener("click", () => {
+                if (typeof window.zenitOpenReturningLogin === "function") {
+                  recovery.remove();
+                  window.zenitOpenReturningLogin();
+                } else {
+                  recovery.querySelector("p").textContent = "Login is still initializing. Please wait a moment and retry.";
+                }
+              });
+            }
+          }
+          routeResolved = true;
+          return;
+        }
         if (visible(onboarding)) {
-          // The welcome screen is rendered by default beneath the splash. If the
-          // splash router never runs, reveal that already-present screen rather
-          // than treating its presence as proof that startup finished.
+          // First-time visitors may see the welcome/onboarding experience.
           if (splash) { splash.classList.add("done"); splash.setAttribute("aria-hidden", "true"); }
           document.body?.classList.remove("startup-pending");
           routeResolved = true;
@@ -1275,7 +1322,7 @@ async function loadBackendState(token){
     }
     async function loadAdminPortal(){const token=localStorage.getItem("zenitAdminToken");if(!token){appState.admin.authenticated=false;render();return;}try{const h={Authorization:"Bearer "+token,accept:"application/json"},base=backendBase(),paths=["/api/admin-portal/overview","/api/admin-portal/charts","/api/admin-portal/users","/api/admin-portal/purchases","/api/admin-portal/revenue","/api/admin-portal/withdrawals","/api/admin-portal/matrix","/api/admin-portal/audit"],rs=await Promise.all(paths.map(p=>fetch(base+p,{headers:h})));if(rs.some(x=>x.status===401)){localStorage.removeItem("zenitAdminToken");appState.admin.authenticated=false;render();toast("Admin session expired","Please sign in again.","warning");return;}const d=await Promise.all(rs.map(x=>x.json()));appState.admin.overview=d[0];appState.admin.charts=d[1];appState.admin.users=d[2].users||[];appState.admin.purchases=d[3].purchases||[];appState.admin.revenue=d[4].revenue||[];appState.admin.withdrawals=d[5].withdrawals||[];appState.admin.matrix=d[6].nodes||[];appState.admin.audit=d[7].logs||[];appState.admin.authenticated=true;render();}catch(e){toast("Admin data unavailable",e?.message||String(e),"error");}clearInterval(appState.admin.refreshTimer);appState.admin.refreshTimer=setInterval(()=>{if(localStorage.getItem("zenitAdminToken"))loadAdminPortal();},15000);}
     window.zenitLoadBackend=loadBackendState;
-    window.zenitSetWallet=(connected,address,status="Connected")=>{ appState.wallet.connected=!!connected; appState.wallet.address=/^0x[a-fA-F0-9]{40}$/.test(String(address||""))?String(address):""; appState.wallet.networkOk=!!connected&&status!=="Wrong network"; appState.wallet.status=String(status||""); render(); };
+    window.zenitSetWallet=(connected,address,status="Connected")=>{ appState.wallet.connected=!!connected; appState.wallet.address=/^0x[a-fA-F0-9]{40}$/.test(String(address||""))?String(address):""; appState.wallet.networkOk=!!connected&&status!=="Wrong network"; appState.wallet.status=String(status||""); window.zenitRenderReturningWalletState?.(appState.wallet.connected,appState.wallet.address,status); render(); };
     window.zenitToast=(title,desc,type)=>toast(title,desc,type);
     function applyTheme(theme, persist=true){ const mode=['dark','light','system'].includes(theme)?theme:'dark'; appState.preferences.theme=mode; document.documentElement.classList.toggle('theme-light',mode==='light'||(mode==='system'&&matchMedia('(prefers-color-scheme: light)').matches)); document.documentElement.dataset.theme=mode; document.documentElement.dataset.density=appState.preferences.compactDensity?"compact":"comfortable"; document.documentElement.dataset.reducedMotion=appState.preferences.reducedMotion?'true':'false'; try{localStorage.setItem('zenitTheme',mode);}catch(e){} if(persist){ backendFetch('/api/me/preferences',{method:'PATCH',headers:{'content-type':'application/json',...(localStorage.getItem('zenitToken')?{Authorization:`Bearer ${localStorage.getItem('zenitToken')}`}:{})},body:JSON.stringify({theme:mode,compactDensity:appState.preferences.compactDensity,activityNotifications:appState.preferences.activityNotifications,reducedMotion:appState.preferences.reducedMotion})}).catch(()=>{}); } }
     function savePreferences(){ const token=localStorage.getItem('zenitToken'); if(!token){toast('Connect wallet','Authentication is required to save preferences.','warning');return Promise.reject(new Error('Authentication required'));} return backendFetch('/api/me/preferences',{method:'PATCH',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({theme:appState.preferences.theme,compactDensity:appState.preferences.compactDensity,activityNotifications:appState.preferences.activityNotifications,reducedMotion:appState.preferences.reducedMotion})}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Unable to save preferences');return d;}); }
@@ -1821,10 +1868,33 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       const onboarding=document.getElementById("onboarding");
       const registration=document.getElementById("registrationScreen");
       const appShell=document.getElementById("appShell");
+      const returningMember = (() => {
+        try { return localStorage.getItem("zenitAuthMode") === "existing" || !!localStorage.getItem("zenitPinChallenge"); }
+        catch (_) { return false; }
+      })();
       if(splash){splash.classList.add("done");splash.setAttribute("aria-hidden","true");}
-      if(onboarding){onboarding.classList.remove("hidden-screen");onboarding.setAttribute("aria-hidden","false");}
       registration?.classList.add("hidden-screen");
       appShell?.classList.add("hidden");
+      if(returningMember){
+        onboarding?.classList.add("hidden-screen");
+        if(localStorage.getItem("zenitPinChallenge")){
+          window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
+            challengeId:localStorage.getItem("zenitPinChallenge"),
+            setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
+            address:localStorage.getItem("zenitPinChallengeAddress")||""
+          }}));
+        }else if(typeof window.zenitOpenReturningLogin==="function"){
+          window.zenitOpenReturningLogin();
+        }else{
+          const recovery=document.getElementById("zenitReturningRecovery");
+          if(!recovery)window.dispatchEvent(new CustomEvent("zenit:app-ready"));
+        }
+        document.body?.classList.remove("startup-pending");
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+        console.error("ZENIT returning-login startup recovered without showing onboarding",error||"route timeout");
+        return;
+      }
+      if(onboarding){onboarding.classList.remove("hidden-screen");onboarding.setAttribute("aria-hidden","false");}
       document.body?.classList.remove("startup-pending");
       window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
       console.error("ZENIT startup routing recovered to the welcome screen",error||"returning-login controller did not become ready");
@@ -2024,11 +2094,21 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     localStorage.removeItem("zenitPendingRegistrationDraft");
     localStorage.removeItem("zenitPendingRegistrationEmail");
     const backdrop=$("#modalBackdrop"),modal=$("#modal");if(!backdrop||!modal)return;
-    const returnTarget=$("#registrationScreen")?.classList.contains("hidden-screen")?"onboarding":"registrationScreen";
+    const returnTarget=""; // Returning members must never navigate back to first-time onboarding.
     backdrop.classList.add("returning-auth-open");
-    modal.innerHTML='<div class="returning-auth-page"><section class="returning-auth-panel"><button class="returning-auth-close" type="button" id="cancelReturningLogin" aria-label="Cancel wallet login" title="Cancel">×</button><header class="returning-auth-brand"><img src="/zenit-logo.png" alt="ZENIT Protocol logo"><div><strong>ZENIT <span>PROTOCOL</span></strong><small>POWERED BY ROYAL FINTECH</small></div></header><div class="returning-auth-eyebrow">RETURNING MEMBER ACCESS</div><h1 class="returning-auth-title">Welcome back.</h1><p class="returning-auth-copy">Connect your registered wallet to verify ownership, then enter your 4-digit security PIN to open your ZENIT dashboard.</p><div class="returning-auth-wallet"><span class="returning-auth-wallet-mark" aria-hidden="true">◈</span><div><strong>Secure wallet connection</strong><small id="returningLoginStatus">Checking whether your registered wallet is already connected…</small></div></div><button class="returning-auth-action" type="button" id="connectReturningWallet">CHECKING WALLET…</button><p class="returning-auth-note">Your wallet confirms account ownership. Your PIN is the only active sign-in verification step.</p><button class="returning-auth-link" type="button" id="forgotPinAccess">FORGOT YOUR PIN? GET ACCESS HELP</button><button class="returning-auth-link" type="button" id="closeReturningLogin">BACK TO WELCOME</button><footer class="returning-auth-footer">ZENIT PROTOCOL · POWERED BY ROYAL FINTECH</footer></section></div>';
+    modal.innerHTML='<div class="returning-auth-page"><section class="returning-auth-panel"><button class="returning-auth-close" type="button" id="cancelReturningLogin" aria-label="Cancel wallet login" title="Cancel">×</button><header class="returning-auth-brand"><img src="/zenit-logo.png" alt="ZENIT Protocol logo"><div><strong>ZENIT <span>PROTOCOL</span></strong><small>POWERED BY ROYAL FINTECH</small></div></header><div class="returning-auth-eyebrow">RETURNING MEMBER ACCESS</div><h1 class="returning-auth-title">Welcome back.</h1><p class="returning-auth-copy">Connect your registered wallet to verify ownership, then enter your 4-digit security PIN to open your ZENIT dashboard.</p><div class="returning-auth-wallet" id="returningWalletCard"><span class="returning-auth-wallet-mark" aria-hidden="true">◈</span><div class="returning-auth-wallet-copy"><strong><i class="returning-auth-active-dot" id="returningWalletActiveDot" aria-hidden="true"></i><span id="returningWalletLabel">Wallet connection</span></strong><small id="returningWalletAddress" class="mono">Checking this device…</small><small id="returningLoginStatus">Checking whether your registered wallet is already connected…</small></div></div><button class="returning-auth-action" type="button" id="connectReturningWallet">CHECKING WALLET…</button><p class="returning-auth-note">Your wallet confirms account ownership. Your PIN is the only active sign-in verification step.</p><button class="returning-auth-link" type="button" id="forgotPinAccess">FORGOT YOUR PIN? GET ACCESS HELP</button><button class="returning-auth-link" type="button" id="closeReturningLogin">BACK TO WELCOME</button><footer class="returning-auth-footer">ZENIT PROTOCOL · POWERED BY ROYAL FINTECH</footer></section></div>';
     backdrop.classList.remove("open");requestAnimationFrame(()=>backdrop.classList.add("open"));
     const button=$("#connectReturningWallet"),status=$("#returningLoginStatus");
+    const walletCard=$("#returningWalletCard"),walletLabel=$("#returningWalletLabel"),walletAddress=$("#returningWalletAddress"),walletDot=$("#returningWalletActiveDot");
+    const renderWalletState=(connected,address)=>{
+      const valid=!!connected&&/^0x[a-fA-F0-9]{40}$/.test(String(address||""));
+      walletCard?.classList.toggle("is-connected",valid);
+      if(walletDot)walletDot.setAttribute("aria-label",valid?"Wallet active":"Wallet not connected");
+      if(walletLabel)walletLabel.textContent=valid?"WALLET CONNECTED · SIGNATURE REQUIRED":"Wallet not connected";
+      if(walletAddress){walletAddress.textContent=valid?String(address).slice(0,8)+"…"+String(address).slice(-4):"Connect your registered wallet";walletAddress.classList.toggle("returning-auth-wallet-address",valid);}
+    };
+    window.zenitRenderReturningWalletState=renderWalletState;
+    renderWalletState(appState.wallet.connected,appState.wallet.address);
     const onWalletAuthProgress=(event)=>{if(status&&event.detail?.message)status.textContent=event.detail.message;};
     window.addEventListener("zenit:wallet-auth-progress",onWalletAuthProgress);
     let probeInFlight=false;
@@ -2037,11 +2117,13 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       button.disabled=false;button.removeAttribute("aria-busy");
       if(state==="authenticated"){backdrop.classList.remove("open","returning-auth-open");return;}
       if(state==="connected"){
-        button.textContent="RETRY WALLET SIGN-IN →";
-        status.textContent="Wallet detected. Approve the ownership signature; then enter your PIN on the next screen.";
+        button.textContent="VERIFY WALLET & OPEN PIN →";
+        status.textContent="Wallet detected. Approve the ZENIT ownership signature; your PIN screen opens after the server verifies it.";
+        renderWalletState(true,appState.wallet.address);
       }else{
         button.textContent="CONNECT REGISTERED WALLET →";
         status.textContent="No active wallet connection found. Connect the wallet already registered to your ZENIT account.";
+        renderWalletState(false,"");
       }
     };
     const checkExisting=async()=>{
@@ -2073,7 +2155,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       window.removeEventListener("zenit:wallet-auth-progress",onWalletAuthProgress);
       if(localStorage.getItem("zenitPinChallenge")){toast("PIN verification required","Complete your PIN verification to access your dashboard.","warning");return;}
       backdrop.classList.remove("open","returning-auth-open");
-      document.getElementById(returnTarget)?.classList.remove("hidden-screen");
+      // Keep the returning route closed; do not reveal first-time onboarding.
     };
     $("#cancelReturningLogin")?.addEventListener("click",cancelReturningLogin);
     $("#closeReturningLogin")?.addEventListener("click",cancelReturningLogin);
