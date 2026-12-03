@@ -2089,6 +2089,12 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
   }
   function openReturningLogin(){
     localStorage.setItem("zenitAuthMode","existing");
+    // This is a dedicated returning-member route. Never leave onboarding visible
+    // underneath it, including when a user cancels or the wallet selector closes.
+    $("#splash")?.classList.add("done");
+    $("#onboarding")?.classList.add("hidden-screen");
+    $("#registrationScreen")?.classList.add("hidden-screen");
+    $("#appShell")?.classList.add("hidden");
     localStorage.removeItem("zenitWalletHandoffToken");
     localStorage.removeItem("zenitWalletHandoffIssuedAt");
     localStorage.removeItem("zenitPendingRegistrationDraft");
@@ -2154,8 +2160,9 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const cancelReturningLogin=()=>{
       window.removeEventListener("zenit:wallet-auth-progress",onWalletAuthProgress);
       if(localStorage.getItem("zenitPinChallenge")){toast("PIN verification required","Complete your PIN verification to access your dashboard.","warning");return;}
-      backdrop.classList.remove("open","returning-auth-open");
-      // Keep the returning route closed; do not reveal first-time onboarding.
+      // Cancel/restart the returning sign-in route, never navigate back to onboarding.
+      localStorage.setItem("zenitAuthMode","existing");
+      window.location.reload();
     };
     $("#cancelReturningLogin")?.addEventListener("click",cancelReturningLogin);
     $("#closeReturningLogin")?.addEventListener("click",cancelReturningLogin);
