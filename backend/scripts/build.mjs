@@ -60,7 +60,7 @@ if (!indexHtml.includes('<span class="badge-mark" aria-hidden="true"><img src="/
 }
 
 // Startup safety: $() returns one Element; only $() returns a collection.
-if (indexHtml.includes('$(".nav-link").forEach(')) {
+if (/(^|[^$])\\$\\(\"\\.nav-link\"\\)\\.forEach\\(/m.test(indexHtml)) {
   throw new Error('Frontend startup contract failed: .nav-link collection must use $(), otherwise the app controller throws before readiness');
 }
 
