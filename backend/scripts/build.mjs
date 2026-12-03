@@ -170,6 +170,19 @@ if (missingBoundedReturningWalletUi.length > 0) {
   throw new Error(`Bounded returning-wallet UI contract failed: missing ${missingBoundedReturningWalletUi.join(', ')}`);
 }
 
+// QR-wallet return can close the selector backdrop while leaving an existing
+// PIN input mounted. Re-dispatching the same server-issued challenge must reopen
+// that modal; otherwise the connected wallet lands on a visually blank page.
+const duplicatePinChallengeRecoveryContract = [
+  'if(document.getElementById("loginPin") && localStorage.getItem("zenitPinChallenge")===detail.challengeId){',
+  'document.getElementById("modalBackdrop")?.classList.add("returning-auth-open","open")',
+  'document.getElementById("onboarding")?.classList.add("hidden-screen")'
+];
+const missingDuplicatePinChallengeRecovery = duplicatePinChallengeRecoveryContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingDuplicatePinChallengeRecovery.length > 0) {
+  throw new Error(`Duplicate PIN challenge recovery contract failed: missing ${missingDuplicatePinChallengeRecovery.join(', ')}`);
+}
+
 const pinOnlyAuthContract = [
   'id="loginPinSubmit"',
   'id="restartPinLogin"',
