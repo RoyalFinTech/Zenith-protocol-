@@ -70,6 +70,13 @@ const reconcileBody = walletBridge.split('async function reconcileAppKitAccount'
 assert.ok(!passiveProbeBody.includes('completeWalletLogin('), 'passive wallet detection must not request a signature');
 assert.ok(!reconcileBody.includes('syncCurrentAccount('), 'connector reconciliation must remain observation-only');
 assert.ok(walletBridge.includes('controller.abort(), 6000'), 'wallet config request must have a finite timeout');
+assert.match(walletBridge, /async function withTimeout<T>/, 'wallet authentication operations must have a reusable finite timeout');
+assert.match(walletBridge, /signMessage\(adapter\.wagmiConfig, \{ message \}\), 30000/, 'wallet signature must not leave the login button pending forever');
+assert.match(walletBridge, /Wallet verification request timed out/, 'backend signature verification must have a finite timeout');
+assert.match(walletBridge, /withTimeout\(syncCurrentAccount\(\), 36000/, 'wallet-to-backend handoff must have a finite timeout');
+assert.match(html, /Always release the login control after a completed\/failed attempt/);
+assert.match(html, /if\(button && !localStorage\.getItem\("zenitPinChallenge"\) && \$\("#appShell"\)\?\.classList\.contains\("hidden"\)\)/, 'returning login button must recover even when its modal was hidden for wallet selection');
+
 assert.ok(html.includes('probeTimer=window.setTimeout(()=>resolve("timeout"),14000)'), 'passive UI probe must have a finite timeout');
 assert.ok(html.includes('Wallet check timed out. You can still press Connect Registered Wallet to retry.'));
 assert.match(walletBridge, /let existing = await waitForConnectedAccount\(1800\)/);
