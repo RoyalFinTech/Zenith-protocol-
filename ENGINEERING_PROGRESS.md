@@ -1469,3 +1469,15 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Render Royal Workspace deployment `dep-dc8v198u01pc739uap0g` is live on application commit `75af0974b6e4f296ed478d588b65c1e57d8169ea`. Verified deployed and current-main `frontend/index.html` Git blob SHA match (`9633565721eeb633bc2ea4b136771d4af4545a75`).
 - The screenshot received at 22:42 UTC predates this diagnostic deployment (live at 22:45 UTC); it therefore cannot show the new diagnostic details. Public-site fetch from this environment is unavailable due DNS resolution failure, so actual browser rendering remains unverified.
 - Next acceptance step: user hard-refreshes the live page and reports the full diagnostic text shown in the recovery card. Use that evidence to locate and fix the first runtime failure. No authentication checks were weakened and no production member, wallet, PIN, ledger, or financial data was changed.
+
+
+## 2026-12-03 — Post-splash selector crash correction
+
+- User supplied the full returning-login diagnostic showing: app controller NOT READY; wallet bridge NOT READY; PIN challenge PRESENT; PIN event RECEIVED BUT NOT RENDERED; first captured fault `Uncaught TypeError: $(...).forEach is not a function` at `frontend/index.html:1684:20`.
+- Root cause confirmed in the main application initialization: `$()` is the single-element selector helper, but the navigation-link binding called `.forEach()` on its result. Changed the collection binding to `$$()` (the multi-element selector helper).
+- Added a frontend login-wiring regression assertion and a production build contract to reject this exact misuse. Scanned the current frontend HTML for other `$().forEach()` calls; the matching collection bindings use `$$()`.
+- PR #50 merged into `main`; fix commit `694c786c66293294b87f1e9abfa0f043d354c510`. Follow-up build-contract wording commit `fdeebe728c87bd2d8ee37bbb7c82ee6cbe9e5eff` is current `main`.
+- GitHub Actions runs `47228014708` (fix commit) and `47228111447` (follow-up commit) both completed successfully; frontend and backend jobs passed.
+- Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` deployment `dep-dc8vnjb5qnhc73afura0` is **live**, commit `fdeebe728c87bd2d8ee37bbb7c82ee6cbe9e5eff`. The earlier fix-only deployment was superseded by this live deployment.
+- Source correction, CI, and Render deployment are verified. Browser rendering and real-device wallet ownership signature → PIN → dashboard acceptance remain unverified; public-site page inspection is unavailable from this environment. User must hard-refresh the live site and report whether the returning-login/PIN screen now appears. If a new diagnostic fault appears, capture it before further changes.
+- No wallet authentication, ownership signature, PIN, session, account, ledger, financial, or admin provisioning logic/data was changed.
