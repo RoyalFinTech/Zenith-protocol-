@@ -185,6 +185,8 @@ function clearLocalSession() {
   lastAddress = '';
   localStorage.removeItem('zenitToken');
   localStorage.removeItem('zenitPinChallenge');
+  localStorage.removeItem('zenitPinChallengeSetup');
+  localStorage.removeItem('zenitPinChallengeAddress');
   appHandoffComplete = false;
   pinChallengePending = false;
 }
@@ -287,6 +289,8 @@ async function authenticate(address: `0x${string}`) {
   if ((data.pinRequired || data.pinSetupRequired) && data.challengeId && !data.token) {
     pinChallengePending = true;
     localStorage.setItem('zenitPinChallenge', data.challengeId);
+    localStorage.setItem('zenitPinChallengeSetup', data.pinSetupRequired ? '1' : '0');
+    localStorage.setItem('zenitPinChallengeAddress', address);
     window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Wallet verified. Preparing your PIN screen…' } }));
     window.dispatchEvent(new CustomEvent('zenit:pin-required', { detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired } }));
     return;
@@ -800,7 +804,7 @@ async function buyPackage(packageCode: string, referralCode = '') {
 (window as any).zenitOpenWallet = (onNeedWalletSelector?: () => void) => openWallet(onNeedWalletSelector);
 (window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();
 (window as any).zenitTryExistingWalletLogin = () => tryExistingWalletLogin();
-(window as any).zenitResetPinChallenge = () => { pinChallengePending = false; authRetryAt = 0; localStorage.removeItem('zenitPinChallenge'); };
+(window as any).zenitResetPinChallenge = () => { pinChallengePending = false; authRetryAt = 0; localStorage.removeItem('zenitPinChallenge'); localStorage.removeItem('zenitPinChallengeSetup'); localStorage.removeItem('zenitPinChallengeAddress'); };
 (window as any).zenitDisconnectWallet = () => disconnect();
 
 (window as any).zenitAuthFetch = (input: string, init: RequestInit = {}) =>
