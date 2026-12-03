@@ -234,6 +234,7 @@ async function restoreSession(address: `0x${string}`) {
 
 async function authenticate(address: `0x${string}`) {
   const base = API || window.location.origin;
+  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Requesting a secure wallet challenge…' } }));
   const nonceR = await withTimeout(fetch(`${base}/api/auth/nonce`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -241,11 +242,12 @@ async function authenticate(address: `0x${string}`) {
   }), 12000, 'Wallet challenge request timed out. Check your connection and retry.');
   if (!nonceR.ok) throw new Error('Unable to create wallet challenge');
 
-  const { nonce, message } = await nonceR.json() as { nonce: string; message: string };
+  const { nonce, message } = await withTimeout(nonceR.json() as Promise<{ nonce: string; message: string }>, 8000, 'Wallet challenge response timed out. Please retry sign-in.');
   if (!adapter) throw new Error('Wallet adapter unavailable');
   const connectorReady = await waitForConnectorReady(address);
   if (!connectorReady) throw new Error('Wallet provider is still initializing; please try again');
 
+  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Approve the ZENIT ownership request in MetaMask…' } }));
   const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 30000, 'Wallet signature timed out. Reopen MetaMask, approve the ZENIT ownership request, then retry.');
   let authMode = localStorage.getItem('zenitAuthMode') || 'existing';
   let walletHandoffToken = '';
@@ -265,17 +267,19 @@ async function authenticate(address: `0x${string}`) {
     }
   }
 
+  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Wallet signature received. Verifying ownership with ZENIT…' } }));
   const verifyR = await withTimeout(fetch(`${base}/api/auth/verify`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined })
   }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
-  const data = await verifyR.json().catch(() => ({})) as { token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string };
+  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
   // Returning members receive a PIN challenge without an application token.
   // Do not retry wallet signing in a loop while the required PIN screen is open.
   if ((data.pinRequired || data.pinSetupRequired) && data.challengeId && !data.token) {
     pinChallengePending = true;
     localStorage.setItem('zenitPinChallenge', data.challengeId);
+    window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Wallet verified. Preparing your PIN screen…' } }));
     window.dispatchEvent(new CustomEvent('zenit:pin-required', { detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired } }));
     return;
   }
@@ -361,7 +365,7 @@ async function reconcileAppKitAccount(address: string, timeoutMs = 20000) {
   return appKitReconcileInFlight;
 }
 
-async function syncCurrentAccount() {
+async function syncCurrentAccount(allowAuthentication = false) {
   if (!adapter) return;
   authToken = localStorage.getItem('zenitToken') || authToken;
   // Wallet authentication is valid for both new registrations and returning
@@ -431,6 +435,11 @@ async function syncCurrentAccount() {
       authRetryAt = 0;
       return;
     }
+
+    // Focus/pageshow/visibility events may observe or restore a session, but
+    // must never initiate a wallet signature. Only the explicit login action
+    // passes allowAuthentication=true.
+    if (!allowAuthentication) return;
 
     try {
       await authenticate(readyAccount.address);
@@ -510,7 +519,7 @@ async function completeWalletLogin(timeoutMs = 12000) {
       return false;
     }
 
-    await withTimeout(syncCurrentAccount(), 36000, 'Wallet sign-in timed out. Check MetaMask for the ownership-signature request, then retry.');
+    await withTimeout(syncCurrentAccount(true), 75000, 'Wallet sign-in timed out. Check MetaMask for the ownership-signature request, then retry.');
     if (appHandoffComplete) return true;
     if (pinChallengePending) return false;
 
@@ -796,13 +805,13 @@ async function buyPackage(packageCode: string, referralCode = '') {
   });
 
 window.addEventListener('focus', () => {
-  if (adapter) syncCurrentAccount().catch(() => undefined);
+  if (adapter) syncCurrentAccount(false).catch(() => undefined);
 });
 window.addEventListener('pageshow', () => {
-  if (adapter) syncCurrentAccount().catch(() => undefined);
+  if (adapter) syncCurrentAccount(false).catch(() => undefined);
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && adapter) syncCurrentAccount().catch(() => undefined);
+  if (document.visibilityState === 'visible' && adapter) syncCurrentAccount(false).catch(() => undefined);
 });
 
 window.addEventListener('DOMContentLoaded', () => {
