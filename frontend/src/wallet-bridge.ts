@@ -804,6 +804,10 @@ async function buyPackage(packageCode: string, referralCode = '') {
 (window as any).zenitOpenWallet = (onNeedWalletSelector?: () => void) => openWallet(onNeedWalletSelector);
 (window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();
 (window as any).zenitTryExistingWalletLogin = () => tryExistingWalletLogin();
+(window as any).zenitGetConnectedWalletAddress = () => {
+  const account = currentWalletAccount();
+  return account?.isConnected && account.address ? account.address : appKitConnectedAddress;
+};
 (window as any).zenitResetPinChallenge = () => { pinChallengePending = false; authRetryAt = 0; localStorage.removeItem('zenitPinChallenge'); localStorage.removeItem('zenitPinChallengeSetup'); localStorage.removeItem('zenitPinChallengeAddress'); };
 (window as any).zenitDisconnectWallet = () => disconnect();
 
