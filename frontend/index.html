@@ -963,6 +963,33 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     (() => {
       let recoveryTimer = 0;
       let routeResolved = false;
+      let lastStartupFault = null;
+      let lastPinEvent = null;
+      const recordStartupFault = (kind, message, file = "", line = 0, column = 0) => {
+        lastStartupFault = { kind, message: String(message || "Unknown frontend failure").slice(0, 500), file: String(file || "").split("?")[0].slice(-180), line: Number(line || 0), column: Number(column || 0) };
+        console.error("[ZENIT startup diagnostic]", lastStartupFault);
+      };
+      // Capture errors before the large application script executes. These details
+      // are rendered in the recovery UI so diagnosis does not depend on DevTools.
+      window.addEventListener("error", event => {
+        const target = event.target;
+        if (target && target !== window && (target.tagName === "SCRIPT" || target.tagName === "LINK")) {
+          recordStartupFault("resource-load", target.src || target.href || target.tagName);
+          return;
+        }
+        recordStartupFault("javascript", event.message, event.filename, event.lineno, event.colno);
+      }, true);
+      window.addEventListener("unhandledrejection", event => {
+        const reason = event.reason;
+        recordStartupFault("promise-rejection", reason?.stack || reason?.message || String(reason || "Unhandled promise rejection"));
+      });
+      window.addEventListener("zenit:pin-required", event => {
+        lastPinEvent = { received: true, challengePresent: Boolean(event.detail?.challengeId), rendered: false };
+        window.setTimeout(() => {
+          const modal = document.getElementById("modal");
+          lastPinEvent.rendered = Boolean(document.getElementById("modalBackdrop")?.classList.contains("open") && modal?.querySelector("#loginPin"));
+        }, 0);
+      }, true);
       const visible = (element) => Boolean(element && !element.classList.contains("hidden-screen") && !element.classList.contains("hidden"));
       const revealWelcome = (reason) => {
         if (routeResolved) return;
@@ -998,9 +1025,15 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
               recovery.querySelector("#zenitRetryReturningLogin")?.addEventListener("click", () => window.location.reload());
             }
             const reasonNode = recovery.querySelector("#zenitReturningRecoveryReason");
-            if (reasonNode) reasonNode.textContent = reason
-              ? "The secure login screen could not initialize (" + String(reason).slice(0, 180) + "). Reload to retry. Your account and PIN remain protected."
-              : "The secure login screen did not finish opening. Reload to retry. Your account and PIN remain protected.";
+            const diagnostic = [
+              "App controller: " + (window.__zenitAppReady === true ? "READY" : "NOT READY"),
+              "Wallet bridge: " + (typeof window.zenitHasRestoredWalletConnection === "function" ? "READY" : "NOT READY"),
+              "PIN challenge: " + (localStorage.getItem("zenitPinChallenge") ? "PRESENT" : "ABSENT"),
+              "PIN event: " + (lastPinEvent?.received ? (lastPinEvent.rendered ? "RENDERED" : "RECEIVED BUT NOT RENDERED") : "NOT RECEIVED"),
+              lastStartupFault ? "First captured fault: " + lastStartupFault.kind + ": " + lastStartupFault.message + (lastStartupFault.file ? " [" + lastStartupFault.file + ":" + lastStartupFault.line + ":" + lastStartupFault.column + "]" : "") : "No uncaught startup error captured",
+              reason ? "Watchdog: " + String(reason).slice(0, 180) : ""
+            ].filter(Boolean).join(" · ");
+            if (reasonNode) reasonNode.textContent = "Secure login diagnostic: " + diagnostic + ". Reload to retry. Your account and PIN remain protected.";
             recovery.hidden = false;
           };
 
