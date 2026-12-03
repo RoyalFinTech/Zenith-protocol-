@@ -234,3 +234,15 @@ assert.match(html, /onWalletAuthProgress/, 'returning login must display live wa
 
 assert.match(html, /if\(document\.getElementById\("loginPin"\) && localStorage\.getItem\("zenitPinChallenge"\)===detail\.challengeId\)\{[\s\S]*?classList\.add\("returning-auth-open","open"\)[\s\S]*?return;/, "A duplicate restored PIN challenge must reopen its existing modal instead of leaving the PIN form hidden after QR wallet return.");
 console.log('✓ duplicate PIN challenge reopens hidden modal after QR wallet return');
+
+
+// Returning members must not be routed to onboarding by either startup fallback.
+assert.match(html, /const returningMember = \(\(\) => \{[\s\S]*?zenitAuthMode.*?existing[\s\S]*?zenitPinChallenge[\s\S]*?\}\)\(\);/);
+assert.match(html, /if\(returningMember\)\{[\s\S]*?onboarding\?\.classList\.add\("hidden-screen"\)[\s\S]*?zenitOpenReturningLogin/);
+assert.match(html, /id="returningWalletActiveDot"/);
+assert.match(html, /id="returningWalletAddress"/);
+assert.match(html, /VERIFY WALLET & OPEN PIN/);
+assert.match(html, /returning-auth-wallet\.is-connected \.returning-auth-active-dot/);
+assert.match(html, /window\.zenitRenderReturningWalletState\?\.\(appState\.wallet\.connected,appState\.wallet\.address,status\)/);
+assert.match(html, /const returnTarget=""; \/\/ Returning members must never navigate back to first-time onboarding\./);
+console.log('✓ returning users stay on login/PIN route with masked connected wallet identity and active indicator');
