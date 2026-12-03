@@ -286,3 +286,7 @@ assert.match(html, /const login=window\.zenitOpenWallet/);
 assert.match(walletBridge, /expiresAt\?: string \| number/);
 assert.match(walletBridge, /zenitPinChallengeExpiresAt/);
 console.log('✓ PIN challenge expiry and immediate splash handoff regression checks passed');
+
+assert.match(html, /Paint the returning-member login immediately[\s\S]*?window\.zenitOpenReturningLogin\(\)/);
+assert.ok(!html.includes('if(localStorage.getItem("zenitAuthMode")==="existing"){\n        await waitForWalletBridgeReady();'));
+console.log('✓ returning-member login is not blocked by wallet bridge hydration');
