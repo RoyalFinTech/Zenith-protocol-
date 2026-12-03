@@ -324,6 +324,8 @@ const returningMemberRecoveryContract = [
   'onboarding?.classList.add("hidden-screen")',
   'id="returningWalletActiveDot"',
   'id="returningWalletAddress"',
+  'id="verifiedWalletIdentity"',
+  'WALLET VERIFIED',
   'VERIFY WALLET & OPEN PIN',
   'window.zenitRenderReturningWalletState?.(appState.wallet.connected,appState.wallet.address,status)'
 ];
