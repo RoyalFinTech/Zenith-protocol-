@@ -943,3 +943,13 @@ The original package lifecycle/admin implementation was already merged into main
 - Returning-member login source and regression tests assert registered-wallet verification, PIN challenge UI, PIN verify/setup endpoints, forgot-PIN recovery flow, and that dashboard access is only released after PIN acceptance. This is source/test verification, not a real-device wallet transaction acceptance test.
 - Limitation: external HTTP/browser access from this engineering session failed at DNS resolution, and the web fetch endpoint could not access the Render hostname. Therefore the public page's actual rendered pixels, browser console, `/health` response, and downloaded icon response were not independently inspected here. Render has no configured health-check path (`healthCheckPath` is blank), so do not describe the HTTP health endpoint as verified.
 - User may now perform the real browser smoke test against the live release. Use a hard refresh or private window to avoid stale cached assets/service-worker content. Verify the welcome screen appears after splash, then returning wallet → ownership signature → PIN → dashboard. Do not share PINs. If blank persists, capture browser console errors and the Network tab's failed document/script requests; do not reset user accounts or production data.
+
+
+## 2026-12-03 16:25 UTC — Returning-wallet handoff release
+
+- Live Render deployment: dep-dc8peobtqb8s73cd5ptg, commit 0c806ed066988093bd9d3a5224ce6f6ad8000eb6, status live.
+- Render build completed successfully, built the frontend, and uploaded it into backend/frontend-dist. New instance startup logs confirm Zenit API listening on 0.0.0.0:10000.
+- GitHub Actions run 47149887591 for the release commit completed successfully: frontend and backend jobs passed. Frontend build/login wiring/trust UI checks, backend lint, production build, and backend tests passed.
+- Release includes a non-blocking AppKit modal open, bounded AppKit-to-Wagmi connector reconciliation, a longer independent wallet handoff poll, clearer provider-sync diagnostics, frontend regression checks, and production build-contract guards.
+- Wallet connection is still not sufficient for dashboard access: returning users must complete backend wallet-signature verification and PIN verification. No production user records or financial records were changed.
+- Public HTTP/browser rendering remains unverified from this engineering environment: web fetch could not access the Render hostname. The service has no configured Render health-check path, so no health endpoint response is claimed. The user's actual MetaMask QR scan, signature approval, PIN entry, and dashboard landing still require physical-device acceptance.
