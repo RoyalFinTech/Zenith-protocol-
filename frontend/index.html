@@ -1607,7 +1607,16 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     window.addEventListener("zenit:pin-required",e=>{
       const detail=e.detail||{};
       if(!detail.challengeId)return;
-      if(document.getElementById("loginPin") && localStorage.getItem("zenitPinChallenge")===detail.challengeId)return;
+      if(document.getElementById("loginPin") && localStorage.getItem("zenitPinChallenge")===detail.challengeId){
+         // The wallet selector can close the backdrop while preserving the existing
+         // PIN form. A duplicate challenge event must restore visibility, not return
+         // with the form stranded behind a closed modal (blank screen after QR return).
+         document.getElementById("onboarding")?.classList.add("hidden-screen");
+         document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+         document.getElementById("modalBackdrop")?.classList.add("returning-auth-open","open");
+         setTimeout(()=>document.getElementById("loginPin")?.focus(),30);
+         return;
+       }
       localStorage.setItem("zenitPinChallenge",detail.challengeId);
       localStorage.setItem("zenitPinChallengeSetup",detail.setup?"1":"0");
       if(detail.address)localStorage.setItem("zenitPinChallengeAddress",detail.address);
