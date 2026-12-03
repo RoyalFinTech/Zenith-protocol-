@@ -2016,15 +2016,26 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       if(probeInFlight)return;probeInFlight=true;
       if(button){button.disabled=true;button.setAttribute("aria-busy","true");button.textContent="CHECKING WALLET…";}
       if(status)status.textContent="Checking this device for your registered wallet…";
+      let probeTimer=0;
       try{
         const probe=window.zenitTryExistingWalletLogin;
         if(typeof probe!=="function"){setState("disconnected");return;}
-        const result=await probe();
-        setState(result==="authenticated"?"authenticated":result==="connected"?"connected":"disconnected");
+        const result=await Promise.race([
+          probe(),
+          new Promise(resolve=>{probeTimer=window.setTimeout(()=>resolve("timeout"),14000);})
+        ]);
+        if(result==="timeout"){
+          setState(appState.wallet.connected?"connected":"disconnected");
+          if(status)status.textContent="Wallet check timed out. You can still press Connect Registered Wallet to retry.";
+          toast("Wallet check timed out","The wallet service did not finish initializing. Retry when ready; no signature or PIN was requested.","warning");
+        }else{
+          setState(result==="authenticated"?"authenticated":result==="connected"?"connected":"disconnected");
+        }
       }catch(error){
         setState(appState.wallet.connected?"connected":"disconnected");
+        if(status)status.textContent="Wallet check could not finish. Press Connect Registered Wallet to retry.";
         toast("Wallet check incomplete",error?.message||"Use the wallet button to try again.","info");
-      }finally{probeInFlight=false;}
+      }finally{if(probeTimer)clearTimeout(probeTimer);probeInFlight=false;}
     };
     const cancelReturningLogin=()=>{
       if(localStorage.getItem("zenitPinChallenge")){toast("PIN verification required","Complete your PIN verification to access your dashboard.","warning");return;}
