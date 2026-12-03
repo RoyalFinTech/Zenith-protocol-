@@ -68,7 +68,12 @@ const connectedWalletResumeContract = [
   'async function hasRestoredWalletConnection(): Promise<boolean>',
   "if (pinChallengePending || localStorage.getItem('zenitPinChallenge')) return false;",
   '(window as any).zenitTryExistingWalletLogin = () => tryExistingWalletLogin();',
-  '(window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();'
+  '(window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();',
+  'async function reconcileAppKitAccount(address: string, timeoutMs = 20000)',
+  'reconcileAppKitAccount(address).catch(() => undefined)',
+  'const modalOpenResult = kit.open();',
+  'Promise.resolve(modalOpenResult).catch(error =>',
+  'const deadline = Date.now() + 30000'
 ];
 const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingWalletResumeContract.length > 0) {
@@ -76,6 +81,9 @@ if (missingWalletResumeContract.length > 0) {
 }
 if (/if \(account\?\.isConnected && account\.address\) break;/.test(walletBridgeSource)) {
   throw new Error('Connected-wallet login contract failed: wallet connection must not short-circuit authentication/dashboard handoff');
+}
+if (/await kit\.open\(\)/.test(walletBridgeSource)) {
+  throw new Error('Connected-wallet login contract failed: wallet selector modal lifecycle must not block mobile wallet handoff polling');
 }
 const returningLoginUiContract = [
   'id="returningLoginStatus"',
