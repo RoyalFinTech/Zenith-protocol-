@@ -143,17 +143,24 @@ const missingReturningWalletStartup = returningWalletStartupContract.filter(frag
 if (missingReturningWalletStartup.length > 0) {
   throw new Error(`Returning-wallet startup contract failed: missing ${missingReturningWalletStartup.join(', ')}`);
 }
-const boundedReturningWalletContract = [
+const walletBridgeSource = readFileSync(path.join(repoDir, 'frontend', 'src', 'wallet-bridge.ts'), 'utf8');
+const boundedReturningWalletSourceContract = [
   'async function withTimeout<T>',
   'Wallet signature timed out.',
   'Wallet verification request timed out.',
-  'withTimeout(syncCurrentAccount(), 36000',
+  'withTimeout(syncCurrentAccount(), 36000'
+];
+const missingBoundedReturningWalletSource = boundedReturningWalletSourceContract.filter(fragment => !walletBridgeSource.includes(fragment));
+if (missingBoundedReturningWalletSource.length > 0) {
+  throw new Error(`Bounded returning-wallet source contract failed: missing ${missingBoundedReturningWalletSource.join(', ')}`);
+}
+const boundedReturningWalletUiContract = [
   'Always release the login control after a completed/failed attempt',
   'if(button && !localStorage.getItem("zenitPinChallenge")'
 ];
-const missingBoundedReturningWallet = boundedReturningWalletContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingBoundedReturningWallet.length > 0) {
-  throw new Error(`Bounded returning-wallet login contract failed: missing ${missingBoundedReturningWallet.join(', ')}`);
+const missingBoundedReturningWalletUi = boundedReturningWalletUiContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingBoundedReturningWalletUi.length > 0) {
+  throw new Error(`Bounded returning-wallet UI contract failed: missing ${missingBoundedReturningWalletUi.join(', ')}`);
 }
 
 const pinOnlyAuthContract = [
