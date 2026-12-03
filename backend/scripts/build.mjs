@@ -66,6 +66,7 @@ const connectedWalletResumeContract = [
   'let existing = await waitForConnectedAccount(1800);',
   'if (appHandoffComplete) return true;',
   'async function hasRestoredWalletConnection(): Promise<boolean>',
+  'zenitGetConnectedWalletAddress = () =>',
   "if (pinChallengePending || localStorage.getItem('zenitPinChallenge')) return false;",
   '(window as any).zenitTryExistingWalletLogin = () => tryExistingWalletLogin();',
   '(window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();',
