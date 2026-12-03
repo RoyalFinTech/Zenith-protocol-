@@ -386,3 +386,10 @@ Alongside the current country-picker acceptance gate, preserve the user's broade
 - Returning users with an existing wallet should retain the intended login/biometrics path into the dashboard, while new users use the real backend registration/wallet-handoff flow. Do not regress the wallet signature/session boundary.
 - The desired visual system is premium dark + gold, with gold primary actions and semantic green reserved for WhatsApp/success/connected states. Validate actual rendered button colors and spacing rather than relying on source descriptions. Check phone-sized layouts and desktop/tablet breakpoints without unnecessary redesign.
 - Keep the current P0 country-picker test first: user must hard-refresh/reopen the live site, then confirm the open dropdown shows the full list, the visible image flag updates with selected country, the dial code changes, and the WhatsApp glyph is clear. If any symptom remains, collect browser console and served-bundle evidence before patching.
+
+
+## 2026-12-03 — Current returning-wallet login release status
+
+Latest main release 5ca40832bfe1ede0639c9fdc74ce1adda3753df2 is live on Render deployment dep-dc8ri0cipgvc739mfp40; CI run 47177575371 passed frontend and backend jobs. It adds finite timeouts across the returning-wallet authentication handoff and restores the login button when the wallet selector has hidden the login modal. Render confirmed frontend bundle creation, API listener startup, and deployment live status.
+
+The outstanding acceptance test is the user's real desktop MetaMask QR → phone approval → ownership signature → PIN → dashboard journey. Do not bypass wallet signature or PIN, and do not mark this gate complete until that journey is observed. If it still fails, collect the exact timeout/error and browser Console + Network failures. Public HTTP/browser rendering could not be independently fetched by this session; Render health-check path remains unconfigured. No production records were reset or changed.
