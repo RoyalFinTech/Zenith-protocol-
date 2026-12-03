@@ -1005,3 +1005,13 @@ The original package lifecycle/admin implementation was already merged into main
 - GitHub Actions CI run `47201254376` completed successfully on `main` SHA `3eb966c07fca8684ef0675d430062907e45c6e27`; frontend build, login wiring tests and trust UI tests passed, and the backend job completed successfully.
 - Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` deployment `dep-dc8tep0jo6nc73eu5c20` is **live**, application commit `3484415320a5753b2f41a67d217fe7525240cb80`. Render build completed and the service logged `Zenit API listening on 0.0.0.0:10000` followed by `Your service is live`.
 - This verifies source tests, production build and deployment health; it does **not** prove the user's real browser has completed splash → wallet → ownership signature → PIN → dashboard. That device acceptance remains open. No user accounts, wallet bindings, PINs, financial rows, ledger entries or admin records were changed.
+
+
+## 2026-12-03 — Frontend startup fault instrumentation release
+
+- Follow-up to the user's persistent post-splash blank-screen report: added pre-application runtime instrumentation in `frontend/index.html` before the wallet module and main application controller execute.
+- Instrumentation captures the first uncaught JavaScript error, failed script/link resource load, unhandled promise rejection, and whether a `zenit:pin-required` event was received/rendered. The returning-login recovery panel now prints a compact diagnostic summary including app-controller readiness, wallet-bridge readiness, stored PIN-challenge presence, PIN event/render status, and the first captured runtime fault. This avoids requiring DevTools just to identify the first failure.
+- Added production build contract checks for diagnostic coverage; CI run `47220415435` passed on main SHA `5b6da8a169217d10d0ae11d870dcda0816b0c745`.
+- Render Royal Workspace deployment `dep-dc8v198u01pc739uap0g` is live on application commit `75af0974b6e4f296ed478d588b65c1e57d8169ea`. Verified deployed and current-main `frontend/index.html` Git blob SHA match (`9633565721eeb633bc2ea4b136771d4af4545a75`).
+- The screenshot received at 22:42 UTC predates this diagnostic deployment (live at 22:45 UTC); it therefore cannot show the new diagnostic details. Public-site fetch from this environment is unavailable due DNS resolution failure, so actual browser rendering remains unverified.
+- Next acceptance step: user hard-refreshes the live page and reports the full diagnostic text shown in the recovery card. Use that evidence to locate and fix the first runtime failure. No authentication checks were weakened and no production member, wallet, PIN, ledger, or financial data was changed.
