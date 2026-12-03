@@ -983,3 +983,14 @@ The original package lifecycle/admin implementation was already merged into main
 - Release addresses a duplicate PIN-challenge UI state: if the same server-issued challenge is dispatched again after the QR wallet selector has closed the modal, the existing PIN modal is explicitly reopened and onboarding/registration are hidden. Build-contract assertions prevent the deployed bundle from omitting this recovery behavior.
 - **Not yet device-accepted:** actual desktop QR scan, wallet ownership signature, visible PIN form, private valid-PIN entry and dashboard hydration must still be verified by the user in their browser/wallet. Do not equate CI or Render startup with successful real-device authentication. Wallet connection alone never grants dashboard access; backend PIN verification remains mandatory.
 - Public HTTP page rendering and `/health` response were not independently verified. No production account, wallet, PIN, session/challenge, financial or admin data was modified. No environment secrets or unrelated Render settings were changed.
+
+
+## 2026-12-03 20:30 UTC — Returning-member no-onboarding + wallet identity release
+
+- Production app SHA: `cdcd4edceb84d723ba58eeb636a54cfaf9ff7f54` on GitHub `main`; deployed to Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` via deployment `dep-dc8t1astif2c73cg5bt0`.
+- Render build and deploy ended successfully; deployment status is `live`. Runtime logged `Zenit API listening on 0.0.0.0:10000` at 2026-12-03 20:30:24 UTC. Render deploy-ended success event recorded at 20:30:27 UTC.
+- GitHub Actions run `47196123514`: backend and frontend jobs succeeded. Frontend build, login-wiring tests and trust UI tests passed; backend lint, admin-provision guard, production build, migrations, unit tests and integration tests passed.
+- Returning-member startup now hides onboarding/registration and uses the returning-login route/recovery surface. Wallet UI displays the active restored wallet address in shortened form with a green glowing indicator. The PIN challenge page also shows the verified wallet identity.
+- Authentication invariant unchanged: the PIN screen appears after the server verifies wallet ownership signature; wallet connection alone never grants dashboard access. A valid server-verified PIN is still mandatory.
+- **Real-device acceptance remains open:** desktop QR → phone wallet approval → ownership signature → PIN screen with wallet identity → PIN verification → dashboard. No user PIN or recovery phrase should be requested. Do not mark auth flow fully accepted until the user confirms this path in the actual browser/wallet.
+- No production member, wallet binding, PIN, session, challenge, financial/ledger/package or admin data changed. No secrets or unrelated Render settings changed. Public browser rendering and dedicated health-check URL were not independently verified.
