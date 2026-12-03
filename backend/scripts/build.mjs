@@ -143,6 +143,10 @@ const missingReturningWalletStartup = returningWalletStartupContract.filter(frag
 if (missingReturningWalletStartup.length > 0) {
   throw new Error(`Returning-wallet startup contract failed: missing ${missingReturningWalletStartup.join(', ')}`);
 }
+const restoreSessionBody = walletBridgeSource.split('async function restoreSession')[1]?.split('\\nasync function authenticate')[0] ?? '';
+if (!restoreSessionBody.includes('const controller = new AbortController()') || !restoreSessionBody.includes('controller.abort()') || !restoreSessionBody.includes('setTimeout(() => controller.abort(), 10000)')) {
+  throw new Error('Returning-wallet recovery contract failed: stale /api/me session restoration must be abortable and time-bounded');
+}
 const boundedReturningWalletSourceContract = [
   'async function withTimeout<T>',
   'Wallet signature timed out.',
