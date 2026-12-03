@@ -2069,7 +2069,14 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         setState(appState.wallet.connected?"connected":"disconnected");
         toast("Wallet login failed",error?.message||String(error),"error");
       }finally{
-        if(button&&backdrop.classList.contains("open")){button.disabled=false;button.removeAttribute("aria-busy");}
+        // Always release the login control after a completed/failed attempt.
+        // The wallet selector intentionally hides the returning-login backdrop,
+        // so checking only backdrop.open can leave the detached/hidden button stuck.
+        if(button && !localStorage.getItem("zenitPinChallenge") && $("#appShell")?.classList.contains("hidden")){
+          button.disabled=false;
+          button.removeAttribute("aria-busy");
+          if(!backdrop.classList.contains("open"))backdrop.classList.add("returning-auth-open","open");
+        }
       }
     });
     $("#forgotPinAccess")?.addEventListener("click",()=>openPinRecoveryModal(()=>window.zenitOpenReturningLogin?.()));
