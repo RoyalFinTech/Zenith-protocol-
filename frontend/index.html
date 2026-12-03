@@ -2149,6 +2149,12 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
           if(status)status.textContent="Wallet check timed out. You can still press Connect Registered Wallet to retry.";
           toast("Wallet check timed out","The wallet service did not finish initializing. Retry when ready; no signature or PIN was requested.","warning");
         }else{
+          const detectedAddress=result==="connected"
+            ? (window.zenitGetConnectedWalletAddress?.()||appState.wallet.address||"")
+            : "";
+          if(result==="connected" && /^0x[a-fA-F0-9]{40}$/.test(String(detectedAddress))){
+            window.zenitSetWallet?.(true,detectedAddress);
+          }
           setState(result==="authenticated"?"authenticated":result==="connected"?"connected":"disconnected");
         }
       }catch(error){
