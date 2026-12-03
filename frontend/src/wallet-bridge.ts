@@ -25,13 +25,25 @@ let pinChallengePending = false;
 
 async function loadPublicConfig() {
   const base = API || window.location.origin;
-  const response = await fetch(`${base}/config/public`, { headers: { accept: 'application/json' } });
-  if (!response.ok) throw new Error('Unable to load wallet configuration');
-  return response.json() as Promise<{
-    chainId: number;
-    walletConnectProjectId: string;
-    metadata: { name: string; description: string; url: string; icons: string[] };
-  }>;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const response = await fetch(`${base}/config/public`, {
+      headers: { accept: 'application/json' },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('Unable to load wallet configuration');
+    return await response.json() as {
+      chainId: number;
+      walletConnectProjectId: string;
+      metadata: { name: string; description: string; url: string; icons: string[] };
+    };
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('Wallet configuration request timed out. Check the connection and retry.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function init() {
@@ -313,7 +325,9 @@ async function reconcileAppKitAccount(address: string, timeoutMs = 20000) {
         account.address?.toLowerCase() === address.toLowerCase() &&
         connectorIsReady(account)
       ) {
-        await syncCurrentAccount();
+        // Connector hydration is observation only. Do not sign or authenticate
+        // until the member explicitly presses Connect Registered Wallet.
+        (window as any).zenitSetWallet?.(true, address);
         return;
       }
       await new Promise(resolve => setTimeout(resolve, 250));
@@ -427,12 +441,8 @@ async function syncCurrentAccount() {
   return syncInFlight;
 }
 
-function setupWatchers() {
-  // AppKit's account subscription is the single wallet-state authority.
-  // A second wagmi watchAccount listener caused duplicate mobile sync/auth
-  // attempts and could race AppKit while its connector was still initializing.
-  void syncCurrentAccount();
-}
+// Passive AppKit account observation must never initiate signing or backend login.
+// Authentication starts only from the explicit returning-member button action.
 
 let walletOpenInFlight = false;
 
@@ -506,8 +516,9 @@ async function completeWalletLogin(timeoutMs = 12000) {
 
 async function tryExistingWalletLogin(): Promise<'authenticated' | 'connected' | 'disconnected'> {
   await init();
-  setupWatchers();
 
+  // Passive detection is read-only: it must not sign a message or create a PIN
+  // challenge until the member explicitly presses the login button.
   // Providers can restore their session shortly after AppKit initialization.
   // Give that state time to settle before deciding that the selector is needed.
   let account = await waitForConnectedAccount(2200);
@@ -536,8 +547,11 @@ async function tryExistingWalletLogin(): Promise<'authenticated' | 'connected' |
     return 'connected';
   }
 
-  const authenticated = await completeWalletLogin();
-  return authenticated ? 'authenticated' : 'connected';
+  if (authToken || localStorage.getItem('zenitToken')) {
+    const restored = await restoreSession(account.address as `0x${string}`);
+    if (restored) return 'authenticated';
+  }
+  return 'connected';
 }
 
 async function hasRestoredWalletConnection(): Promise<boolean> {
@@ -555,7 +569,6 @@ async function openWallet(onNeedWalletSelector?: () => void) {
   setWalletButtonsBusy(true);
   try {
     await init();
-    setupWatchers();
 
     // First try the currently connected/reconnecting wallet. Calling AppKit's
     // modal while already connected can produce an "already connected" view and
