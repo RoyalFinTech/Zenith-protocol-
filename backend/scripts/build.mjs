@@ -85,6 +85,16 @@ if (/if \(account\?\.isConnected && account\.address\) break;/.test(walletBridge
 if (/await kit\.open\(\)/.test(walletBridgeSource)) {
   throw new Error('Connected-wallet login contract failed: wallet selector modal lifecycle must not block mobile wallet handoff polling');
 }
+if (/async function tryExistingWalletLogin[\\s\\S]*?completeWalletLogin\\(\\)/.test(walletBridgeSource)) {
+  throw new Error('Connected-wallet login contract failed: passive wallet detection must never initiate a signature or PIN login');
+}
+if (/async function reconcileAppKitAccount[\\s\\S]*?syncCurrentAccount\\(\\)/.test(walletBridgeSource)) {
+  throw new Error('Connected-wallet login contract failed: connector reconciliation must remain observation-only');
+}
+if (!walletBridgeSource.includes('controller.abort(), 6000')) {
+  throw new Error('Connected-wallet login contract failed: public wallet configuration fetch must have a finite timeout');
+}
+
 const returningLoginUiContract = [
   'id="returningLoginStatus"',
   'Checking this device for your registered wallet',
