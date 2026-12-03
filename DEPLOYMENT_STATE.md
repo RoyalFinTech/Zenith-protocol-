@@ -973,3 +973,13 @@ The original package lifecycle/admin implementation was already merged into main
 - Returning-wallet login now has finite deadlines for nonce fetch, wallet signature, backend signature verification, wallet binding, profile loading, and full wallet handoff. A hidden modal no longer prevents the login button from being re-enabled after an unsuccessful attempt.
 - Authentication security remains unchanged: valid wallet ownership signature and backend PIN verification are required before dashboard access. No production member/financial records were modified.
 - Acceptance still outstanding: real MetaMask QR scan on phone, ownership-signature approval, PIN display/entry, and dashboard landing. The web fetch client could not access the public Render URL; Render healthCheckPath is still blank, so live deployment logs are not equivalent to independent HTTP/browser smoke testing.
+
+
+## 2026-12-03 20:13 UTC — Current production deployment (PIN modal recovery)
+
+- GitHub `main` head: `2f91138fb347e836c3b962974bac17048d11e486`. This exact SHA is deployed to Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g`.
+- Render deployment `dep-dc8slsks728c73fgigeg`: status `live`; build-ended and deploy-ended events both report success. New runtime instance logged `Zenit API listening on 0.0.0.0:10000`; Render emitted `Your service is live` at 2026-12-03 20:04:59 UTC.
+- GitHub Actions run `47191687454`: backend and frontend jobs completed successfully. Backend lint, admin-provision guard, full production build, migration, unit and integration steps passed; frontend build, login-wiring and trust UI tests passed.
+- Release addresses a duplicate PIN-challenge UI state: if the same server-issued challenge is dispatched again after the QR wallet selector has closed the modal, the existing PIN modal is explicitly reopened and onboarding/registration are hidden. Build-contract assertions prevent the deployed bundle from omitting this recovery behavior.
+- **Not yet device-accepted:** actual desktop QR scan, wallet ownership signature, visible PIN form, private valid-PIN entry and dashboard hydration must still be verified by the user in their browser/wallet. Do not equate CI or Render startup with successful real-device authentication. Wallet connection alone never grants dashboard access; backend PIN verification remains mandatory.
+- Public HTTP page rendering and `/health` response were not independently verified. No production account, wallet, PIN, session/challenge, financial or admin data was modified. No environment secrets or unrelated Render settings were changed.
