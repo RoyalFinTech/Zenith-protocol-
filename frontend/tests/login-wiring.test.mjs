@@ -270,3 +270,9 @@ assert.ok(html.includes('const recordStartupFault = (kind, message, file = "", l
 assert.ok(html.includes('First captured fault:'));
 assert.ok(html.includes('RECEIVED BUT NOT RENDERED'));
 assert.ok(html.includes('No uncaught startup error captured'));
+
+
+// The single-element selector helper must never be treated as a collection during startup.
+assert.ok(!html.includes('$(".nav-link").forEach('), 'nav-link collection binding must use $$(), not the single-element $() helper');
+assert.ok(html.includes('$$(".nav-link").forEach('), 'nav-link collection binding must use the querySelectorAll helper');
+console.log('✓ startup selector helper regression check passed');
