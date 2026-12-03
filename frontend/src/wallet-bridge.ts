@@ -187,6 +187,7 @@ function clearLocalSession() {
   localStorage.removeItem('zenitPinChallenge');
   localStorage.removeItem('zenitPinChallengeSetup');
   localStorage.removeItem('zenitPinChallengeAddress');
+  localStorage.removeItem('zenitPinChallengeExpiresAt');
   appHandoffComplete = false;
   pinChallengePending = false;
 }
@@ -283,7 +284,7 @@ async function authenticate(address: `0x${string}`) {
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined })
   }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
-  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
+  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string; expiresAt?: string | number }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
   // Returning members receive a PIN challenge without an application token.
   // Do not retry wallet signing in a loop while the required PIN screen is open.
   if ((data.pinRequired || data.pinSetupRequired) && data.challengeId && !data.token) {
@@ -291,8 +292,9 @@ async function authenticate(address: `0x${string}`) {
     localStorage.setItem('zenitPinChallenge', data.challengeId);
     localStorage.setItem('zenitPinChallengeSetup', data.pinSetupRequired ? '1' : '0');
     localStorage.setItem('zenitPinChallengeAddress', address);
+    if (data.expiresAt) localStorage.setItem('zenitPinChallengeExpiresAt', String(new Date(data.expiresAt).getTime() || Number(data.expiresAt)));
     window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Wallet verified. Preparing your PIN screen…' } }));
-    window.dispatchEvent(new CustomEvent('zenit:pin-required', { detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired } }));
+    window.dispatchEvent(new CustomEvent('zenit:pin-required', { detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired, expiresAt: data.expiresAt } }));
     return;
   }
   if (!verifyR.ok || !data.token) throw new Error(data.error || 'Wallet authentication failed');
