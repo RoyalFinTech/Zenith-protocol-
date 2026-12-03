@@ -977,41 +977,63 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
           catch (_) { return false; }
         })();
         if (returningMember) {
-          // Returning members never fall back to first-time onboarding. Keep a
-          // visible recovery route even if the main router or wallet bridge failed.
+          // Returning members never fall back to first-time onboarding. First try
+          // the main PIN/login controller, then verify that it actually rendered.
           if (splash) { splash.classList.add("done"); splash.setAttribute("aria-hidden", "true"); }
           onboarding?.classList.add("hidden-screen");
           registration?.classList.add("hidden-screen");
           appShell?.classList.add("hidden");
           document.body?.classList.remove("startup-pending");
-          if (localStorage.getItem("zenitPinChallenge")) {
-            window.dispatchEvent(new CustomEvent("zenit:pin-required", { detail: {
-              challengeId: localStorage.getItem("zenitPinChallenge"),
-              setup: localStorage.getItem("zenitPinChallengeSetup") === "1",
-              address: localStorage.getItem("zenitPinChallengeAddress") || ""
-            }}));
-          } else if (typeof window.zenitOpenReturningLogin === "function") {
-            window.zenitOpenReturningLogin();
-          } else {
+
+          const showReturningRecovery = (reason) => {
             let recovery = document.getElementById("zenitReturningRecovery");
             if (!recovery) {
               recovery = document.createElement("section");
               recovery.id = "zenitReturningRecovery";
-              recovery.setAttribute("role", "status");
+              recovery.setAttribute("role", "alert");
+              recovery.setAttribute("aria-live", "assertive");
               recovery.style.cssText = "position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:#07111f;color:#f2f7fd;font:14px system-ui";
-              recovery.innerHTML = '<div style="width:min(100%,460px);padding:32px;border:1px solid rgba(240,207,114,.3);border-radius:20px;background:#0b1829;text-align:center"><strong style="letter-spacing:.15em;color:#f0cf72">ZENIT PROTOCOL</strong><h1 style="font-size:28px">Returning member login</h1><p style="color:#a9b8ca;line-height:1.7">Your account is not being sent to onboarding. The secure login screen is still initializing.</p><button id="zenitRetryReturningLogin" style="width:100%;padding:15px;border:0;border-radius:10px;background:#f0cf72;color:#17130a;font-weight:800">OPEN WALLET LOGIN</button></div>';
+              recovery.innerHTML = '<div style="width:min(100%,460px);padding:32px;border:1px solid rgba(240,207,114,.3);border-radius:20px;background:#0b1829;text-align:center"><strong style="letter-spacing:.15em;color:#f0cf72">ZENIT PROTOCOL</strong><h1 style="font-size:28px">Secure login needs a refresh</h1><p id="zenitReturningRecoveryReason" style="color:#a9b8ca;line-height:1.7">The login screen did not finish opening. Your account and PIN remain protected.</p><button id="zenitRetryReturningLogin" type="button" style="width:100%;padding:15px;border:0;border-radius:10px;background:#f0cf72;color:#17130a;font-weight:800">RELOAD SECURE LOGIN</button></div>';
               document.body.appendChild(recovery);
-              recovery.querySelector("#zenitRetryReturningLogin")?.addEventListener("click", () => {
-                if (typeof window.zenitOpenReturningLogin === "function") {
-                  recovery.remove();
-                  window.zenitOpenReturningLogin();
-                } else {
-                  recovery.querySelector("p").textContent = "Login is still initializing. Please wait a moment and retry.";
-                }
-              });
+              recovery.querySelector("#zenitRetryReturningLogin")?.addEventListener("click", () => window.location.reload());
             }
+            const reasonNode = recovery.querySelector("#zenitReturningRecoveryReason");
+            if (reasonNode) reasonNode.textContent = reason
+              ? "The secure login screen could not initialize (" + String(reason).slice(0, 180) + "). Reload to retry. Your account and PIN remain protected."
+              : "The secure login screen did not finish opening. Reload to retry. Your account and PIN remain protected.";
+            recovery.hidden = false;
+          };
+
+          try {
+            const challengeId = localStorage.getItem("zenitPinChallenge");
+            if (challengeId) {
+              window.dispatchEvent(new CustomEvent("zenit:pin-required", { detail: {
+                challengeId,
+                setup: localStorage.getItem("zenitPinChallengeSetup") === "1",
+                address: localStorage.getItem("zenitPinChallengeAddress") || ""
+              }}));
+            } else if (typeof window.zenitOpenReturningLogin === "function") {
+              window.zenitOpenReturningLogin();
+            }
+          } catch (error) {
+            console.error("[ZENIT startup recovery] Returning login controller failed", error);
           }
-          routeResolved = true;
+
+          // Do not mark routing complete just because an event was dispatched.
+          // Confirm that a real PIN form or returning-login panel is visible.
+          window.setTimeout(() => {
+            const modal = document.getElementById("modal");
+            const backdrop = document.getElementById("modalBackdrop");
+            const modalOpen = Boolean(backdrop?.classList.contains("open"));
+            const pinVisible = Boolean(modalOpen && modal?.querySelector("#loginPin"));
+            const loginVisible = Boolean(modalOpen && modal?.querySelector(".returning-auth-panel"));
+            if (!pinVisible && !loginVisible) {
+              showReturningRecovery("the PIN/login controller did not produce a visible screen");
+              console.error("[ZENIT startup watchdog] PIN/login event had no visible receiver.", reason || "route timeout");
+            }
+            routeResolved = true;
+            window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+          }, 250);
           return;
         }
         if (visible(onboarding)) {
