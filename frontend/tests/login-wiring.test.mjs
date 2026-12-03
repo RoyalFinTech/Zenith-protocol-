@@ -73,7 +73,7 @@ assert.ok(walletBridge.includes('controller.abort(), 6000'), 'wallet config requ
 assert.match(walletBridge, /async function withTimeout<T>/, 'wallet authentication operations must have a reusable finite timeout');
 assert.match(walletBridge, /signMessage\(adapter\.wagmiConfig, \{ message \}\), 30000/, 'wallet signature must not leave the login button pending forever');
 assert.match(walletBridge, /Wallet verification request timed out/, 'backend signature verification must have a finite timeout');
-assert.match(walletBridge, /withTimeout\(syncCurrentAccount\(\), 36000/, 'wallet-to-backend handoff must have a finite timeout');
+assert.match(walletBridge, /withTimeout\(syncCurrentAccount\(true\), 75000/, 'wallet-to-backend handoff must have a finite timeout');
 assert.match(html, /Always release the login control after a completed\/failed attempt/);
 assert.match(html, /if\(button && !localStorage\.getItem\("zenitPinChallenge"\) && \$\("#appShell"\)\?\.classList\.contains\("hidden"\)\)/, 'returning login button must recover even when its modal was hidden for wallet selection');
 
@@ -216,3 +216,10 @@ console.log('✓ independent watchdog covers blank-screen startup failures');
 assert.match(html, /<section class="onboarding" id="onboarding" aria-label="Zenit Protocol introduction">/);
 assert.match(html, /Progressive fallback: keep the welcome screen rendered beneath the splash/);
 assert.match(html, /if \(visible\(onboarding\)\) \{[\s\S]*?splash\.classList\.add\("done"\)/);
+
+
+assert.match(walletBridge, /async function syncCurrentAccount\(allowAuthentication = false\)/, 'wallet resume must default to observation/session restore only');
+assert.match(walletBridge, /if \(!allowAuthentication\) return/, 'passive resume must never request a wallet signature');
+assert.match(walletBridge, /syncCurrentAccount\(false\)/, 'focus and pageshow resume must explicitly remain passive');
+assert.match(walletBridge, /zenit:wallet-auth-progress/, 'wallet login must expose the current authentication stage');
+assert.match(html, /onWalletAuthProgress/, 'returning login must display live wallet authentication progress');
