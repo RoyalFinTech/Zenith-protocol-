@@ -75,7 +75,7 @@ const connectedWalletResumeContract = [
   'Promise.resolve(modalOpenResult).catch(error =>',
   'const deadline = Date.now() + 30000'
 ];
-const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => !walletBridgeFileContents.includes(fragment));
+const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingWalletResumeContract.length > 0) {
   throw new Error(`Connected-wallet login contract failed: missing ${missingWalletResumeContract.join(', ')}`);
 }
@@ -143,7 +143,6 @@ const missingReturningWalletStartup = returningWalletStartupContract.filter(frag
 if (missingReturningWalletStartup.length > 0) {
   throw new Error(`Returning-wallet startup contract failed: missing ${missingReturningWalletStartup.join(', ')}`);
 }
-const walletBridgeFileContents = readFileSync(path.join(repoDir, 'frontend', 'src', 'wallet-bridge.ts'), 'utf8');
 const boundedReturningWalletSourceContract = [
   'async function withTimeout<T>',
   'Wallet signature timed out.',
