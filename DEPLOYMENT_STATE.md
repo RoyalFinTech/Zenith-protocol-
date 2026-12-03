@@ -962,3 +962,14 @@ The original package lifecycle/admin implementation was already merged into main
 - Latest GitHub Actions run 47174471882 passed both backend and frontend jobs.
 - Latest Render deployment dep-dc8raa0u01pc73e6lsa0 is live on a40b27ecc62efbea85c9aadfdd4cac97be764c85. Build succeeded; new service instance started and logged Zenit API listening on port 10000; Render emitted Your service is live.
 - Main currently points to a40b27e. The two failed intermediate deploys were superseded by this successful deployment. This does not establish that a physical wallet QR/signature/PIN login has passed; that still needs browser/device acceptance.
+
+
+## 2026-12-03 18:49 UTC — Returning-wallet recovery deployment
+
+- Main release commit: 5ca40832bfe1ede0639c9fdc74ce1adda3753df2.
+- GitHub Actions run 47177575371: completed successfully; backend and frontend jobs passed.
+- Render deployment dep-dc8ri0cipgvc739mfp40: status live; build succeeded; frontend bundle was emitted into backend/frontend-dist; app instance started with Zenit API listening on 0.0.0.0:10000; Render emitted Your service is live.
+- The previous three failed intermediate builds were superseded by the successful 5ca40832 deployment. Their failure was due to mistakes in the added build guard, corrected in the final commit.
+- Returning-wallet login now has finite deadlines for nonce fetch, wallet signature, backend signature verification, wallet binding, profile loading, and full wallet handoff. A hidden modal no longer prevents the login button from being re-enabled after an unsuccessful attempt.
+- Authentication security remains unchanged: valid wallet ownership signature and backend PIN verification are required before dashboard access. No production member/financial records were modified.
+- Acceptance still outstanding: real MetaMask QR scan on phone, ownership-signature approval, PIN display/entry, and dashboard landing. The web fetch client could not access the public Render URL; Render healthCheckPath is still blank, so live deployment logs are not equivalent to independent HTTP/browser smoke testing.
