@@ -249,3 +249,6 @@ assert.match(html, /returning-auth-wallet\.is-connected \.returning-auth-active-
 assert.match(html, /window\.zenitRenderReturningWalletState\?\.\(appState\.wallet\.connected,appState\.wallet\.address,status\)/);
 assert.match(html, /const returnTarget=""; \/\/ Returning members must never navigate back to first-time onboarding\./);
 console.log('✓ returning users stay on login/PIN route with masked connected wallet identity and active indicator');
+
+assert.match(walletBridge, /zenitGetConnectedWalletAddress = \(\) =>/);
+assert.match(html, /const detectedAddress=result==="connected"[\s\S]*?window\.zenitSetWallet\?\.\(true,detectedAddress\)/);
