@@ -2069,7 +2069,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       // If the member was already in the returning-login flow, keep that route on reload
       // even when the wallet provider has not restored its connection yet.
       if(localStorage.getItem("zenitAuthMode")==="existing"){
-        await waitForWalletBridgeReady();
+        // Paint the returning-member login immediately. Wallet/AppKit hydration
+        // runs behind this visible screen and must not hold the user on a blank page.
         if(!await waitForReturningLoginReady()){showStartupFallback();return;}
         window.zenitOpenReturningLogin();
         finishSplash();
