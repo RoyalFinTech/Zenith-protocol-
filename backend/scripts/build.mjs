@@ -104,8 +104,8 @@ if (walletBridgeSource.includes('setupWatchers()')) {
 const returningLoginUiContract = [
   'id="returningLoginStatus"',
   'Checking this device for your registered wallet',
-  'Wallet detected. Approve the ownership signature; then enter your PIN on the next screen.',
-  'RETRY WALLET SIGN-IN',
+  'Wallet detected. Approve the ZENIT ownership signature; your PIN screen opens after the server verifies it.',
+  'VERIFY WALLET & OPEN PIN',
   'Your PIN is the only active sign-in verification step'
 ];
 const missingReturningLoginUi = returningLoginUiContract.filter(fragment => !indexHtml.includes(fragment));
