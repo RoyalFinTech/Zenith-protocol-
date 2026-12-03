@@ -315,3 +315,21 @@ mkdirSync(bundledFrontendDir, { recursive: true });
 cpSync(frontendDist, bundledFrontendDir, { recursive: true });
 
 console.log(`Frontend bundled into ${path.relative(repoDir, bundledFrontendDir)}`);
+
+
+const returningMemberRecoveryContract = [
+  'const returningMember = (() => {',
+  'localStorage.getItem("zenitAuthMode") === "existing" || !!localStorage.getItem("zenitPinChallenge")',
+  'onboarding?.classList.add("hidden-screen")',
+  'id="returningWalletActiveDot"',
+  'id="returningWalletAddress"',
+  'VERIFY WALLET & OPEN PIN',
+  'window.zenitRenderReturningWalletState?.(appState.wallet.connected,appState.wallet.address,status)'
+];
+const missingReturningMemberRecovery = returningMemberRecoveryContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingReturningMemberRecovery.length > 0) {
+  throw new Error(`Returning-member no-onboarding contract failed: missing ${missingReturningMemberRecovery.join(', ')}`);
+}
+if (!indexHtml.includes('const returnTarget=""; // Returning members must never navigate back to first-time onboarding.')) {
+  throw new Error('Returning-member no-onboarding contract failed: cancel route can still reveal first-time onboarding');
+}
