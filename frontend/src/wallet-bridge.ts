@@ -204,16 +204,19 @@ async function restoreSession(address: `0x${string}`) {
   if (!authToken) return false;
 
   const base = API || window.location.origin;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     const response = await fetch(`${base}/api/me`, {
-      headers: { Authorization: `Bearer ${authToken}`, accept: 'application/json' }
+      headers: { Authorization: `Bearer ${authToken}`, accept: 'application/json' },
+      signal: controller.signal
     });
     if (!response.ok) {
       clearLocalSession();
       return false;
     }
 
-    const data = await response.json() as { user?: { wallet_address?: string } };
+    const data = await withTimeout(response.json() as Promise<{ user?: { wallet_address?: string } }>, 5000, 'Your saved session check timed out. Starting a fresh wallet sign-in.');
     if (data.user?.wallet_address?.toLowerCase() !== address.toLowerCase()) {
       clearLocalSession();
       return false;
@@ -228,7 +231,12 @@ async function restoreSession(address: `0x${string}`) {
     window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user || {} }));
     return true;
   } catch {
+    // A stale or unreachable saved session must never block a fresh explicit
+    // wallet signature flow. Abort the pending request and fall back to nonce auth.
+    controller.abort();
     return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
