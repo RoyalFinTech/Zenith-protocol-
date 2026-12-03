@@ -1698,6 +1698,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       localStorage.removeItem("zenitPinChallenge");
       localStorage.removeItem("zenitPinChallengeSetup");
       localStorage.removeItem("zenitPinChallengeAddress");
+      localStorage.removeItem("zenitPinChallengeExpiresAt");
       localStorage.removeItem("zenitWalletHandoffIssuedAt");
       localStorage.removeItem("zenitRegistrationVerified");
       localStorage.removeItem("zenitAuthMode");
@@ -1709,6 +1710,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     window.addEventListener("zenit:pin-required",e=>{
       const detail=e.detail||{};
       if(!detail.challengeId)return;
+      if(detail.expiresAt){localStorage.setItem("zenitPinChallengeExpiresAt",String(new Date(detail.expiresAt).getTime()||Number(detail.expiresAt)||0));}
       if(document.getElementById("loginPin") && localStorage.getItem("zenitPinChallenge")===detail.challengeId){
          // The wallet selector can close the backdrop while preserving the existing
          // PIN form. A duplicate challenge event must restore visibility, not return
@@ -1738,12 +1740,39 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         if(!/^\d{4}$/.test(pin)){toast("PIN required","Enter your 4-digit security PIN to continue.","warning");input?.focus();return;}
         if(button){button.disabled=true;button.textContent="VERIFYING PIN…";}
         try{await completePinLogin(detail.challengeId,pin,setup);}
-        catch(error){if(button){button.disabled=false;button.textContent=action;}toast("PIN login failed",error?.message||String(error),"error");input?.focus();}
+        catch(error){
+          const message=error?.message||String(error);
+          if(/PIN challenge (?:is )?(?:invalid or )?expired|PIN setup challenge expired/i.test(message)){
+            localStorage.removeItem("zenitPinChallenge");
+            localStorage.removeItem("zenitPinChallengeSetup");
+            localStorage.removeItem("zenitPinChallengeAddress");
+            localStorage.removeItem("zenitPinChallengeExpiresAt");
+            window.zenitResetPinChallenge?.();
+            document.getElementById("modalBackdrop")?.classList.remove("open","returning-auth-open");
+            openReturningLogin();
+            toast("Wallet verification expired","Your PIN was not rejected. Verify your registered wallet again to receive a fresh PIN challenge.","warning");
+            return;
+          }
+          if(button){button.disabled=false;button.textContent=action;}
+          toast("PIN login failed",message,"error");input?.focus();
+        }
       };
       button?.addEventListener("click",submit);
       input?.addEventListener("keydown",ev=>{if(ev.key==="Enter")submit();});
       document.getElementById("forgotPinDuringChallenge")?.addEventListener("click",()=>openPinRecoveryModal(()=>window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail}))));
-      document.getElementById("restartPinLogin")?.addEventListener("click",async()=>{localStorage.removeItem("zenitPinChallenge");window.zenitResetPinChallenge?.();const backdrop=document.getElementById("modalBackdrop");backdrop?.classList.remove("open","returning-auth-open");await window.zenitTryExistingWalletLogin?.();});
+      document.getElementById("restartPinLogin")?.addEventListener("click",async()=>{
+        localStorage.removeItem("zenitPinChallenge");
+        localStorage.removeItem("zenitPinChallengeSetup");
+        localStorage.removeItem("zenitPinChallengeAddress");
+        localStorage.removeItem("zenitPinChallengeExpiresAt");
+        window.zenitResetPinChallenge?.();
+        const backdrop=document.getElementById("modalBackdrop");
+        backdrop?.classList.remove("open","returning-auth-open");
+        const login=window.zenitOpenWallet;
+        if(typeof login!=="function"){openReturningLogin();toast("Wallet login is loading","Wait a moment, then verify your registered wallet again.","warning");return;}
+        try{await login(()=>{document.getElementById("onboarding")?.classList.add("hidden-screen");document.getElementById("registrationScreen")?.classList.add("hidden-screen");backdrop?.classList.remove("open","returning-auth-open");});}
+        catch(error){openReturningLogin();toast("Wallet verification failed",error?.message||String(error),"error");}
+      });
       setTimeout(()=>input?.focus(),30);
     });
 
@@ -2014,6 +2043,27 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         document.getElementById("registrationScreen")?.classList.add("hidden-screen");
         document.getElementById("appShell")?.classList.add("hidden");
         finishSplash();
+        // Do not wait for the independent 15-second watchdog to redispatch the
+        // saved challenge. Wait only for the PIN listener, then render immediately.
+        if(!await waitForReturningLoginReady()){showStartupFallback(new Error("PIN controller did not become ready"));return;}
+        const expiresAt=Number(localStorage.getItem("zenitPinChallengeExpiresAt")||0);
+        if(expiresAt>0 && Date.now()>=expiresAt){
+          localStorage.removeItem("zenitPinChallenge");
+          localStorage.removeItem("zenitPinChallengeSetup");
+          localStorage.removeItem("zenitPinChallengeAddress");
+          localStorage.removeItem("zenitPinChallengeExpiresAt");
+          window.zenitResetPinChallenge?.();
+          window.zenitOpenReturningLogin?.();
+          window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+          return;
+        }
+        window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
+          challengeId:pendingPinChallenge,
+          setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
+          address:localStorage.getItem("zenitPinChallengeAddress")||"",
+          expiresAt:expiresAt||undefined
+        }}));
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
         return;
       }
       // If the member was already in the returning-login flow, keep that route on reload
