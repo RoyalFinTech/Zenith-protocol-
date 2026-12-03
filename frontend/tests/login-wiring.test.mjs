@@ -256,3 +256,10 @@ assert.match(html, /const detectedAddress=result==="connected"[\s\S]*?window\.ze
 assert.match(html, /id="verifiedWalletIdentity"/);
 assert.match(html, /WALLET VERIFIED/);
 assert.match(html, /connectedAddress\.slice\(0,8\).*connectedAddress\.slice\(-4\)/);
+
+
+// A saved PIN challenge is not a successful route until its listener rendered the PIN UI.
+assert.match(html, /const showReturningRecovery = \\(reason\\) =>/);
+assert.match(html, /const pinVisible = Boolean\\(modalOpen && modal\\?\\.querySelector\\("#loginPin"\\)\\)/);
+assert.match(html, /the PIN\\/login controller did not produce a visible screen/);
+assert.match(html, /RELOAD SECURE LOGIN/);
