@@ -59,9 +59,9 @@ if (!indexHtml.includes('<span class="badge-mark" aria-hidden="true"><img src="/
   throw new Error('Onboarding artwork contract failed: real ZENIT logo must replace the decorative star badge');
 }
 
-// Startup safety: $() returns one Element; only $() returns a collection.
+// Startup safety: $() returns one Element; only $$() returns a collection.
 if (/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(indexHtml)) {
-  throw new Error('Frontend startup contract failed: .nav-link collection must use $(), otherwise the app controller throws before readiness');
+  throw new Error('Frontend startup contract failed: .nav-link collection must use $$(), otherwise the app controller throws before readiness');
 }
 
 const connectedWalletResumeContract = [
