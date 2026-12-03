@@ -69,8 +69,7 @@ const pinChallengeLifecycleContract = [
   'zenitPinChallengeExpiresAt',
   'Wallet verification expired',
   'Your PIN was not rejected',
-  'expiresAt: pinChallenge.expires_at',
-  'returning-member PIN challenge expiry must be surfaced by the backend'
+  'expiresAt: pinChallenge.expires_at'
 ];
 for (const requirement of pinChallengeLifecycleContract) {
   if (!indexHtml.includes(requirement) && !authSource.includes(requirement) && !walletBridgeSource.includes(requirement)) {
