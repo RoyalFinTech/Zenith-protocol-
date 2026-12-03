@@ -285,7 +285,6 @@ if (/showRegistrationWhatsAppReminder|registrationWhatsappReminderShown/.test(in
 if (/id="skipOptionalPin"|SKIP FOR NOW · OPEN DASHBOARD/i.test(indexHtml)) {
   throw new Error('Frontend wallet-auth contract failed: returning-member PIN verification must not be skippable');
 }
-const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
 const serverSource = readFileSync(path.join(backendDir, 'src', 'server.ts'), 'utf8');
 const emailServiceSource = readFileSync(path.join(backendDir, 'src', 'services', 'email.ts'), 'utf8');
 if (/sendVerificationEmail|VerificationEmailInput/.test(emailServiceSource)) {
