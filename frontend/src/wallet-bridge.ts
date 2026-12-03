@@ -102,7 +102,10 @@ async function init() {
       // completing. Reflect it immediately so the UI never falls back to
       // "Connect wallet" merely because the API is slow or temporarily busy.
       (window as any).zenitSetWallet?.(true, address);
-      syncCurrentAccount().catch(() => undefined);
+      // WalletConnect mobile/QR sessions can publish AppKit account state before
+      // Wagmi has hydrated the matching signing connector. Reconcile until the
+      // exact account and connector are ready instead of making a one-shot sync.
+      reconcileAppKitAccount(address).catch(() => undefined);
     });
 
     window.addEventListener('zenit:wallet-select', () => {
@@ -293,6 +296,41 @@ async function authenticate(address: `0x${string}`) {
       detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired }
     }));
   }
+}
+
+let appKitReconcileInFlight: Promise<void> | null = null;
+
+async function reconcileAppKitAccount(address: string, timeoutMs = 20000) {
+  if (appKitReconcileInFlight) return appKitReconcileInFlight;
+
+  appKitReconcileInFlight = (async () => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (!adapter || appKitConnectedAddress.toLowerCase() !== address.toLowerCase()) return;
+      const account = getAccount(adapter.wagmiConfig);
+      if (
+        account.isConnected &&
+        account.address?.toLowerCase() === address.toLowerCase() &&
+        connectorIsReady(account)
+      ) {
+        await syncCurrentAccount();
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+
+    // Keep the real connection visible, but never pretend authentication succeeded.
+    if (appKitConnectedAddress.toLowerCase() === address.toLowerCase()) {
+      (window as any).zenitSetWallet?.(true, address);
+      (window as any).zenitToast?.(
+        'Wallet connected; sign-in provider still syncing',
+        'Your phone approved the connection, but the browser signing provider has not finished initializing. Keep this page open and retry sign-in; your dashboard remains protected until signature and PIN verification complete.',
+        'warning'
+      );
+    }
+  })().finally(() => { appKitReconcileInFlight = null; });
+
+  return appKitReconcileInFlight;
 }
 
 async function syncCurrentAccount() {
@@ -553,12 +591,24 @@ async function openWallet(onNeedWalletSelector?: () => void) {
       'Choose your wallet to continue to your existing ZENIT account.',
       'info'
     );
-    await kit.open();
+    // Open AppKit synchronously from the user's click, but do not await its
+    // modal lifecycle promise. Some mobile/QR handoffs keep that promise pending
+    // while the browser regains focus; wallet state is observed independently.
+    const modalOpenResult = kit.open();
+    if (modalOpenResult && typeof modalOpenResult.then === 'function') {
+      Promise.resolve(modalOpenResult).catch(error => {
+        (window as any).zenitToast?.(
+          'Wallet selector closed unexpectedly',
+          error instanceof Error ? error.message : String(error),
+          'warning'
+        );
+      });
+    }
 
     // Wallet connection is not the same as application authentication. Continue
     // polling until the backend session/profile has been loaded and the app
     // has received its authenticated handoff—not merely until an address appears.
-    const deadline = Date.now() + 15000;
+    const deadline = Date.now() + 30000;
     while (Date.now() < deadline) {
       const account = currentWalletAccount();
       if (account?.isConnected && account.address) {
@@ -576,9 +626,13 @@ async function openWallet(onNeedWalletSelector?: () => void) {
       await new Promise(resolve => setTimeout(resolve, 300));
     }
 
+    const appKitAddress = appKitConnectedAddress;
+    const wagmiAccount = currentWalletAccount();
     (window as any).zenitToast?.(
       'Sign-in not completed',
-      'Connect your wallet and approve the signature request to open your dashboard.',
+      appKitAddress && (!wagmiAccount?.isConnected || !wagmiAccount.address)
+        ? 'Your wallet app approved the connection, but this browser has not received the signing account yet. Keep the page open, then retry sign-in. Your dashboard is still protected.'
+        : 'The wallet connection was detected, but ownership verification did not finish. Retry and approve the ZENIT signature request in your wallet.',
       'warning'
     );
     return false;
