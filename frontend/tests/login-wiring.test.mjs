@@ -20,8 +20,9 @@ assert.match(html, /if\(!await waitForReturningLoginReady\(\)\)\{showStartupFall
 assert.match(html, /window\.zenitOpenReturningLogin\(\);/);
 assert.match(html, /function showStartupFallback\(error\)/);
 
-assert.match(html, /const hadOrphanedPinChallenge=Boolean\(localStorage\.getItem\("zenitPinChallenge"\)\)/);
-assert.match(html, /if\(hadOrphanedPinChallenge\)\{\s*localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);\s*\}/);
+assert.match(html, /const pendingPinChallenge=localStorage\.getItem\("zenitPinChallenge"\)/);
+assert.match(html, /if\(pendingPinChallenge\)\{[\s\S]*?localStorage\.setItem\("zenitAuthMode","existing"\)[\s\S]*?finishSplash\(\);\s*return;/);
+assert.doesNotMatch(html, /localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);/);
 assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{\s*await waitForWalletBridgeReady\(\);\s*if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}\s*window\.zenitOpenReturningLogin\(\);\s*finishSplash\(\);\s*return;\s*\}/);
 assert.doesNotMatch(html, /if\(localStorage\.getItem\("zenitPinChallenge"\)\)\{finishSplash\(\);return;\}/);
 
@@ -150,6 +151,13 @@ assert.match(html, /hasPin:me\.user\.has_pin===true/);
 assert.match(html, /Your four-digit PIN is saved\. You will need it after wallet verification to open your dashboard/);
 assert.match(html, /await window\.zenitLoadBackend\?\.\(data\.token\)/);
 assert.match(html, /window\.addEventListener\("zenit:pin-required"/);
+assert.match(html, /localStorage\.setItem\("zenitPinChallengeSetup",detail\.setup\?"1":"0"\)/);
+assert.match(html, /const savedPinChallenge=localStorage\.getItem\("zenitPinChallenge"\)/);
+assert.match(html, /if\(!document\.getElementById\("loginPin"\)\)/);
+assert.match(html, /challengeId:pendingChallenge/);
+assert.match(html, /localStorage\.removeItem\("zenitPinChallengeSetup"\)/);
+assert.match(html, /localStorage\.removeItem\("zenitPinChallengeAddress"\)/);
+
 assert.match(html, /localStorage\.setItem\("zenitPinChallenge",detail\.challengeId\)/);
 assert.match(html, /async function completePinLogin\(challengeId,pin,setup=false\)/);
 
