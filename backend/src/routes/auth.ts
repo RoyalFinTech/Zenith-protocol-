@@ -198,16 +198,17 @@ router.post('/verify', async (req, res, next) => {
     if (!registration) {
       await client.query('update pin_challenges set used_at=now() where user_id=$1 and used_at is null',[user.id]);
       const challengeId = uuid();
-      await client.query(
-        `insert into pin_challenges(id,user_id,wallet_address) values($1,$2,$3)`,
+      const pinChallenge = (await client.query<{expires_at:Date}>(
+        `insert into pin_challenges(id,user_id,wallet_address) values($1,$2,$3) returning expires_at`,
         [challengeId, user.id, address]
-      );
+      )).rows[0]!;
       await client.query(`update auth_nonces set used_at=now() where id=$1`, [record.id]);
       await client.query('commit');
       res.json({
         pinRequired: !!user.pin_hash,
         pinSetupRequired: !user.pin_hash,
         challengeId,
+        expiresAt: pinChallenge.expires_at,
       });
       return;
     }
