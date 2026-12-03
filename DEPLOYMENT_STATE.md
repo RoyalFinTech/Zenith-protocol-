@@ -994,3 +994,14 @@ The original package lifecycle/admin implementation was already merged into main
 - Authentication invariant unchanged: the PIN screen appears after the server verifies wallet ownership signature; wallet connection alone never grants dashboard access. A valid server-verified PIN is still mandatory.
 - **Real-device acceptance remains open:** desktop QR → phone wallet approval → ownership signature → PIN screen with wallet identity → PIN verification → dashboard. No user PIN or recovery phrase should be requested. Do not mark auth flow fully accepted until the user confirms this path in the actual browser/wallet.
 - No production member, wallet binding, PIN, session, challenge, financial/ledger/package or admin data changed. No secrets or unrelated Render settings changed. Public browser rendering and dedicated health-check URL were not independently verified.
+
+
+## 2026-12-03 — Returning-member blank-screen recovery hardening
+
+- User reported that the page still became blank immediately after the splash screen.
+- Root cause found in the independent startup watchdog: when a persisted `zenitPinChallenge` existed, it dispatched `zenit:pin-required` and immediately marked routing as resolved without confirming that the main PIN listener existed or that a PIN form was actually rendered. If the monolithic application controller failed before registering that listener, onboarding and the app shell remained hidden and the user saw a blank screen.
+- Fixed `frontend/index.html`: returning-member watchdog now hides first-time onboarding, dispatches the saved server-issued PIN challenge or opens returning login, then verifies that the modal is open and contains either `#loginPin` or `.returning-auth-panel`. If no real login UI appears, it renders an independent, visible secure-login recovery screen with a reload action. It no longer treats event dispatch alone as successful routing.
+- Added regression assertions in `frontend/tests/login-wiring.test.mjs` and production build-contract checks in `backend/scripts/build.mjs` so the missing-event-listener/blank-screen path cannot silently regress.
+- GitHub Actions CI run `47201254376` completed successfully on `main` SHA `3eb966c07fca8684ef0675d430062907e45c6e27`; frontend build, login wiring tests and trust UI tests passed, and the backend job completed successfully.
+- Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` deployment `dep-dc8tep0jo6nc73eu5c20` is **live**, application commit `3484415320a5753b2f41a67d217fe7525240cb80`. Render build completed and the service logged `Zenit API listening on 0.0.0.0:10000` followed by `Your service is live`.
+- This verifies source tests, production build and deployment health; it does **not** prove the user's real browser has completed splash → wallet → ownership signature → PIN → dashboard. That device acceptance remains open. No user accounts, wallet bindings, PINs, financial rows, ledger entries or admin records were changed.
