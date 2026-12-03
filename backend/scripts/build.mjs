@@ -85,10 +85,12 @@ if (/if \(account\?\.isConnected && account\.address\) break;/.test(walletBridge
 if (/await kit\.open\(\)/.test(walletBridgeSource)) {
   throw new Error('Connected-wallet login contract failed: wallet selector modal lifecycle must not block mobile wallet handoff polling');
 }
-if (/async function tryExistingWalletLogin[\\s\\S]*?completeWalletLogin\\(\\)/.test(walletBridgeSource)) {
+const passiveProbeBody = walletBridgeSource.split('async function tryExistingWalletLogin')[1]?.split('\n}')[0] ?? '';
+const reconcileBody = walletBridgeSource.split('async function reconcileAppKitAccount')[1]?.split('\n}')[0] ?? '';
+if (passiveProbeBody.includes('completeWalletLogin(')) {
   throw new Error('Connected-wallet login contract failed: passive wallet detection must never initiate a signature or PIN login');
 }
-if (/async function reconcileAppKitAccount[\\s\\S]*?syncCurrentAccount\\(\\)/.test(walletBridgeSource)) {
+if (reconcileBody.includes('syncCurrentAccount(')) {
   throw new Error('Connected-wallet login contract failed: connector reconciliation must remain observation-only');
 }
 if (!walletBridgeSource.includes('controller.abort(), 6000')) {
