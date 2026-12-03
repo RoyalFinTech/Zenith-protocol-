@@ -275,3 +275,14 @@ assert.ok(html.includes('No uncaught startup error captured'));
 // The single-element selector helper must never be treated as a collection during startup.
 assert.ok(!/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(html), 'nav-link collection binding must use $$(), not the single-element $() helper');
 console.log('✓ startup selector helper regression check passed');
+
+
+// A saved PIN challenge must be rendered immediately after app readiness, not by the 15s watchdog.
+assert.match(html, /Do not wait for the independent 15-second watchdog[\s\S]*?zenit:pin-required/);
+assert.match(html, /zenitPinChallengeExpiresAt/);
+assert.match(html, /Wallet verification expired/);
+assert.match(html, /Your PIN was not rejected/);
+assert.match(html, /const login=window\.zenitOpenWallet/);
+assert.match(walletBridge, /expiresAt\?: string \| number/);
+assert.match(walletBridge, /zenitPinChallengeExpiresAt/);
+console.log('✓ PIN challenge expiry and immediate splash handoff regression checks passed');
