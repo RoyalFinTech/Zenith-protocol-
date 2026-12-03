@@ -263,3 +263,10 @@ assert.ok(html.includes('const showReturningRecovery = (reason) =>'));
 assert.ok(html.includes('const pinVisible = Boolean(modalOpen && modal?.querySelector("#loginPin"))'));
 assert.ok(html.includes('the PIN/login controller did not produce a visible screen'));
 assert.ok(html.includes('RELOAD SECURE LOGIN'));
+
+
+// Startup incident diagnostics expose the first runtime fault and PIN-event outcome.
+assert.ok(html.includes('const recordStartupFault = (kind, message, file = "", line = 0, column = 0) =>'));
+assert.ok(html.includes('First captured fault:'));
+assert.ok(html.includes('RECEIVED BUT NOT RENDERED'));
+assert.ok(html.includes('No uncaught startup error captured'));
