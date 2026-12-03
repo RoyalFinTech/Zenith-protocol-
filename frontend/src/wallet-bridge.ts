@@ -23,6 +23,20 @@ let authRetryAt = 0;
 let appHandoffComplete = false;
 let pinChallengePending = false;
 
+async function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+      })
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function loadPublicConfig() {
   const base = API || window.location.origin;
   const controller = new AbortController();
@@ -207,7 +221,7 @@ async function restoreSession(address: `0x${string}`) {
 
     lastAddress = address;
     (window as any).zenitSetWallet?.(true, address);
-    await (window as any).zenitLoadBackend?.(authToken);
+    await withTimeout(Promise.resolve((window as any).zenitLoadBackend?.(authToken)), 15000, 'Your account profile did not finish loading. Please retry sign-in.');
     // Restoring an existing authenticated session must also reveal the dashboard;
     // do not rely on the original splash-startup event having already run.
     appHandoffComplete = true;
@@ -220,11 +234,11 @@ async function restoreSession(address: `0x${string}`) {
 
 async function authenticate(address: `0x${string}`) {
   const base = API || window.location.origin;
-  const nonceR = await fetch(`${base}/api/auth/nonce`, {
+  const nonceR = await withTimeout(fetch(`${base}/api/auth/nonce`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ address })
-  });
+  }), 12000, 'Wallet challenge request timed out. Check your connection and retry.');
   if (!nonceR.ok) throw new Error('Unable to create wallet challenge');
 
   const { nonce, message } = await nonceR.json() as { nonce: string; message: string };
@@ -232,7 +246,7 @@ async function authenticate(address: `0x${string}`) {
   const connectorReady = await waitForConnectorReady(address);
   if (!connectorReady) throw new Error('Wallet provider is still initializing; please try again');
 
-  const signature = await signMessage(adapter.wagmiConfig, { message });
+  const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 30000, 'Wallet signature timed out. Reopen MetaMask, approve the ZENIT ownership request, then retry.');
   let authMode = localStorage.getItem('zenitAuthMode') || 'existing';
   let walletHandoffToken = '';
   if (authMode === 'onboarding') {
@@ -251,11 +265,11 @@ async function authenticate(address: `0x${string}`) {
     }
   }
 
-  const verifyR = await fetch(`${base}/api/auth/verify`, {
+  const verifyR = await withTimeout(fetch(`${base}/api/auth/verify`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined })
-  });
+  }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
   const data = await verifyR.json().catch(() => ({})) as { token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string };
   // Returning members receive a PIN challenge without an application token.
   // Do not retry wallet signing in a loop while the required PIN screen is open.
@@ -274,7 +288,7 @@ async function authenticate(address: `0x${string}`) {
   localStorage.removeItem('zenitRegistrationVerified');
   localStorage.removeItem('zenitAuthMode');
 
-  const bindR = await fetch(`${base}/api/wallets/bind`, {
+  const bindR = await withTimeout(fetch(`${base}/api/wallets/bind`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -282,7 +296,7 @@ async function authenticate(address: `0x${string}`) {
       Authorization: `Bearer ${authToken}`
     },
     body: JSON.stringify({ address })
-  });
+  }), 12000, 'Saving the connected wallet timed out. Please retry.');
   if (!bindR.ok) {
     const bindData = await bindR.json().catch(() => ({})) as { error?: string };
     clearLocalSession();
@@ -496,7 +510,7 @@ async function completeWalletLogin(timeoutMs = 12000) {
       return false;
     }
 
-    await syncCurrentAccount();
+    await withTimeout(syncCurrentAccount(), 36000, 'Wallet sign-in timed out. Check MetaMask for the ownership-signature request, then retry.');
     if (appHandoffComplete) return true;
     if (pinChallengePending) return false;
 
