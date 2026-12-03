@@ -231,3 +231,6 @@ assert.match(walletBridge, /if \(!allowAuthentication\) return/, 'passive resume
 assert.match(walletBridge, /syncCurrentAccount\(false\)/, 'focus and pageshow resume must explicitly remain passive');
 assert.match(walletBridge, /zenit:wallet-auth-progress/, 'wallet login must expose the current authentication stage');
 assert.match(html, /onWalletAuthProgress/, 'returning login must display live wallet authentication progress');
+
+assert.match(html, /if\(document\.getElementById\("loginPin"\) && localStorage\.getItem\("zenitPinChallenge"\)===detail\.challengeId\)\{[\s\S]*?classList\.add\("returning-auth-open","open"\)[\s\S]*?return;/, "A duplicate restored PIN challenge must reopen its existing modal instead of leaving the PIN form hidden after QR wallet return.");
+console.log('✓ duplicate PIN challenge reopens hidden modal after QR wallet return');
