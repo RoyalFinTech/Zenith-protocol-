@@ -137,7 +137,10 @@ const returningWalletStartupContract = [
   'async function handleSplashReady()',
   'window.zenitHasRestoredWalletConnection()',
   'window.zenitOpenReturningLogin()',
-  'zenitWalletHandoffIssuedAt'
+  'zenitWalletHandoffIssuedAt',
+  'const pendingPinChallenge=localStorage.getItem("zenitPinChallenge")',
+  'const savedPinChallenge=localStorage.getItem("zenitPinChallenge")',
+  'localStorage.setItem("zenitPinChallengeSetup",detail.setup?"1":"0")'
 ];
 const missingReturningWalletStartup = returningWalletStartupContract.filter(fragment => !indexHtml.includes(fragment));
 if (missingReturningWalletStartup.length > 0) {
