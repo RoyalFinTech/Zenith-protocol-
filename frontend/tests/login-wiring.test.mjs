@@ -274,5 +274,4 @@ assert.ok(html.includes('No uncaught startup error captured'));
 
 // The single-element selector helper must never be treated as a collection during startup.
 assert.ok(!/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(html), 'nav-link collection binding must use $$(), not the single-element $() helper');
-assert.ok(!/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(html), 'nav-link collection binding must use $$(), not the single-element $() helper');
 console.log('✓ startup selector helper regression check passed');
