@@ -977,7 +977,7 @@ The original package lifecycle/admin implementation was already merged into main
 
 ## 2026-12-03 20:13 UTC — Current production deployment (PIN modal recovery)
 
-- GitHub `main` head: `2f91138fb347e836c3b962974bac17048d11e486`. This exact SHA is deployed to Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g`.
+- Deployed application source SHA: `2f91138fb347e836c3b962974bac17048d11e486` on GitHub `main` at release time; this exact SHA is deployed to Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g`. Subsequent `main` commits `15b4639` and `0b787c1` update only the two engineering/deployment Markdown records; they do not change application code and are outside the Render service's `backend` root build inputs.
 - Render deployment `dep-dc8slsks728c73fgigeg`: status `live`; build-ended and deploy-ended events both report success. New runtime instance logged `Zenit API listening on 0.0.0.0:10000`; Render emitted `Your service is live` at 2026-12-03 20:04:59 UTC.
 - GitHub Actions run `47191687454`: backend and frontend jobs completed successfully. Backend lint, admin-provision guard, full production build, migration, unit and integration steps passed; frontend build, login-wiring and trust UI tests passed.
 - Release addresses a duplicate PIN-challenge UI state: if the same server-issued challenge is dispatched again after the QR wallet selector has closed the modal, the existing PIN modal is explicitly reopened and onboarding/registration are hidden. Build-contract assertions prevent the deployed bundle from omitting this recovery behavior.
