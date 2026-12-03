@@ -55,7 +55,11 @@ const walletBridge = readFileSync(resolve(process.cwd(), 'src/wallet-bridge.ts')
 assert.match(html, /id="onboardExistingLogin"[^>]*data-action="existing-wallet-login"/);
 assert.match(html, /if\(action==="existing-wallet-login"\)\{localStorage\.setItem\("zenitAuthMode","existing"\);const openReturning=window\.zenitOpenReturningLogin/);
 assert.match(html, /requestAnimationFrame\(\(\)=>backdrop\.classList\.add\(["']open["']\)\)/);
-assert.match(walletBridge, /await kit\.open\(\)/);
+assert.match(walletBridge, /const modalOpenResult = kit\.open\(\)/);
+assert.doesNotMatch(walletBridge, /await kit\.open\(\)/);
+assert.match(walletBridge, /reconcileAppKitAccount\(address\)/);
+assert.match(walletBridge, /connectorIsReady\(account\)/);
+assert.match(walletBridge, /Date\.now\(\) \+ 30000/);
 assert.match(walletBridge, /zenit:wallet-ready/);
 assert.match(walletBridge, /let appHandoffComplete = false/);
 assert.match(walletBridge, /async function tryExistingWalletLogin\(\): Promise<'authenticated' \| 'connected' \| 'disconnected'>/);
@@ -80,7 +84,11 @@ assert.match(html, /window\.__zenitAppReady=true/);
 assert.match(html, /zenit:app-ready/);
 assert.match(html, /maximum=4200/);
 assert.match(walletBridge, /function setWalletButtonsBusy\(busy: boolean\)/);
-assert.match(walletBridge, /await kit\.open\(\)/);
+assert.match(walletBridge, /const modalOpenResult = kit\.open\(\)/);
+assert.doesNotMatch(walletBridge, /await kit\.open\(\)/);
+assert.match(walletBridge, /reconcileAppKitAccount\(address\)/);
+assert.match(walletBridge, /connectorIsReady\(account\)/);
+assert.match(walletBridge, /Date\.now\(\) \+ 30000/);
 assert.doesNotMatch(walletBridge, /await \(appKit as any\)\.open\(\{ view: ['"]Connect['"] \}\)/);
 
 console.log('✓ cross-device onboarding, splash, and wallet-open regression checks passed');
