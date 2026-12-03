@@ -96,6 +96,10 @@ if (reconcileBody.includes('syncCurrentAccount(')) {
 if (!walletBridgeSource.includes('controller.abort(), 6000')) {
   throw new Error('Connected-wallet login contract failed: public wallet configuration fetch must have a finite timeout');
 }
+if (walletBridgeSource.includes('setupWatchers()')) {
+  throw new Error('Connected-wallet login contract failed: legacy watcher must not trigger implicit authentication on page startup');
+}
+
 
 const returningLoginUiContract = [
   'id="returningLoginStatus"',
