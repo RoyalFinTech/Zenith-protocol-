@@ -2393,9 +2393,17 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const cancelReturningLogin=()=>{
       window.removeEventListener("zenit:wallet-auth-progress",onWalletAuthProgress);
       if(localStorage.getItem("zenitPinChallenge")){toast("PIN verification required","Complete your PIN verification to access your dashboard.","warning");return;}
-      // Cancel/restart the returning sign-in route, never navigate back to onboarding.
-      localStorage.setItem("zenitAuthMode","existing");
-      window.location.reload();
+      // A deliberate cancel returns to the public welcome screen without reloading
+      // into the same returning-login route. It does not clear any authenticated
+      // server session or wallet connection; the member can retry from the login link.
+      localStorage.removeItem("zenitAuthMode");
+      backdrop.classList.remove("open","returning-auth-open");
+      document.getElementById("appShell")?.classList.add("hidden");
+      document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+      const onboarding=document.getElementById("onboarding");
+      onboarding?.classList.remove("hidden-screen");
+      onboarding?.setAttribute("aria-hidden","false");
+      document.getElementById("splash")?.classList.add("done");
     };
     $("#cancelReturningLogin")?.addEventListener("click",cancelReturningLogin);
     $("#closeReturningLogin")?.addEventListener("click",cancelReturningLogin);
