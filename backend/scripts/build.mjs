@@ -403,3 +403,14 @@ const missingReturningWalletNextStep = returningWalletNextStepContract.filter(fr
 if (missingReturningWalletNextStep.length > 0) {
   throw new Error(`Returning-wallet next-step contract failed: missing ${missingReturningWalletNextStep.join(', ')}`);
 }
+
+
+const walletSignatureApprovalContract = [
+  'Signature request sent. Check MetaMask on the device connected to this browser',
+  'No wallet signature was received within 90 seconds',
+  'signMessage(adapter.wagmiConfig, { message }), 90000'
+];
+const missingWalletSignatureApproval = walletSignatureApprovalContract.filter(fragment => !walletBridge.includes(fragment));
+if (missingWalletSignatureApproval.length > 0) {
+  throw new Error(`Wallet signature approval contract failed: missing ${missingWalletSignatureApproval.join(', ')}`);
+}
