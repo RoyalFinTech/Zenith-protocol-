@@ -240,3 +240,9 @@ assert.match(dashboardCss, /\.matrix-metric span\s*\{[\s\S]*?white-space:\s*norm
 assert.match(dashboardCss, /\.matrix-metric strong\s*\{[\s\S]*?white-space:\s*nowrap\s*!important/);
 assert.match(dashboardCss, /@media\s*\(max-width:\s*900px\)[\s\S]*?\.matrix-metrics\s*\{\s*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
 assert.match(dashboardCss, /\.matrix-architecture-grid\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,1fr\)\s*!important/);
+
+
+// The structural overview KPI cards are separate from the lower matrix-metrics row.
+assert.match(dashboardCss, /#appShell \.matrix-command-stats\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)\s*!important/);
+assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > span\s*\{[\s\S]*?white-space:\s*normal\s*!important/);
+assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > strong\s*\{[\s\S]*?white-space:\s*nowrap\s*!important/);
