@@ -1027,3 +1027,13 @@ The original package lifecycle/admin implementation was already merged into main
 - Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` deployment `dep-dc8vnjb5qnhc73afura0` is **live**, commit `fdeebe728c87bd2d8ee37bbb7c82ee6cbe9e5eff`. The earlier fix-only deployment was superseded by this live deployment.
 - Source correction, CI, and Render deployment are verified. Browser rendering and real-device wallet ownership signature → PIN → dashboard acceptance remain unverified; public-site page inspection is unavailable from this environment. User must hard-refresh the live site and report whether the returning-login/PIN screen now appears. If a new diagnostic fault appears, capture it before further changes.
 - No wallet authentication, ownership signature, PIN, session, account, ledger, financial, or admin provisioning logic/data was changed.
+
+
+## 2026-12-04 08:47 UTC — Dashboard handoff release
+
+- Production commit `91a9ae44c48016fc66aad34b27ae83c9ed241e9d` (PR #53) is live on Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g`, deployment `dep-dc97r36c6qcc73dqtuf0`. Render deploy-ended success event: 08:47:05 UTC.
+- GitHub Actions run `47300244702` completed successfully; frontend and backend jobs passed.
+- Change: once the backend PIN verification/setup endpoint returns a valid server-issued token, reveal the authenticated app shell immediately; perform dashboard backend hydration afterward; show an explicit recovery card if dashboard render throws. Mandatory PIN and backend ownership verification remain unchanged.
+- **Not yet end-to-end accepted:** the user must test the live browser and confirm the member dashboard is visible after successful PIN entry. Deployment status is not proof of dashboard rendering or data hydration.
+- Render service settings still show an empty health-check path even though repository configuration specifies `/health`; endpoint HTTP response was not independently verified. No live setting changed in this release.
+- No production member, wallet, PIN, session, challenge, ledger, financial, package or admin records were modified.
