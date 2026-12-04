@@ -2072,6 +2072,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
           localStorage.removeItem("zenitPinChallengeAddress");
           localStorage.removeItem("zenitPinChallengeExpiresAt");
           window.zenitResetPinChallenge?.();
+          hideReturningStartupLoading();
           window.zenitOpenReturningLogin?.();
           window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
           return;
