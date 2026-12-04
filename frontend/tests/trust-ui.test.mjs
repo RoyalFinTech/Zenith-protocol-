@@ -189,4 +189,10 @@ const adminScripts = [...adminPortal.matchAll(/<script>([\s\S]*?)<\/script>/gi)]
 assert.equal(adminScripts.length, 1, "Dedicated admin portal must have one application script");
 assert.doesNotThrow(() => new Function(adminScripts[0]), "Admin portal script must parse");
 
+
+assert.match(html, /function drawMatrix\(\)/, "Matrix page must render its backend node records into the SVG");
+assert.match(html, /function renderNodePanel\(\)/, "Matrix selection must render position details");
+assert.match(html, /aria-label="YOU, matrix root"/, "Matrix diagram must show the virtual YOU root");
+assert.match(html, /const positions=new Map\(rows\.map\(n=>\[String\(n\.id\),Number\(n\.position\)\]\)\)/, "Matrix edges must resolve actual backend parent-node IDs");
+
 console.log('✓ trust UI regression checks passed');
