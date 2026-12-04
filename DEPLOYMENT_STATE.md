@@ -1077,3 +1077,14 @@ The original package lifecycle/admin implementation was already merged into main
 - Verification boundary: Render build/deploy/startup are verified, but public `/` and `/health` URLs could not be fetched from this session (web fetch returned inaccessible URL). No live browser visual check, API health response, CORS check or real-device flow is claimed. Service `healthCheckPath` remains blank despite `render.yaml` declaring `/health`; configuration drift is open and was not changed.
 - Build still emits the existing Vite large-chunk warning (including chunks above 500 kB). Treat bundle splitting/performance work as a separate, measured follow-up; do not silence the warning by merely raising the limit.
 - No production member, financial, wallet, PIN, session, ledger, staff or admin records were changed.
+
+
+## 2026-12-04 — Main contains PR #63 and PR #64; deployment pending
+
+- Main SHA: 85ef0d3d33f7f91e6c1ab80696725746508e20ed.
+- PR #63 API-base normalization merged at 2191bce1ab15bb60dc4e283d82145059f0ed6579; PR frontend/backend checks passed.
+- PR #64 returning-login cancellation fix merged at 85ef0d3d33f7f91e6c1ab80696725746508e20ed; PR frontend/backend checks passed. Main post-merge run 47422793302 had frontend passed and backend still in progress at the time of this note (lint and admin provisioning guard had passed; full production bundle build was running).
+- Render backend service srv-dajmafdg1s2s73ba8k5g, Royal Workspace tea-dadvf02d0e5s73eha320, still reports latest live deployment dep-dc9h2i2fngtc73f6taa0 at SHA 456fda4082f4db23616e2e4cb5e58014c4235e2b (PR #61). No Render build/deploy event for PR #63 or #64 was present through 2026-12-04 20:55 UTC. Production therefore does not yet include these two changes.
+- Do not trigger a deployment until post-merge main CI is fully successful. Once green, recheck Render for an automatic deployment; if none starts, use the documented controlled recovery process and verify the deployed SHA/build/deploy/startup before marking live.
+- No public HTTP, health endpoint, browser, CORS, or real-device acceptance is claimed. Health-check path drift and Vite large-chunk warning remain open.
+- No production member, financial, wallet, PIN, session, ledger, staff or admin records were changed.
