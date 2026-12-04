@@ -8,7 +8,9 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
   if (!/^[A-Z0-9]{6,32}$/.test(code)) return null;
 
   const origin = new URL(appOrigin).origin;
-  const referralUrl = new URL(`/?ref=${encodeURIComponent(code)}`, origin).toString();
+  // The continue flag lets the SPA receive the original referral query without
+  // the legacy-link preview handler rendering the invitation page again.
+  const referralUrl = new URL(`/?ref=${encodeURIComponent(code)}&continue=1`, origin).toString();
   const shareUrl = new URL(`/r/${encodeURIComponent(code)}`, origin).toString();
   const logoUrl = new URL('/zenit-logo.png?v=zenit-official-20261204', origin).toString();
   const title = 'Join ZENIT Protocol';
