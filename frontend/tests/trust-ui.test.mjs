@@ -230,3 +230,13 @@ assert.match(html, /function ensureReferral\(\)[\s\S]*?appState\.referral\.link=
 assert.match(html, /You’re invited to discover ZENIT Protocol/);
 assert.match(html, /navigator\.share\(\{title:"Discover ZENIT Protocol",text,url:r\.link\}\)/);
 assert.match(html, /new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/, "The landing page CTA must carry the referral code into registration");
+
+
+// Matrix responsive regression: statistics and controls must span the page row,
+// with readable four-column desktop / two-column narrow-screen metric cards.
+assert.match(dashboardCss, /\.matrix-metrics\s*\{[\s\S]*?grid-template-columns:\s*repeat\(4,minmax\(0,1fr\)\)\s*!important/);
+assert.match(dashboardCss, /\.matrix-metrics\s*\{[\s\S]*?grid-column:\s*1\s*\/\s*-1\s*!important/);
+assert.match(dashboardCss, /\.matrix-metric span\s*\{[\s\S]*?white-space:\s*normal\s*!important/);
+assert.match(dashboardCss, /\.matrix-metric strong\s*\{[\s\S]*?white-space:\s*nowrap\s*!important/);
+assert.match(dashboardCss, /@media\s*\(max-width:\s*900px\)[\s\S]*?\.matrix-metrics\s*\{\s*grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(dashboardCss, /\.matrix-architecture-grid\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,1fr\)\s*!important/);
