@@ -217,3 +217,10 @@ assert.match(html, /cdn\.simpleicons\.org\/metamask/, "Wallet page must show the
 assert.match(html, /cdn\.simpleicons\.org\/trustwallet/, "Wallet page must show the Trust Wallet brand mark");
 assert.match(html, /cdn\.simpleicons\.org\/walletconnect/, "Wallet page must show the WalletConnect brand mark");
 assert.match(dashboardCss, /@media\(max-width:760px\)/);
+
+
+// Referral shares must use the branded server-rendered URL and preserve attribution.
+assert.match(html, /function ensureReferral\(\)[\s\S]*?appState\.referral\.link=\`\$\{origin\}\/r\//);
+assert.match(html, /You’re invited to discover ZENIT Protocol/);
+assert.match(html, /navigator\.share\(\{title:"Discover ZENIT Protocol",text,url:r\.link\}\)/);
+assert.match(html, /new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/, "The branded landing page CTA must carry the referral code into registration");
