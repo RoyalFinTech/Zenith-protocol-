@@ -1287,7 +1287,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
 
 <script type="module" src="/src/wallet-bridge.ts"></script>
   <script>
-    window.__ZENIT_API_BASE__ = "%VITE_API_BASE_URL%";
+    window.__ZENIT_API_BASE__ = "%VITE_API_BASE_URL%".replace(/\/api\/?$/i,"").replace(/\/+$/,"");
     "use strict";
     const logoPath = "/zenit-logo.png?v=zenit-official-20260921"
     const appState = {
