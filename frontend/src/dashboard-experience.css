@@ -514,3 +514,9 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
   .dash-activity-card,.dash-settlement-card{padding:14px}
   .dash-package-main strong{font-size:14px !important}
 }
+
+/* Self-hosted wallet brand assets: no third-party image CDN dependency. */
+.wallet-brand-mark{width:76px!important;height:76px!important;min-width:76px;display:grid!important;place-items:center!important;border-radius:18px!important;background:#fff!important;padding:12px!important;overflow:hidden!important;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.wallet-brand-mark img{display:block!important;width:100%!important;height:100%!important;max-width:52px;max-height:52px;object-fit:contain!important;opacity:1!important;visibility:visible!important}
+.wallet-brand-card{min-width:0}.wallet-brand-card h3,.wallet-brand-card p{overflow-wrap:anywhere}
+@media(max-width:760px){.wallet-brand-grid{grid-template-columns:1fr!important}.wallet-brand-card{display:grid!important;grid-template-columns:76px minmax(0,1fr)!important;column-gap:14px!important;align-items:center!important}.wallet-brand-mark{grid-row:span 2}.wallet-brand-card h3{margin:0 0 5px!important}.wallet-brand-card p{grid-column:2}}
