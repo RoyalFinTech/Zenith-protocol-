@@ -157,3 +157,30 @@ html.theme-light .withdrawal-modal-note{background:#f5f9fd}
 @media(prefers-reduced-motion:reduce){.wallet-3d-orbit{animation:none}}
 html.theme-light .wallet-premium-hero{background:radial-gradient(circle at 82% 52%,rgba(190,145,44,.12),transparent 30%),linear-gradient(135deg,#fffdf8,#f7f9fd 63%,#fffaf0)!important;color:#1b2430}
 html.theme-light .wallet-premium-hero p{color:#687e95}
+
+
+/* Responsive matrix summary and user-friendly purchase guide. */
+.matrix-command{grid-template-columns:minmax(0,1fr) minmax(220px,260px);align-items:center;min-width:0}
+.matrix-command-main{min-width:0;width:auto;max-width:none}
+.matrix-command-main .eyebrow{white-space:normal;overflow-wrap:anywhere}
+.matrix-command-main h2{max-width:100%;word-break:normal}
+.matrix-command-stats{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;min-width:0}
+.matrix-command-stats div{min-width:0}
+.matrix-command-stats strong{overflow-wrap:anywhere}
+.matrix-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.matrix-metric{min-width:0}
+.matrix-architecture-grid{grid-template-columns:minmax(0,1fr) minmax(280px,330px)}
+.package-economics-guide{margin-top:14px;padding:16px;border:1px solid rgba(202,166,82,.22);border-radius:14px;background:linear-gradient(145deg,rgba(202,166,82,.075),rgba(17,23,31,.94))}
+.package-economics-title{display:flex;align-items:flex-start;gap:11px}
+.package-guide-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:rgba(202,166,82,.13);color:var(--gold-bright);font-size:23px}
+.package-economics-title strong{display:block;color:var(--text);font-size:13px}
+.package-economics-title p{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+.package-economics-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:14px}
+.package-economics-step{min-width:0;padding:12px;border:1px solid var(--line);border-radius:11px;background:rgba(5,10,16,.35)}
+.package-economics-step svg{display:block;width:34px;height:34px;margin-bottom:9px;fill:none;stroke:var(--gold-bright);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.package-economics-step strong{display:block;color:var(--text);font-size:10px;line-height:1.45}
+.package-economics-step span{display:block;margin-top:5px;color:var(--muted);font-size:9px;line-height:1.5}
+.package-economics-footnote{margin:12px 0 0;color:var(--muted-2);font-size:9px;line-height:1.55}
+.wallet-approval-pending{display:block!important;min-height:64px;padding:12px 14px!important;border:1px solid rgba(202,166,82,.42)!important;border-radius:10px;background:rgba(202,166,82,.09)!important;color:var(--text)!important;line-height:1.65!important;font-size:12px!important;white-space:normal!important;overflow-wrap:anywhere;box-shadow:0 0 0 3px rgba(202,166,82,.06)}
+@media(max-width:1100px){.matrix-command{grid-template-columns:minmax(0,1fr) minmax(190px,230px)}.matrix-architecture-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.matrix-command{grid-template-columns:minmax(0,1fr)}.matrix-command-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.matrix-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.package-economics-steps{grid-template-columns:1fr}.package-economics-step{display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:10px;align-items:center}.package-economics-step svg{grid-row:span 2;margin:0}}
