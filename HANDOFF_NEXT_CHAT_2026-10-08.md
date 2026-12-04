@@ -420,3 +420,17 @@ The outstanding acceptance test is the user's real desktop MetaMask QR → phone
 - Verification boundary: Render build/deploy/startup are verified, but public `/` and `/health` URLs could not be fetched from this session (web fetch returned inaccessible URL). No live browser visual check, API health response, CORS check or real-device flow is claimed. Service `healthCheckPath` remains blank despite `render.yaml` declaring `/health`; configuration drift is open and was not changed.
 - Build still emits the existing Vite large-chunk warning (including chunks above 500 kB). Treat bundle splitting/performance work as a separate, measured follow-up; do not silence the warning by merely raising the limit.
 - No production member, financial, wallet, PIN, session, ledger, staff or admin records were changed.
+
+
+## Continuation update — 2026-12-04 (PR #63 / #64)
+
+- Current main SHA: 85ef0d3d33f7f91e6c1ab80696725746508e20ed.
+- PR #63 merged: API base URL normalization (commit 2191bce1ab15bb60dc4e283d82145059f0ed6579); both PR CI jobs passed.
+- PR #64 merged: returning-login Cancel no longer reloads into the same route; it presents an accessible “Sign-in paused” state with a retry button. Pending PIN challenge cannot be dismissed to bypass verification. It does not disconnect wallet or clear a server-authenticated session. Both PR CI jobs passed.
+- Main post-merge Actions run 47422793302 had frontend passed and backend in progress at last inspection. Recheck before any production deployment.
+- Render API service remains on live SHA 456fda4082f4db23616e2e4cb5e58014c4235e2b (PR #61). No Render event for PR #63/#64 was seen through 2026-12-04 20:55 UTC despite auto-deploy enabled. Do not assume production contains these commits. Once main CI is green, check auto-deploy; if still absent, use controlled deploy and verify exact SHA.
+- Source-level UI audit: 121 buttons; no implicit-submit button inside forms; all images have alt attributes; iframe titles present; dynamic referral code/link inputs have accessible labels. This does not replace browser testing.
+- Next member-side priorities: verify normalized API requests on production after deployment; browser-test returning-login cancel/retry; run full desktop and mobile wallet → ownership signature → PIN → dashboard hydration; validate all dashboard actions and mobile sidebar; perform physical-device push delivery test.
+- Open gates: no live public HTTP/browser/CORS or real-device acceptance yet; Render healthCheckPath blank while render.yaml declares /health; large Vite chunks remain; push phone delivery pending; sender domain needs operator-controlled domain and credentials.
+- Admin bootstrap remains separate and unprovisioned: user-provided initial admin email is zenithprotocolwallet@gmail.com; database had zero admin accounts at last read-only check. Do not ask user to share password in chat, do not rely on paid Render Shell; design a safe one-time environment-variable/bootstrap flow only after primary member-side work is progressing.
+- No production member, financial, wallet, PIN, session, ledger, staff or admin records were changed.
