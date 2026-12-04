@@ -16,6 +16,7 @@ import { env } from './config.js';
 import { healthcheck } from './db.js';
 import { HttpError } from './utils/http.js';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
+import { renderReferralPreviewHtml } from './utils/referral-preview.js';
 
 const app=express();
 app.set('trust proxy', 1);
@@ -66,6 +67,16 @@ app.use('/api/admin-portal/login', limitAdminLogin(adminLoginRateLimiter));
 app.use('/api/auth',authRoutes); app.use('/api/me',meRoutes); app.use('/api/dashboard',dashboardRoutes); app.use('/api/wallets',walletRoutes); app.use('/api/transactions',transactionRoutes); app.use('/api/admin',adminRoutes); app.use('/api/admin-portal',adminPortalRoutes); app.use('/api/packages',packageRoutes); app.use('/api',mutationRoutes);
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const frontend=path.resolve(__dirname,'../frontend-dist');
+// Referral links are server-rendered so WhatsApp, Facebook and other link
+// unfurlers receive the official logo and Open Graph metadata without running JS.
+app.get('/r/:code',(req,res,next)=>{
+  try {
+    const html=renderReferralPreviewHtml(String(req.params.code ?? ''),env.appOrigin);
+    if(!html) return next(new HttpError(404,'Referral invitation not found'));
+    res.setHeader('Cache-Control','public, max-age=300, s-maxage=300');
+    res.type('html').send(html);
+  } catch(error) { next(error); }
+});
 app.use(express.static(frontend,{index:'index.html',fallthrough:true}));
 app.use((req,res,next)=>{if(req.path.startsWith('/api/')||req.path==='/health'||req.path==='/config/public')return next(new HttpError(404,'Route not found'));const index=path.join(frontend,'index.html');res.sendFile(index,err=>err?next(new HttpError(404,'Frontend build not found; run npm run build')):undefined);});
 app.use((_req,_res,next)=>next(new HttpError(404,'Route not found')));
