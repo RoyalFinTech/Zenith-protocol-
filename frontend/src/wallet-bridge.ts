@@ -258,9 +258,9 @@ async function authenticate(address: `0x${string}`) {
   const connectorReady = await waitForConnectorReady(address);
   if (!connectorReady) throw new Error('Wallet provider is still initializing; please try again');
 
-  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Approve the ZENIT ownership request in MetaMask…' } }));
-  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Signature request sent. If you connected by scanning a QR code, CHECK YOUR PHONE NOW: open MetaMask (or the wallet app you used) manually and approve the ZENIT ownership message. A phone notification may not appear. Keep this page open; approval can take up to 90 seconds.' } }));
-  const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 90000, 'No wallet signature was received within 90 seconds. If you used your phone, open MetaMask (or the wallet app you used) manually and check for the pending ZENIT request; do not rely on a notification. If no request is visible, cancel any pending request and press VERIFY WALLET & CONTINUE TO PIN to retry.');
+  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Approve the ZENIT ownership request in the wallet you connected…' } }));
+  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Signature request sent. APPROVE IN YOUR CONNECTED WALLET. If you connected this desktop by scanning a QR code, open the wallet app you scanned with on your phone (for example, MetaMask, Trust Wallet, or another supported wallet) and approve the ZENIT ownership request there. If you are using this site on your phone, switch to the wallet app or wallet browser you connected with and approve the request. A push notification is not guaranteed, so open the wallet manually. Keep this page open; approval can take up to 90 seconds.' } }));
+  const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 90000, 'No wallet signature was received within 90 seconds. Open the wallet you connected with (for example, MetaMask, Trust Wallet, or another supported wallet) and check for the pending ZENIT request. For desktop QR connections, check the phone wallet app; for phone-browser connections, switch to the connected wallet app or wallet browser. Do not rely on a push notification. If no request is visible, cancel any pending request and press VERIFY WALLET & CONTINUE TO PIN to retry.');
   let authMode = localStorage.getItem('zenitAuthMode') || 'existing';
   let walletHandoffToken = '';
   if (authMode === 'onboarding') {
@@ -534,7 +534,7 @@ async function completeWalletLogin(timeoutMs = 12000) {
       return false;
     }
 
-    await withTimeout(syncCurrentAccount(true), 75000, 'Wallet sign-in timed out. Check MetaMask for the ownership-signature request, then retry.');
+    await withTimeout(syncCurrentAccount(true), 75000, 'Wallet sign-in timed out. Open the wallet you connected with and check for the ownership-signature request, then retry.');
     if (appHandoffComplete) return true;
     if (pinChallengePending) return false;
 
