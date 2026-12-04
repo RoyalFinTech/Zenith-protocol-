@@ -232,3 +232,75 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
 .matrix-node.active circle{fill:#286d65!important;stroke:#8de6ce!important;}
 .matrix-node.completed circle{fill:#236b55!important;stroke:#9aefc6!important;}
 .matrix-node.selected circle{fill:#e7b94c!important;stroke:#fff0b8!important;}
+
+
+/* Site-wide responsive layout safeguards — desktop, tablet and phone. */
+#appShell{min-width:0;width:100%;max-width:100%}
+#appShell main,#appShell section,#appShell article,#appShell aside,
+#appShell .card,#appShell .panel,#appShell .page-head,#appShell .page-header,
+#appShell .content,#appShell .content-area,#appShell .page-content{min-width:0}
+#appShell h1,#appShell h2,#appShell h3,#appShell h4,
+#appShell p,#appShell label,#appShell strong,#appShell small,
+#appShell span{overflow-wrap:break-word;word-break:normal}
+#appShell p{line-height:1.55}
+#appShell img,#appShell svg,#appShell canvas{max-width:100%}
+#appShell input,#appShell select,#appShell textarea,#appShell button{max-width:100%}
+#appShell .split,#appShell .form-grid,#appShell .grid-2,
+#appShell .grid-3,#appShell .grid-4,#appShell .metric-strip{min-width:0}
+#appShell .detail-row,#appShell .status-row,#appShell .money-row,
+#appShell .level-payout{min-width:0;flex-wrap:wrap}
+#appShell .detail-row>* ,#appShell .status-row>*,
+#appShell .money-row>* ,#appShell .level-payout>*{min-width:0}
+#appShell .detail-row strong,#appShell .status-value,
+#appShell .money-row strong,#appShell .level-payout>strong{
+  max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left
+}
+#appShell .table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+#appShell table{width:100%}
+
+/* Matrix: keep explanatory cards readable instead of squeezing three columns
+   into a narrow intrinsic-width sidebar. The architecture and explanations
+   occupy the full content width; each economics card gets its own row. */
+.matrix-architecture-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;width:100%;max-width:100%;min-width:0}
+.matrix-visual-card,.matrix-breakdown{width:100%;max-width:100%;min-width:0}
+.matrix-breakdown{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch;gap:14px}
+.matrix-breakdown>.breakdown-card{width:100%;max-width:100%;min-width:0;min-height:0;height:auto}
+.matrix-breakdown .breakdown-card h3{max-width:100%;font-size:clamp(15px,1.2vw,19px)!important;line-height:1.4!important;overflow-wrap:anywhere;word-break:normal}
+.matrix-breakdown .eyebrow{max-width:100%;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.45}
+.matrix-breakdown .money-row{align-items:flex-start;gap:8px 14px;flex-wrap:wrap}
+.matrix-breakdown .money-row>span{min-width:0;flex:1 1 180px;white-space:normal;overflow-wrap:break-word}
+.matrix-breakdown .money-row>strong{flex:0 1 auto;white-space:normal;overflow-wrap:anywhere}
+.matrix-breakdown .level-payout{align-items:flex-start;flex-wrap:wrap;gap:6px 14px}
+.matrix-breakdown .level-payout>div{min-width:0;flex:1 1 150px}
+.matrix-breakdown .level-payout>strong{white-space:normal;overflow-wrap:anywhere}
+.matrix-breakdown .side-grid div{align-items:flex-start;flex-wrap:wrap}
+.matrix-breakdown .side-grid strong{max-width:65%;white-space:normal;overflow-wrap:anywhere}
+.matrix-explain-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important;align-items:stretch}
+.matrix-explain-grid .explain-card{min-width:0}
+.matrix-explain-grid .explain-card>div{min-width:0}
+.matrix-viewport{max-width:100%;overscroll-behavior-x:contain}
+@media(max-width:1000px){
+  #appShell .split{grid-template-columns:minmax(0,1fr)}
+  #appShell .grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .matrix-command{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:700px){
+  #appShell .grid-2,#appShell .grid-3,#appShell .grid-4,
+  #appShell .form-grid,#appShell .metric-strip{grid-template-columns:minmax(0,1fr)}
+  #appShell .detail-row{align-items:flex-start;flex-direction:column;gap:6px}
+  #appShell .detail-row strong{text-align:left}
+  .matrix-command{padding:16px!important}
+  .matrix-command-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .matrix-breakdown{grid-template-columns:minmax(0,1fr)!important;gap:10px}
+  .matrix-breakdown>.breakdown-card{padding:16px!important}
+  .matrix-card-head{align-items:flex-start;flex-wrap:wrap}
+  .matrix-root-badge{white-space:normal}
+  .matrix-explain-grid{grid-template-columns:minmax(0,1fr)!important}
+  .matrix-viewport{min-height:560px}
+}
+@media(max-width:420px){
+  #appShell .grid-2,#appShell .grid-3,#appShell .grid-4,
+  #appShell .form-grid{grid-template-columns:minmax(0,1fr)}
+  .matrix-command-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .matrix-metric{padding:10px!important}
+}
