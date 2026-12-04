@@ -237,3 +237,9 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
 .grid.grid-3>.card:nth-child(3) .wallet-symbol{background-image:url('https://cdn.simpleicons.org/walletconnect')!important;}
 .wallet-symbol{box-shadow:0 8px 20px rgba(0,0,0,.22)!important;border:1px solid rgba(255,255,255,.12)!important;}
 @media(max-width:760px){.matrix-node circle{transform:scale(1.35);}.matrix-node text{font-size:12px!important;}.matrix-explain-grid .explain-card:nth-child(n) strong:after{font-size:15px;}.matrix-explain-grid .explain-card:nth-child(n) p:after{font-size:13px;}}
+
+/* Safe solid fallbacks for SVG renderers without gradient paint servers */
+.matrix-node circle{fill:#1b4b70!important;stroke:#b5d9f2!important;filter:drop-shadow(0 4px 3px rgba(0,0,0,.7));}
+.matrix-node.active circle{fill:#286d65!important;stroke:#8de6ce!important;}
+.matrix-node.completed circle{fill:#236b55!important;stroke:#9aefc6!important;}
+.matrix-node.selected circle{fill:#e7b94c!important;stroke:#fff0b8!important;}
