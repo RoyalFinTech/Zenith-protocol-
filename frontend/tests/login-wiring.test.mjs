@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+const dashboardCss = readFileSync(resolve(process.cwd(), 'src/dashboard-experience.css'), 'utf8');
 assert.equal((html.match(/<style\b/gi) ?? []).length, 1);
 assert.equal((html.match(/<\/style>/gi) ?? []).length, 1);
 assert.match(html, /<div class="splash-logo"><img src="\/zenit-logo\.png\?zenit-official-20260928"/);
@@ -316,3 +317,27 @@ assert.match(html, /const renderWalletState=\(connected,address\)=>\{[\s\S]*?WAL
 assert.match(html, /window\.zenitSetWallet=\(connected,address,status="Connected"\)=>\{[\s\S]*?window\.zenitRenderReturningWalletState\?\.\(appState\.wallet\.connected,appState\.wallet\.address,status\)/);
 assert.match(html, /button\.textContent="VERIFY WALLET & CONTINUE TO PIN →"/);
 console.log('✓ connected wallet state updates the returning-login CTA and clearly explains ownership-signature then PIN flow');
+
+
+// Keep mobile wallet approval guidance visible and accessible while a signature is pending.
+assert.match(html, /status\.classList\.add\("wallet-approval-pending"\)/);
+assert.match(html, /aria-live","assertive"/);
+assert.match(html, /status\.classList\.remove\("wallet-approval-pending"\)/);
+assert.match(dashboardCss, /\.wallet-approval-pending\{[^}]*white-space:normal/s);
+console.log('✓ wallet approval guidance remains visible and accessible while signature approval is pending');
+
+// Package economics must render real configured percentages in plain language.
+assert.match(html, /Where does your package payment go\?/);
+assert.match(html, /Sponsor referral/);
+assert.match(html, /Matrix pool/);
+assert.match(html, /Platform operations/);
+assert.match(html, /Number\.isFinite\(Number\(appState\.economics\.directPercent\)\)/);
+assert.doesNotMatch(html, /Every confirmed package payment is allocated \$\{Number\.isFinite/);
+assert.match(html, /A payment is not treated as confirmed until the payment process verifies it/);
+console.log('✓ package purchase guide explains configured allocation in plain language and does not expose template placeholders');
+
+// Matrix heading and metric cards must adapt without collapsing their content columns.
+assert.match(dashboardCss, /\.matrix-command\{grid-template-columns:minmax\(0,1fr\) minmax\(220px,260px\)/);
+assert.match(dashboardCss, /\.matrix-metrics\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+assert.match(dashboardCss, /@media\(max-width:760px\)\{\.matrix-command\{grid-template-columns:minmax\(0,1fr\)\}/);
+console.log('✓ matrix summary and metrics use responsive, non-collapsing desktop and mobile grids');
