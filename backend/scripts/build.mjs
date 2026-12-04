@@ -125,8 +125,8 @@ if (walletBridgeSource.includes('setupWatchers()')) {
 const returningLoginUiContract = [
   'id="returningLoginStatus"',
   'Checking this device for your registered wallet',
-  'Wallet detected. Approve the ZENIT ownership signature; your PIN screen opens after the server verifies it.',
-  'VERIFY WALLET & OPEN PIN',
+  'Wallet connected. Select “VERIFY WALLET & CONTINUE TO PIN” and approve the ZENIT ownership signature. Your PIN screen opens after server verification.',
+  'VERIFY WALLET & CONTINUE TO PIN',
   'Your PIN is the only active sign-in verification step'
 ];
 const missingReturningLoginUi = returningLoginUiContract.filter(fragment => !indexHtml.includes(fragment));
@@ -355,7 +355,7 @@ const returningMemberRecoveryContract = [
   'id="returningWalletAddress"',
   'id="verifiedWalletIdentity"',
   'WALLET VERIFIED',
-  'VERIFY WALLET & OPEN PIN',
+  'VERIFY WALLET & CONTINUE TO PIN',
   'window.zenitRenderReturningWalletState?.(appState.wallet.connected,appState.wallet.address,status)'
 ];
 const missingReturningMemberRecovery = returningMemberRecoveryContract.filter(fragment => !indexHtml.includes(fragment));
