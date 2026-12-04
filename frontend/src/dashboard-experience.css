@@ -389,3 +389,55 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
   .matrix-toolbar .field{flex:1 1 145px;min-width:0 !important;width:100%;}
   .matrix-toolbar .matrix-flow-legend{flex:1 1 100%;}
 }
+
+
+/* The summary's four KPIs live in .matrix-command-stats (not .matrix-metrics).
+   Keep them in two roomy columns on desktop and prevent one-character wrapping. */
+#appShell .matrix-command-stats{
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  width:100% !important;
+  min-width:0 !important;
+  gap:10px !important;
+}
+#appShell .matrix-command-stats > div{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  min-width:0 !important;
+  max-width:100%;
+  overflow:hidden;
+}
+#appShell .matrix-command-stats > div > span{
+  display:block;
+  min-width:0;
+  white-space:normal !important;
+  overflow:visible !important;
+  text-overflow:clip !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  line-height:1.4 !important;
+  font-size:11px !important;
+}
+#appShell .matrix-command-stats > div > strong{
+  display:block;
+  min-width:0;
+  max-width:100%;
+  white-space:nowrap !important;
+  word-break:normal !important;
+  overflow-wrap:normal !important;
+  font-size:clamp(18px,1.45vw,24px) !important;
+  line-height:1.25 !important;
+}
+@media(max-width:900px){
+  #appShell .matrix-command-stats{
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  }
+}
+@media(max-width:560px){
+  #appShell .matrix-command-stats{
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  #appShell .matrix-command-stats > div > span{font-size:10px !important;}
+  #appShell .matrix-command-stats > div > strong{font-size:19px !important;}
+}
