@@ -2255,9 +2255,21 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const renderWalletState=(connected,address)=>{
       const valid=!!connected&&/^0x[a-fA-F0-9]{40}$/.test(String(address||""));
       walletCard?.classList.toggle("is-connected",valid);
-      if(walletDot)walletDot.setAttribute("aria-label",valid?"Wallet active":"Wallet not connected");
-      if(walletLabel)walletLabel.textContent=valid?"WALLET CONNECTED · SIGNATURE REQUIRED":"Wallet not connected";
+      if(walletDot)walletDot.setAttribute("aria-label",valid?"Wallet connected; ownership verification required":"Wallet not connected");
+      if(walletLabel)walletLabel.textContent=valid?"WALLET CONNECTED · SIGNATURE REQUIRED":"WALLET NOT CONNECTED";
       if(walletAddress){walletAddress.textContent=valid?String(address).slice(0,8)+"…"+String(address).slice(-4):"Connect your registered wallet";walletAddress.classList.toggle("returning-auth-wallet-address",valid);}
+      // The wallet bridge updates this card as soon as QR/mobile approval is
+      // observed. Keep the action and explanation in sync with that same event.
+      // A connection is not ownership verification: this action explicitly asks
+      // the member to approve the signature before the backend issues a PIN challenge.
+      if(button&&!button.disabled){
+        button.textContent=valid?"VERIFY WALLET & CONTINUE TO PIN →":"CONNECT REGISTERED WALLET →";
+      }
+      if(status&&!button?.disabled){
+        status.textContent=valid
+          ?"Wallet connected. Select “VERIFY WALLET & CONTINUE TO PIN” and approve the ZENIT ownership signature. Your PIN screen opens after server verification."
+          :"No active wallet connection found. Connect the wallet already registered to your ZENIT account.";
+      }
     };
     window.zenitRenderReturningWalletState=renderWalletState;
     renderWalletState(appState.wallet.connected,appState.wallet.address);
@@ -2269,8 +2281,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       button.disabled=false;button.removeAttribute("aria-busy");
       if(state==="authenticated"){backdrop.classList.remove("open","returning-auth-open");return;}
       if(state==="connected"){
-        button.textContent="VERIFY WALLET & OPEN PIN →";
-        status.textContent="Wallet detected. Approve the ZENIT ownership signature; your PIN screen opens after the server verifies it.";
+        button.textContent="VERIFY WALLET & CONTINUE TO PIN →";
+        status.textContent="Wallet connected. Select “VERIFY WALLET & CONTINUE TO PIN” and approve the ZENIT ownership signature. Your PIN screen opens after server verification.";
         renderWalletState(true,appState.wallet.address);
       }else{
         button.textContent="CONNECT REGISTERED WALLET →";
@@ -2349,7 +2361,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         if(!$("#appShell")?.classList.contains("hidden")){backdrop.classList.remove("open","returning-auth-open");return;}
         setState(appState.wallet.connected?"connected":"disconnected");
         if(status)status.textContent=appState.wallet.connected
-          ?"Wallet connected. Complete the ownership signature to receive your PIN verification step."
+          ?"Wallet connected. Select “VERIFY WALLET & CONTINUE TO PIN” and approve the ZENIT ownership signature. Your PIN screen opens after server verification."
           :"Wallet connection was not completed. You can cancel or retry with your registered wallet.";
         backdrop.classList.add("returning-auth-open","open");
       }catch(error){
