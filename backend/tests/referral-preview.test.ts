@@ -10,7 +10,10 @@ describe('branded referral share preview', () => {
     expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/zenit-logo.png');
     expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/?ref=ABCD2345&amp;continue=1');
     expect(html).toContain('INVITATION CODE · ABCD2345');
-    expect(html).toContain('Explore ZENIT Protocol');
+    expect(html).toContain('DECENTRALIZED WEB3 · BNB SMART CHAIN');
+    expect(html).toContain('blockchain-verified transactions');
+    expect(html).toContain('CONTINUE TO ZENIT PROTOCOL');
+    expect(html).not.toContain('decide whether you would like to join');
   });
 
   it('rejects malformed referral codes rather than reflecting unsafe input', () => {
