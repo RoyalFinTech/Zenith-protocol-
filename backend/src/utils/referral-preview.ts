@@ -1,6 +1,7 @@
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({
+const htmlEscapes: Record<string, string> = {
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-})[character] ?? character);
+};
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htmlEscapes[character] ?? character);
 
 export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): string | null {
   const code = rawCode.trim().toUpperCase();
