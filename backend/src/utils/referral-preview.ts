@@ -13,8 +13,8 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
   const referralUrl = new URL(`/?ref=${encodeURIComponent(code)}&continue=1`, origin).toString();
   const shareUrl = new URL(`/r/${encodeURIComponent(code)}`, origin).toString();
   const logoUrl = new URL('/zenit-logo.png?v=zenit-official-20261204', origin).toString();
-  const title = 'Join ZENIT Protocol';
-  const description = 'Explore the ZENIT Protocol ecosystem: wallet-connected access, member programs, referral tools and on-chain activity. Discover the platform and decide whether it is right for you.';
+  const title = 'Welcome to ZENIT Protocol';
+  const description = 'Discover ZENIT Protocol, a decentralized Web3 ecosystem powered by BNB Smart Chain. Connect your wallet, explore structured member programs, follow your network and review blockchain-verified transactions in one connected experience.';
   const safeTitle = escapeHtml(title);
   const safeDescription = escapeHtml(description);
   const safeCode = escapeHtml(code);
@@ -43,16 +43,18 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
 <meta name="twitter:description" content="${safeDescription}">
 <meta name="twitter:image" content="${safeLogoUrl}">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,rgba(202,166,82,.16),transparent 38%),#07111f;color:#f2f7fd;font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.invite{width:min(100%,620px);padding:clamp(24px,6vw,48px);border:1px solid rgba(240,207,114,.28);border-radius:24px;background:linear-gradient(145deg,#102039,#0b1829 68%,#111a28);box-shadow:0 24px 80px #0008;text-align:center}.logo{width:min(190px,52vw);height:auto;max-height:190px;object-fit:contain;margin:0 auto 18px}.eyebrow{color:#f0cf72;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}.invite h1{margin:10px 0;font-size:clamp(28px,6vw,42px);line-height:1.12}.invite p{max-width:480px;margin:0 auto 22px;color:#b6c7d9}.code{display:inline-block;margin:0 0 24px;padding:8px 14px;border:1px solid rgba(240,207,114,.3);border-radius:999px;color:#f0cf72;font-weight:800;letter-spacing:.12em}.cta{display:inline-flex;min-height:50px;align-items:center;justify-content:center;padding:0 24px;border-radius:12px;background:linear-gradient(180deg,#f0cf72,#caa652);color:#17130a;font-weight:850;text-decoration:none}.foot{margin-top:22px!important;font-size:12px;color:#8197ae!important}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,rgba(202,166,82,.16),transparent 38%),#07111f;color:#f2f7fd;font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.invite{width:min(100%,620px);padding:clamp(24px,6vw,48px);border:1px solid rgba(240,207,114,.28);border-radius:24px;background:linear-gradient(145deg,#102039,#0b1829 68%,#111a28);box-shadow:0 24px 80px #0008;text-align:center}.logo{width:min(190px,52vw);height:auto;max-height:190px;object-fit:contain;margin:0 auto 18px}.eyebrow{color:#f0cf72;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}.invite h1{margin:10px 0 14px;font-size:clamp(30px,6vw,46px);line-height:1.08;letter-spacing:-.035em}.invite .lead{max-width:510px;margin:0 auto 22px;color:#c5d4e5;font-size:clamp(15px,2.2vw,17px);line-height:1.75}.invite .network-line{display:inline-flex;align-items:center;gap:8px;margin:0 auto 18px;padding:7px 12px;border:1px solid rgba(240,207,114,.24);border-radius:999px;color:#f0cf72;font-size:11px;font-weight:850;letter-spacing:.12em}.invite .network-line:before{content:"";width:7px;height:7px;border-radius:50%;background:#f0cf72;box-shadow:0 0 0 4px rgba(240,207,114,.12)}.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:24px 0}.features span{display:flex;align-items:center;justify-content:center;min-height:54px;padding:10px;border:1px solid rgba(151,180,211,.16);border-radius:12px;background:rgba(255,255,255,.025);color:#d9e5f2;font-size:12px;font-weight:700;line-height:1.4}.code{display:inline-block;max-width:100%;margin:0 0 22px;padding:10px 16px;border:1px solid rgba(240,207,114,.3);border-radius:999px;color:#f0cf72;font-size:clamp(11px,2.2vw,14px);font-weight:850;letter-spacing:.1em;overflow-wrap:anywhere}.cta{display:inline-flex;width:min(100%,360px);min-height:54px;align-items:center;justify-content:center;padding:0 24px;border-radius:13px;background:linear-gradient(180deg,#f5dc8f,#caa652);color:#17130a;font-weight:900;text-decoration:none;box-shadow:0 12px 30px rgba(202,166,82,.2);transition:transform .18s ease,box-shadow .18s ease}.cta:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(202,166,82,.28)}.foot{margin-top:20px!important;font-size:12px;color:#8197ae!important}@media(max-width:520px){body{padding:14px}.invite{padding:28px 20px;border-radius:20px}.logo{width:min(165px,55vw);margin-bottom:14px}.features{grid-template-columns:1fr;gap:7px;margin:18px 0}.features span{min-height:42px}.code{border-radius:14px;line-height:1.5}}
 </style>
 </head>
 <body><main class="invite">
 <img class="logo" src="/zenit-logo.png?v=zenit-official-20261204" alt="Official ZENIT Protocol logo">
-<div class="eyebrow">You’ve been invited</div>
-<h1>Discover ZENIT Protocol</h1>
-<p>Explore a connected digital ecosystem with wallet-based access, member programs, referral tools and on-chain activity. Learn how the platform works, review its details and decide whether you would like to join.</p>
-<div class="code">INVITATION CODE · ${safeCode}</div><br>
-<a class="cta" href="${safeReferralUrl}">Explore ZENIT Protocol</a>
-<p class="foot">Official ZENIT Protocol website · Your invitation code will be carried into registration.</p>
+<div class="eyebrow">You’re invited to the network</div>
+<h1>Welcome to ZENIT Protocol</h1>
+<div class="network-line">DECENTRALIZED WEB3 · BNB SMART CHAIN</div>
+<p class="lead">Discover a decentralized Web3 ecosystem powered by BNB Smart Chain. ZENIT brings wallet-connected access, structured member programs, referral connections and blockchain-verified transactions together in one connected digital experience.</p>
+<div class="features"><span>BNB Smart Chain foundation</span><span>Wallet-connected experience</span><span>Transparent on-chain activity</span></div>
+<div class="code">YOUR INVITATION CODE · ${safeCode}</div><br>
+<a class="cta" href="${safeReferralUrl}">CONTINUE TO ZENIT PROTOCOL&nbsp; →</a>
+<p class="foot">Your invitation code will be carried into the official onboarding process.</p>
 </main></body></html>`;
 }
