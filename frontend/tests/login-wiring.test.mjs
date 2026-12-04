@@ -23,7 +23,7 @@ assert.match(html, /function showStartupFallback\(error\)/);
 assert.match(html, /const pendingPinChallenge=localStorage\.getItem\("zenitPinChallenge"\)/);
 assert.match(html, /if\(pendingPinChallenge\)\{[\s\S]*?localStorage\.setItem\("zenitAuthMode","existing"\)[\s\S]*?finishSplash\(\);\s*return;/);
 assert.doesNotMatch(html, /localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);/);
-assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{\s*await waitForWalletBridgeReady\(\);\s*if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}\s*window\.zenitOpenReturningLogin\(\);\s*finishSplash\(\);\s*return;\s*\}/);
+assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{[\s\S]*?if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}[\s\S]*?window\.zenitOpenReturningLogin\(\);[\s\S]*?finishSplash\(\);[\s\S]*?return;/);
 assert.doesNotMatch(html, /if\(localStorage\.getItem\("zenitPinChallenge"\)\)\{finishSplash\(\);return;\}/);
 
 assert.doesNotMatch(html, /SPLASH_DURATION\s*=\s*8000/);
@@ -275,3 +275,18 @@ assert.ok(html.includes('No uncaught startup error captured'));
 // The single-element selector helper must never be treated as a collection during startup.
 assert.ok(!/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(html), 'nav-link collection binding must use $$(), not the single-element $() helper');
 console.log('✓ startup selector helper regression check passed');
+
+
+// A saved PIN challenge must be rendered immediately after app readiness, not by the 15s watchdog.
+assert.match(html, /Do not wait for the independent 15-second watchdog[\s\S]*?zenit:pin-required/);
+assert.match(html, /zenitPinChallengeExpiresAt/);
+assert.match(html, /Wallet verification expired/);
+assert.match(html, /Your PIN was not rejected/);
+assert.match(html, /const login=window\.zenitOpenWallet/);
+assert.match(walletBridge, /expiresAt\?: string \| number/);
+assert.match(walletBridge, /zenitPinChallengeExpiresAt/);
+console.log('✓ PIN challenge expiry and immediate splash handoff regression checks passed');
+
+assert.match(html, /Paint the returning-member login immediately[\s\S]*?window\.zenitOpenReturningLogin\(\)/);
+assert.ok(!html.includes('if(localStorage.getItem("zenitAuthMode")==="existing"){\n        await waitForWalletBridgeReady();'));
+console.log('✓ returning-member login is not blocked by wallet bridge hydration');

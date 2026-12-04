@@ -38,6 +38,7 @@ if (!existsSync(builtIndex)) {
 // positions 1-2 are level 1, 3-6 level 2, 7-14 level 3, etc.
 const indexHtml = readFileSync(builtIndex, 'utf8');
 const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-bridge.ts'), 'utf8');
+const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
 
 const pwaManifestPath = path.join(frontendDir, 'public', 'manifest.webmanifest');
 const rasterBrandIconPath = path.join(frontendDir, 'public', 'zenit-logo.png');
@@ -62,6 +63,20 @@ if (!indexHtml.includes('<span class="badge-mark" aria-hidden="true"><img src="/
 // Startup safety: $() returns one Element; only $$() returns a collection.
 if (/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(indexHtml)) {
   throw new Error('Frontend startup contract failed: .nav-link collection must use $$(), otherwise the app controller throws before readiness');
+}
+
+const pinChallengeLifecycleContract = [
+  'Do not wait for the independent 15-second watchdog',
+  'Paint the returning-member login immediately',
+  'zenitPinChallengeExpiresAt',
+  'Wallet verification expired',
+  'Your PIN was not rejected',
+  'expiresAt: pinChallenge.expires_at'
+];
+for (const requirement of pinChallengeLifecycleContract) {
+  if (!indexHtml.includes(requirement) && !authSource.includes(requirement) && !walletBridgeSource.includes(requirement)) {
+    throw new Error('PIN challenge lifecycle contract failed: ' + requirement);
+  }
 }
 
 const connectedWalletResumeContract = [
@@ -270,7 +285,6 @@ if (/showRegistrationWhatsAppReminder|registrationWhatsappReminderShown/.test(in
 if (/id="skipOptionalPin"|SKIP FOR NOW · OPEN DASHBOARD/i.test(indexHtml)) {
   throw new Error('Frontend wallet-auth contract failed: returning-member PIN verification must not be skippable');
 }
-const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
 const serverSource = readFileSync(path.join(backendDir, 'src', 'server.ts'), 'utf8');
 const emailServiceSource = readFileSync(path.join(backendDir, 'src', 'services', 'email.ts'), 'utf8');
 if (/sendVerificationEmail|VerificationEmailInput/.test(emailServiceSource)) {
