@@ -68,6 +68,16 @@ app.use('/api/auth',authRoutes); app.use('/api/me',meRoutes); app.use('/api/dash
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const frontend=path.resolve(__dirname,'../frontend-dist');
 // Server-render metadata so social link unfurlers receive the official logo.
+// Existing shared links use /?ref=CODE. Keep those links branded too.
+app.get('/',(req,res,next)=>{
+  if(req.query.continue==='1' || typeof req.query.ref!=='string') return next();
+  try {
+    const html=renderReferralPreviewHtml(req.query.ref,env.appOrigin);
+    if(!html) return next(new HttpError(404,'Referral invitation not found'));
+    res.setHeader('Cache-Control','public, max-age=300, s-maxage=300');
+    res.type('html').send(html);
+  } catch(error) { next(error); }
+});
 app.get('/r/:code',(req,res,next)=>{
   try {
     const html=renderReferralPreviewHtml(String(req.params.code ?? ''),env.appOrigin);
