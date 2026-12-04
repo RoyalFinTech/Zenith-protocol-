@@ -259,8 +259,8 @@ async function authenticate(address: `0x${string}`) {
   if (!connectorReady) throw new Error('Wallet provider is still initializing; please try again');
 
   window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Approve the ZENIT ownership request in MetaMask…' } }));
-  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Signature request sent. Check MetaMask on the device connected to this browser, approve the ZENIT ownership message, and keep this page open. This request can take up to 90 seconds.' } }));
-  const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 90000, 'No wallet signature was received within 90 seconds. Check MetaMask on the connected device for a pending request. If no request is visible, cancel any pending wallet request and press VERIFY WALLET & CONTINUE TO PIN to retry.');
+  window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Signature request sent. If you connected by scanning a QR code, CHECK YOUR PHONE NOW: open MetaMask (or the wallet app you used) manually and approve the ZENIT ownership message. A phone notification may not appear. Keep this page open; approval can take up to 90 seconds.' } }));
+  const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 90000, 'No wallet signature was received within 90 seconds. If you used your phone, open MetaMask (or the wallet app you used) manually and check for the pending ZENIT request; do not rely on a notification. If no request is visible, cancel any pending request and press VERIFY WALLET & CONTINUE TO PIN to retry.');
   let authMode = localStorage.getItem('zenitAuthMode') || 'existing';
   let walletHandoffToken = '';
   if (authMode === 'onboarding') {
