@@ -406,23 +406,15 @@ if (missingReturningWalletNextStep.length > 0) {
 
 
 const walletSignatureApprovalContract = [
-  'Signature request sent. Check MetaMask on the device connected to this browser',
+  'APPROVE IN YOUR CONNECTED WALLET',
+  'Trust Wallet',
+  'desktop QR connections',
+  'phone-browser connections',
+  'A push notification is not guaranteed',
   'No wallet signature was received within 90 seconds',
   'signMessage(adapter.wagmiConfig, { message }), 90000'
 ];
-const missingWalletSignatureApproval = walletSignatureApprovalContract.filter(fragment => !walletBridge.includes(fragment));
+const missingWalletSignatureApproval = walletSignatureApprovalContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingWalletSignatureApproval.length > 0) {
   throw new Error(`Wallet signature approval contract failed: missing ${missingWalletSignatureApproval.join(', ')}`);
-}
-
-
-const mobileWalletApprovalGuidanceContract = [
-  'CHECK YOUR PHONE NOW: open MetaMask',
-  'A phone notification may not appear',
-  'do not rely on a notification',
-  'signMessage(adapter.wagmiConfig, { message }), 90000'
-];
-const missingMobileWalletApprovalGuidance = mobileWalletApprovalGuidanceContract.filter(fragment => !walletBridgeSource.includes(fragment));
-if (missingMobileWalletApprovalGuidance.length > 0) {
-  throw new Error(`Mobile wallet approval guidance contract failed: missing ${missingMobileWalletApprovalGuidance.join(', ')}`);
 }
