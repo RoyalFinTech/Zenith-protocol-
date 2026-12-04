@@ -38,6 +38,7 @@ if (!existsSync(builtIndex)) {
 // positions 1-2 are level 1, 3-6 level 2, 7-14 level 3, etc.
 const indexHtml = readFileSync(builtIndex, 'utf8');
 const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-bridge.ts'), 'utf8');
+const dashboardCssSource = readFileSync(path.join(frontendDir, 'src', 'dashboard-experience.css'), 'utf8');
 const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
 
 const pwaManifestPath = path.join(frontendDir, 'public', 'manifest.webmanifest');
@@ -417,4 +418,30 @@ const walletSignatureApprovalContract = [
 const missingWalletSignatureApproval = walletSignatureApprovalContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingWalletSignatureApproval.length > 0) {
   throw new Error(`Wallet signature approval contract failed: missing ${missingWalletSignatureApproval.join(', ')}`);
+}
+
+
+const dashboardExperienceContract = [
+  'Where does your package payment go?',
+  'Sponsor referral',
+  'Matrix pool',
+  'Platform operations',
+  'A payment is not treated as confirmed until the payment process verifies it',
+  'Number.isFinite(Number(appState.economics.directPercent))'
+];
+const missingDashboardExperience = dashboardExperienceContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingDashboardExperience.length > 0) {
+  throw new Error(\`Dashboard purchase explanation contract failed: missing \${missingDashboardExperience.join(', ')}\`);
+}
+const matrixLayoutContract = [
+  '.matrix-command{grid-template-columns:minmax(0,1fr) minmax(220px,260px)',
+  '.matrix-metrics{grid-template-columns:repeat(4,minmax(0,1fr))',
+  '@media(max-width:760px){.matrix-command{grid-template-columns:minmax(0,1fr)}'
+];
+const missingMatrixLayout = matrixLayoutContract.filter(fragment => !dashboardCssSource.includes(fragment));
+if (missingMatrixLayout.length > 0) {
+  throw new Error(\`Responsive matrix layout contract failed: missing \${missingMatrixLayout.join(', ')}\`);
+}
+if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includes('.wallet-approval-pending{')) {
+  throw new Error('Wallet approval visibility contract failed: pending guidance must remain styled and visible');
 }
