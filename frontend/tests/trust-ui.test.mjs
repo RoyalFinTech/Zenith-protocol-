@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+const dashboardCss = readFileSync(resolve(process.cwd(), 'src/dashboard-experience.css'), 'utf8');
 const whatsappSvg = readFileSync(resolve(process.cwd(), 'public/whatsapp.svg'), 'utf8');
 const financialHeroSvg = readFileSync(resolve(process.cwd(), 'public/zenit-financial-workspace.svg'), 'utf8');
 assert.match(financialHeroSvg, /<title id="title">ZENIT financial trading workspace<\/title>/);
@@ -203,3 +204,15 @@ assert.match(adminPortal, /Confirm new password/);
 assert.match(adminPortal, /The new passwords do not match/);
 
 console.log('✓ trust UI regression checks passed');
+
+
+// Matrix and wallet UI must remain legible and branded at desktop and mobile sizes.
+assert.match(dashboardCss, /\.matrix-node circle\{transform:scale\(1\.55\)/);
+assert.match(dashboardCss, /\.matrix-node\.selected circle\{fill:#e7b94c/);
+assert.match(dashboardCss, /\.matrix-viewport\{background:radial-gradient/);
+assert.match(dashboardCss, /Your place is assigned automatically/);
+assert.match(dashboardCss, /Select a circle to see its level/);
+assert.match(dashboardCss, /cdn\.simpleicons\.org\/metamask/);
+assert.match(dashboardCss, /cdn\.simpleicons\.org\/trustwallet/);
+assert.match(dashboardCss, /cdn\.simpleicons\.org\/walletconnect/);
+assert.match(dashboardCss, /@media\(max-width:760px\)/);
