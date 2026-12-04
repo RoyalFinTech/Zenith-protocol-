@@ -70,7 +70,7 @@ export const env = {
   primaryAsset: process.env.PRIMARY_ASSET ?? 'USDT',
   walletConnectProjectId: process.env.WALLETCONNECT_PROJECT_ID ?? '',
   walletConnectMetadataName: process.env.WALLETCONNECT_METADATA_NAME ?? 'Zenit Protocol',
-  walletConnectMetadataDescription: process.env.WALLETCONNECT_METADATA_DESCRIPTION ?? 'Decentralized Wealth Network',
+  walletConnectMetadataDescription: process.env.WALLETCONNECT_METADATA_DESCRIPTION ?? 'A connected decentralized digital wealth ecosystem built on BNB Smart Chain, with wallet connectivity, blockchain-powered transactions, member programs and on-chain participation.',
   walletConnectMetadataUrl: process.env.WALLETCONNECT_METADATA_URL ?? appOrigin,
   walletConnectMetadataIcon: process.env.WALLETCONNECT_METADATA_ICON ?? '',
   bscRpcUrl: process.env.BSC_RPC_URL ?? 'https://bsc-dataseed.bnbchain.org',
