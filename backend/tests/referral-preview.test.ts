@@ -8,7 +8,7 @@ describe('branded referral share preview', () => {
     expect(html).toContain('<meta property="og:title" content="Join ZENIT Protocol">');
     expect(html).toContain('<meta property="og:description"');
     expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/zenit-logo.png');
-    expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/?ref=ABCD2345&continue=1');
+    expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/?ref=ABCD2345&amp;continue=1');
     expect(html).toContain('INVITATION CODE · ABCD2345');
     expect(html).toContain('Explore ZENIT Protocol');
   });
@@ -25,10 +25,9 @@ describe('branded referral share preview', () => {
   });
 });
 
-
 describe('legacy referral continuation', () => {
   it('returns to the member app with the referral code while bypassing the legacy preview handler', () => {
     const html = renderReferralPreviewHtml('OLDREF88', 'https://zenith-protocol-qvfe.onrender.com');
-    expect(html).toContain('href="https://zenith-protocol-qvfe.onrender.com/?ref=OLDREF88&continue=1"');
+    expect(html).toContain('href="https://zenith-protocol-qvfe.onrender.com/?ref=OLDREF88&amp;continue=1"');
   });
 });
