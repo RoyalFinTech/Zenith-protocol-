@@ -182,7 +182,7 @@ assert.match(adminPortal, /sessionStorage\.setItem\("zenitAdminPortalToken"/);
 assert.match(adminPortal, /\/overview/);
 assert.match(adminPortal, /\/withdrawals/);
 assert.match(adminPortal, /\/audit/);
-assert.match(adminPortal, /function esc\(v\)/, "Admin portal must escape backend values before rendering");
+assert.match(adminPortal, /const esc=v=>/, "Admin portal must escape backend values before rendering");
 assert.match(adminPortal, /credentials/);
 assert.doesNotMatch(adminPortal, /service_role|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY/i);
 const adminScripts = [...adminPortal.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
