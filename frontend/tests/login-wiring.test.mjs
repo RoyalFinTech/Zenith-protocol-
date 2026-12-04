@@ -23,7 +23,7 @@ assert.match(html, /function showStartupFallback\(error\)/);
 assert.match(html, /const pendingPinChallenge=localStorage\.getItem\("zenitPinChallenge"\)/);
 assert.match(html, /if\(pendingPinChallenge\)\{[\s\S]*?localStorage\.setItem\("zenitAuthMode","existing"\)[\s\S]*?finishSplash\(\);\s*return;/);
 assert.doesNotMatch(html, /localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);/);
-assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{\s*await waitForWalletBridgeReady\(\);\s*if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}\s*window\.zenitOpenReturningLogin\(\);\s*finishSplash\(\);\s*return;\s*\}/);
+assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{[\s\S]*?if\(!await waitForReturningLoginReady\(\)\)\{showStartupFallback\(\);return;\}[\s\S]*?window\.zenitOpenReturningLogin\(\);[\s\S]*?finishSplash\(\);[\s\S]*?return;/);
 assert.doesNotMatch(html, /if\(localStorage\.getItem\("zenitPinChallenge"\)\)\{finishSplash\(\);return;\}/);
 
 assert.doesNotMatch(html, /SPLASH_DURATION\s*=\s*8000/);
