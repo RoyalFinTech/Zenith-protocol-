@@ -431,7 +431,7 @@ const dashboardExperienceContract = [
 ];
 const missingDashboardExperience = dashboardExperienceContract.filter(fragment => !indexHtml.includes(fragment));
 if (missingDashboardExperience.length > 0) {
-  throw new Error(\`Dashboard purchase explanation contract failed: missing \${missingDashboardExperience.join(', ')}\`);
+  throw new Error('Dashboard purchase explanation contract failed: missing ' + missingDashboardExperience.join(', '));
 }
 const matrixLayoutContract = [
   '.matrix-command{grid-template-columns:minmax(0,1fr) minmax(220px,260px)',
@@ -440,7 +440,7 @@ const matrixLayoutContract = [
 ];
 const missingMatrixLayout = matrixLayoutContract.filter(fragment => !dashboardCssSource.includes(fragment));
 if (missingMatrixLayout.length > 0) {
-  throw new Error(\`Responsive matrix layout contract failed: missing \${missingMatrixLayout.join(', ')}\`);
+  throw new Error('Responsive matrix layout contract failed: missing ' + missingMatrixLayout.join(', '));
 }
 if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includes('.wallet-approval-pending{')) {
   throw new Error('Wallet approval visibility contract failed: pending guidance must remain styled and visible');
