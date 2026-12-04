@@ -229,7 +229,7 @@ assert.match(dashboardCss, /overflow-wrap:anywhere/, "Long dynamic values must w
 assert.match(html, /function ensureReferral\(\)[\s\S]*?appState\.referral\.link=\`\$\{origin\}\/r\//);
 assert.match(html, /You’re invited to experience ZENIT Protocol/);
 assert.match(html, /connected decentralized digital wealth ecosystem built on BNB Smart Chain/);
-assert.match(html, /navigator\.share\(\{title:"Discover ZENIT Protocol",text,url:r\.link\}\)/);
+assert.match(html, /navigator\.share\(\{title:"Welcome to ZENIT Protocol \\| Decentralized Web3 Wealth Ecosystem",text,url:r\.link\}\)/);
 assert.match(html, /new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/, "The landing page CTA must carry the referral code into registration");
 
 
