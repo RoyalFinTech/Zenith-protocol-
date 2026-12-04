@@ -72,7 +72,11 @@ assert.ok(!passiveProbeBody.includes('completeWalletLogin('), 'passive wallet de
 assert.ok(!reconcileBody.includes('syncCurrentAccount('), 'connector reconciliation must remain observation-only');
 assert.ok(walletBridge.includes('controller.abort(), 6000'), 'wallet config request must have a finite timeout');
 assert.match(walletBridge, /async function withTimeout<T>/, 'wallet authentication operations must have a reusable finite timeout');
-assert.match(walletBridge, /signMessage\(adapter\.wagmiConfig, \{ message \}\), 30000/, 'wallet signature must not leave the login button pending forever');
+assert.match(walletBridge, /signMessage\(adapter\.wagmiConfig, \{ message \}\), 90000/, 'wallet signature must allow mobile wallet approval time while remaining bounded');
+assert.match(walletBridge, /APPROVE IN YOUR CONNECTED WALLET/);
+assert.match(walletBridge, /A push notification is not guaranteed/);
+assert.match(walletBridge, /Do not rely on a push notification/);
+assert.match(walletBridge, /No wallet signature was received within 90 seconds/);
 assert.match(walletBridge, /Wallet verification request timed out/, 'backend signature verification must have a finite timeout');
 assert.match(walletBridge, /withTimeout\(syncCurrentAccount\(true\), 75000/, 'wallet-to-backend handoff must have a finite timeout');
 assert.match(html, /Always release the login control after a completed\/failed attempt/);
