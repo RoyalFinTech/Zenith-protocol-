@@ -1948,6 +1948,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       });
     }
     function showStartupFallback(error){
+      hideReturningStartupLoading();
       // This function is deliberately self-contained: it can run when any later
       // startup controller failed before its own initialisation completed.
       const splash=document.getElementById("splash");
@@ -2005,6 +2006,23 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       document.querySelector(".registration-progress")?.querySelectorAll("span").forEach((x,i)=>x.classList.toggle("active",i>=1));
       return true;
     }
+    function showReturningStartupLoading(){
+      let panel=document.getElementById("zenitReturningStartupLoading");
+      if(!panel){
+        panel=document.createElement("section");
+        panel.id="zenitReturningStartupLoading";
+        panel.setAttribute("role","status");
+        panel.setAttribute("aria-live","polite");
+        panel.style.cssText="position:fixed;inset:0;z-index:9998;display:grid;place-items:center;padding:24px;background:#07111f;color:#f2f7fd;font:14px system-ui";
+        panel.innerHTML='<div style="width:min(100%,460px);padding:32px;border:1px solid rgba(240,207,114,.3);border-radius:20px;background:#0b1829;text-align:center"><strong style="letter-spacing:.15em;color:#f0cf72">ZENIT PROTOCOL</strong><h1 style="font-size:26px;margin:22px 0 10px">Preparing secure login</h1><p style="color:#a9b8ca;line-height:1.7;margin:0">Restoring your returning-member sign-in. Your wallet and PIN remain protected. Please wait…</p></div>';
+        document.body.appendChild(panel);
+      }
+      panel.hidden=false;
+    }
+    function hideReturningStartupLoading(){
+      const panel=document.getElementById("zenitReturningStartupLoading");
+      if(panel)panel.remove();
+    }
     async function handleSplashReady(){
       if(window.__zenitSplashHandled)return;
       window.__zenitSplashHandled=true;
@@ -2039,6 +2057,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       const pendingPinChallenge=localStorage.getItem("zenitPinChallenge");
       if(pendingPinChallenge){
         localStorage.setItem("zenitAuthMode","existing");
+        showReturningStartupLoading();
         document.getElementById("onboarding")?.classList.add("hidden-screen");
         document.getElementById("registrationScreen")?.classList.add("hidden-screen");
         document.getElementById("appShell")?.classList.add("hidden");
@@ -2057,6 +2076,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
           window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
           return;
         }
+        hideReturningStartupLoading();
         window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
           challengeId:pendingPinChallenge,
           setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
@@ -2069,11 +2089,12 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       // If the member was already in the returning-login flow, keep that route on reload
       // even when the wallet provider has not restored its connection yet.
       if(localStorage.getItem("zenitAuthMode")==="existing"){
-        // Paint the returning-member login immediately. Wallet/AppKit hydration
-        // runs behind this visible screen and must not hold the user on a blank page.
-        if(!await waitForReturningLoginReady()){showStartupFallback();return;}
-        window.zenitOpenReturningLogin();
+        // Keep a visible, accessible secure-login state while the later controller initializes.
+        showReturningStartupLoading();
         finishSplash();
+        if(!await waitForReturningLoginReady()){showStartupFallback();return;}
+        hideReturningStartupLoading();
+        window.zenitOpenReturningLogin();
         return;
       }
       try{
