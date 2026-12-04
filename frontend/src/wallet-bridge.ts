@@ -4,7 +4,7 @@ import { bsc } from '@reown/appkit/networks';
 import { getAccount, signMessage, writeContract, waitForTransactionReceipt } from '@wagmi/core';
 import { erc20Abi, parseUnits } from 'viem';
 
-const API = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const API = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/api\/?$/i, '').replace(/\/+$/, '');
 const PROJECT_ID = import.meta.env.VITE_REOWN_PROJECT_ID || '';
 const BSC_CHAIN_ID = 56;
 

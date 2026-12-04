@@ -54,6 +54,8 @@ assert.doesNotMatch(html, /event\.stopImmediatePropagation\(\);openReturningLogi
 
 console.log('✓ onboarding login wiring regression checks passed');
 const walletBridge = readFileSync(resolve(process.cwd(), 'src/wallet-bridge.ts'), 'utf8');
+assert.ok(html.includes('window.__ZENIT_API_BASE__ = "%VITE_API_BASE_URL%".replace(/\\/api\\/?$/i,"").replace(/\\/+$/,"");'), "Configured API base must be normalized to the origin because request paths already include /api");
+assert.ok(walletBridge.includes(".trim().replace(/\\/api\\/?$/i, '').replace(/\\/+$/, '')"), "Wallet bridge must normalize an optional /api suffix before requesting root config and /api endpoints");
 assert.match(html, /id="onboardExistingLogin"[^>]*data-action="existing-wallet-login"/);
 assert.match(html, /if\(action==="existing-wallet-login"\)\{localStorage\.setItem\("zenitAuthMode","existing"\);const openReturning=window\.zenitOpenReturningLogin/);
 assert.match(html, /requestAnimationFrame\(\(\)=>backdrop\.classList\.add\(["']open["']\)\)/);
