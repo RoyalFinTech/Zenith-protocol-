@@ -195,4 +195,11 @@ assert.match(html, /function renderNodePanel\(\)/, "Matrix selection must render
 assert.match(html, /aria-label="YOU, matrix root"/, "Matrix diagram must show the virtual YOU root");
 assert.match(html, /const positions=new Map\(rows\.map\(n=>\[String\(n\.id\),Number\(n\.position\)\]\)\)/, "Matrix edges must resolve actual backend parent-node IDs");
 
+
+assert.match(adminPortal, /Confirmed package volume · last 30 days/);
+assert.match(adminPortal, /Package mix/);
+assert.match(adminPortal, /Unallocated direct/);
+assert.match(adminPortal, /Confirm new password/);
+assert.match(adminPortal, /The new passwords do not match/);
+
 console.log('✓ trust UI regression checks passed');
