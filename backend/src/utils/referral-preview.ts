@@ -8,13 +8,12 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
   if (!/^[A-Z0-9]{6,32}$/.test(code)) return null;
 
   const origin = new URL(appOrigin).origin;
-  // The continue flag lets the SPA receive the original referral query without
-  // the legacy-link preview handler rendering the invitation page again.
+  // Continue opens the existing onboarding route while preserving the referral code.
   const referralUrl = new URL(`/?ref=${encodeURIComponent(code)}&continue=1`, origin).toString();
   const shareUrl = new URL(`/r/${encodeURIComponent(code)}`, origin).toString();
   const logoUrl = new URL('/zenit-logo.png?v=zenit-official-20261204', origin).toString();
-  const title = 'Join ZENIT Protocol';
-  const description = 'Explore the ZENIT Protocol ecosystem: wallet-connected access, member programs, referral tools and on-chain activity. Discover the platform and decide whether it is right for you.';
+  const title = 'ZENIT Protocol | Decentralized Web3 Wealth Ecosystem';
+  const description = 'Discover ZENIT Protocol, a connected digital wealth ecosystem built on BNB Smart Chain, bringing together wallet connectivity, blockchain-powered transactions, member programs, referral tools and on-chain participation.';
   const safeTitle = escapeHtml(title);
   const safeDescription = escapeHtml(description);
   const safeCode = escapeHtml(code);
@@ -26,9 +25,9 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111f">
-<title>${safeTitle} · ZENIT Protocol</title>
+<title>${safeTitle}</title>
 <meta name="description" content="${safeDescription}">
 <link rel="canonical" href="${safeShareUrl}">
 <meta property="og:type" content="website">
@@ -43,16 +42,33 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
 <meta name="twitter:description" content="${safeDescription}">
 <meta name="twitter:image" content="${safeLogoUrl}">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,rgba(202,166,82,.16),transparent 38%),#07111f;color:#f2f7fd;font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}.invite{width:min(100%,620px);padding:clamp(24px,6vw,48px);border:1px solid rgba(240,207,114,.28);border-radius:24px;background:linear-gradient(145deg,#102039,#0b1829 68%,#111a28);box-shadow:0 24px 80px #0008;text-align:center}.logo{width:min(190px,52vw);height:auto;max-height:190px;object-fit:contain;margin:0 auto 18px}.eyebrow{color:#f0cf72;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}.invite h1{margin:10px 0;font-size:clamp(28px,6vw,42px);line-height:1.12}.invite p{max-width:480px;margin:0 auto 22px;color:#b6c7d9}.code{display:inline-block;margin:0 0 24px;padding:8px 14px;border:1px solid rgba(240,207,114,.3);border-radius:999px;color:#f0cf72;font-weight:800;letter-spacing:.12em}.cta{display:inline-flex;min-height:50px;align-items:center;justify-content:center;padding:0 24px;border-radius:12px;background:linear-gradient(180deg,#f0cf72,#caa652);color:#17130a;font-weight:850;text-decoration:none}.foot{margin-top:22px!important;font-size:12px;color:#8197ae!important}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(14px,3vw,32px);background:radial-gradient(ellipse at 50% 0,rgba(202,166,82,.18),transparent 42%),#07111f;color:#f2f7fd;font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.invite{position:relative;width:min(100%,760px);padding:clamp(26px,5vw,58px);overflow:hidden;border:1px solid rgba(240,207,114,.3);border-radius:26px;background:linear-gradient(145deg,#102039,#0b1829 66%,#111a28);box-shadow:0 28px 90px #0009;text-align:center}
+.invite:before{content:"";position:absolute;inset:0 12% auto;height:1px;background:linear-gradient(90deg,transparent,rgba(240,207,114,.65),transparent)}
+.logo{display:block;width:min(190px,48vw);height:auto;max-height:180px;object-fit:contain;margin:0 auto 20px}
+.eyebrow{color:#f0cf72;font-size:11px;font-weight:850;letter-spacing:.22em;text-transform:uppercase}
+h1{margin:12px auto 16px;max-width:640px;font-size:clamp(30px,6vw,52px);line-height:1.08;letter-spacing:-.04em}
+.lead{max-width:610px;margin:0 auto 24px;color:#c2d0df;font-size:clamp(15px,2vw,18px);line-height:1.75}
+.pill-row{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin:0 auto 26px}
+.pill{padding:7px 12px;border:1px solid rgba(240,207,114,.22);border-radius:999px;background:rgba(240,207,114,.06);color:#e8d7a0;font-size:12px;font-weight:750}
+.code{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:0 0 24px;padding:10px 16px;border:1px solid rgba(240,207,114,.34);border-radius:999px;color:#f0cf72;font-size:clamp(12px,2vw,15px);font-weight:850;letter-spacing:.1em}
+.cta{display:inline-flex;min-height:54px;max-width:100%;align-items:center;justify-content:center;padding:0 28px;border:1px solid rgba(255,244,199,.24);border-radius:13px;background:linear-gradient(180deg,#f4d77f,#caa652);color:#17130a;font-weight:900;text-decoration:none;box-shadow:0 10px 28px rgba(202,166,82,.2);transition:transform .18s ease,filter .18s ease}
+.cta:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.cta:focus-visible{outline:3px solid #fff1b3;outline-offset:4px}
+.foot{margin:22px 0 0;color:#91a8c1;font-size:12px}
+@media(max-width:520px){.invite{border-radius:18px}.logo{width:min(160px,46vw)}.pill-row{gap:7px}.pill{font-size:11px}.code{border-radius:14px;letter-spacing:.06em}.cta{width:100%;padding:0 16px}}
+@media(prefers-reduced-motion:reduce){.cta{transition:none}.cta:hover{transform:none}}
 </style>
 </head>
 <body><main class="invite">
 <img class="logo" src="/zenit-logo.png?v=zenit-official-20261204" alt="Official ZENIT Protocol logo">
-<div class="eyebrow">You’ve been invited</div>
-<h1>Discover ZENIT Protocol</h1>
-<p>Explore a connected digital ecosystem with wallet-based access, member programs, referral tools and on-chain activity. Learn how the platform works, review its details and decide whether you would like to join.</p>
-<div class="code">INVITATION CODE · ${safeCode}</div><br>
-<a class="cta" href="${safeReferralUrl}">Explore ZENIT Protocol</a>
-<p class="foot">Official ZENIT Protocol website · Your invitation code will be carried into registration.</p>
+<div class="eyebrow">Your invitation to the ZENIT ecosystem</div>
+<h1>Welcome to ZENIT Protocol</h1>
+<p class="lead">Step into a connected decentralized digital wealth ecosystem built on <strong>BNB Smart Chain</strong>. ZENIT brings wallet connectivity, blockchain-powered transactions, structured member programs, referral tools and on-chain participation together in one modern Web3 experience.</p>
+<div class="pill-row" aria-label="ZENIT ecosystem features"><span class="pill">BNB Smart Chain</span><span class="pill">Wallet-connected access</span><span class="pill">On-chain activity</span><span class="pill">Member network</span></div>
+<div class="code"><span>YOUR INVITATION CODE</span><span>·</span><span>${safeCode}</span></div><br>
+<a class="cta" href="${safeReferralUrl}">Enter the ZENIT Ecosystem&nbsp; →</a>
+<p class="foot">Continue to the official ZENIT Protocol onboarding experience. Your invitation code will be carried into registration.</p>
 </main></body></html>`;
 }
