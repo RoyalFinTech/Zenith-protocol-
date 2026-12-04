@@ -211,7 +211,7 @@ assert.match(dashboardCss, /\.matrix-node circle\{transform:scale\(1\.55\)/);
 assert.match(dashboardCss, /\.matrix-node\.selected circle\{fill:#e7b94c/);
 assert.match(dashboardCss, /\.matrix-viewport\{background:radial-gradient/);
 assert.match(html, /Your place is assigned automatically/);
-assert.match(html, /Select a circle to see its level/);\nassert.doesNotMatch(dashboardCss, /\.matrix-explain-grid \.explain-card strong,\.matrix-explain-grid \.explain-card p\\{font-size:0/);
+assert.match(html, /Select a circle to see its level/);\nassert.ok(!dashboardCss.includes(".matrix-explain-grid .explain-card strong,.matrix-explain-grid .explain-card p{font-size:0!important;}"), "Matrix instructions must not be hidden and replaced with CSS-generated text");
 assert.match(html, /cdn\.simpleicons\.org\/metamask/, "Wallet page must show the MetaMask brand mark");
 assert.match(html, /cdn\.simpleicons\.org\/trustwallet/, "Wallet page must show the Trust Wallet brand mark");
 assert.match(html, /cdn\.simpleicons\.org\/walletconnect/, "Wallet page must show the WalletConnect brand mark");
