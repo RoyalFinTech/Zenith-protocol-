@@ -304,3 +304,88 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
   .matrix-command-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .matrix-metric{padding:10px!important}
 }
+
+
+/* Matrix metrics must occupy the full page row, never a narrow side-grid track. */
+.matrix-command,
+.matrix-toolbar,
+.matrix-metrics,
+.matrix-architecture-grid,
+.matrix-explain-grid{
+  grid-column:1 / -1 !important;
+  width:100% !important;
+  max-width:100% !important;
+  min-width:0 !important;
+}
+.matrix-metrics{
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  align-items:stretch;
+  gap:10px;
+  overflow:visible !important;
+}
+.matrix-metric{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  min-width:0 !important;
+  max-width:100%;
+  overflow:hidden;
+}
+.matrix-metric span{
+  display:block;
+  max-width:100%;
+  overflow:visible !important;
+  white-space:normal !important;
+  text-overflow:clip !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  font-size:clamp(10px, .78vw, 12px) !important;
+  line-height:1.4 !important;
+  letter-spacing:.035em !important;
+}
+.matrix-metric strong{
+  display:block;
+  max-width:100%;
+  white-space:nowrap !important;
+  overflow-wrap:normal !important;
+  word-break:normal !important;
+  font-size:clamp(18px, 1.5vw, 25px) !important;
+  line-height:1.2 !important;
+}
+.matrix-architecture-grid{
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  align-items:start;
+}
+.matrix-visual-card,
+.matrix-breakdown,
+.matrix-breakdown > .breakdown-card{
+  min-width:0 !important;
+  max-width:100% !important;
+}
+.matrix-breakdown .money-row,
+.matrix-breakdown .level-payout{
+  min-width:0;
+}
+.matrix-breakdown .money-row > span,
+.matrix-breakdown .level-payout > div{
+  min-width:0;
+  overflow-wrap:break-word;
+  word-break:normal;
+}
+@media(max-width:900px){
+  .matrix-metrics{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:9px;}
+}
+@media(max-width:520px){
+  .matrix-metrics{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px;}
+  .matrix-metric{padding:12px 10px !important;}
+  .matrix-metric span{font-size:10px !important;}
+  .matrix-metric strong{font-size:19px !important;}
+  .matrix-command{grid-template-columns:minmax(0,1fr) !important;padding:16px !important;}
+  .matrix-command-stats{grid-template-columns:repeat(2,minmax(0,1fr)) !important;width:100%;}
+  .matrix-toolbar{align-items:stretch;}
+  .matrix-toolbar .select,
+  .matrix-toolbar .field{flex:1 1 145px;min-width:0 !important;width:100%;}
+  .matrix-toolbar .matrix-flow-legend{flex:1 1 100%;}
+}
