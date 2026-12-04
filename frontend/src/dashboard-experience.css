@@ -232,9 +232,6 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
 .matrix-explain-grid .explain-card:nth-child(4) strong:after{content:'Explore your matrix';font-size:16px;}
 .matrix-explain-grid .explain-card:nth-child(4) p:after{content:'Select a circle to see its level, whether it is filled, and how it connects to nearby positions.';font-size:14px;line-height:1.65;}
 .wallet-symbol{width:54px!important;height:54px!important;border-radius:14px!important;background-color:#fff!important;background-repeat:no-repeat!important;background-position:center!important;background-size:contain!important;padding:9px!important;font-size:0!important;}
-.grid.grid-3>.card:nth-child(1) .wallet-symbol{background-image:url('https://cdn.simpleicons.org/metamask')!important;}
-.grid.grid-3>.card:nth-child(2) .wallet-symbol{background-image:url('https://cdn.simpleicons.org/trustwallet')!important;}
-.grid.grid-3>.card:nth-child(3) .wallet-symbol{background-image:url('https://cdn.simpleicons.org/walletconnect')!important;}
 .wallet-symbol{box-shadow:0 8px 20px rgba(0,0,0,.22)!important;border:1px solid rgba(255,255,255,.12)!important;}
 @media(max-width:760px){.matrix-node circle{transform:scale(1.35);}.matrix-node text{font-size:12px!important;}.matrix-explain-grid .explain-card:nth-child(n) strong:after{font-size:15px;}.matrix-explain-grid .explain-card:nth-child(n) p:after{font-size:13px;}}
 
