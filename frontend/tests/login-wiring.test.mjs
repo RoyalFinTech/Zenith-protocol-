@@ -305,3 +305,10 @@ assert.match(html, /function startApp\(\)\{[\s\S]*?shell\?\.classList\.remove\("
 assert.match(html, /server has accepted the PIN and issued a session[\s\S]*?window\.startApp\?\.\(\);[\s\S]*?try \{ await window\.zenitLoadBackend\?\.\(data\.token\); \}/);
 assert.match(html, /SECURE SIGN-IN COMPLETE[\s\S]*?RELOAD DASHBOARD/);
 console.log('✓ verified PIN reveals dashboard before backend hydration and render failures show recovery UI');
+
+
+// A wallet connection event must update both the green connected card and the next-step CTA.
+assert.match(html, /const renderWalletState=\(connected,address\)=>\{[\s\S]*?WALLET CONNECTED · SIGNATURE REQUIRED[\s\S]*?VERIFY WALLET & CONTINUE TO PIN[\s\S]*?Your PIN screen opens after server verification/);
+assert.match(html, /window\.zenitSetWallet=\(connected,address,status="Connected"\)=>\{[\s\S]*?window\.zenitRenderReturningWalletState\?\.\(appState\.wallet\.connected,appState\.wallet\.address,status\)/);
+assert.match(html, /button\.textContent="VERIFY WALLET & CONTINUE TO PIN →"/);
+console.log('✓ connected wallet state updates the returning-login CTA and clearly explains ownership-signature then PIN flow');
