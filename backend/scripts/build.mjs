@@ -67,7 +67,7 @@ if (/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(indexHtml)) {
 
 const pinChallengeLifecycleContract = [
   'Do not wait for the independent 15-second watchdog',
-  'Paint the returning-member login immediately',
+  'function showReturningStartupLoading(){',
   'zenitPinChallengeExpiresAt',
   'Wallet verification expired',
   'Your PIN was not rejected',
@@ -364,4 +364,16 @@ if (missingReturningMemberRecovery.length > 0) {
 }
 if (!indexHtml.includes('const returnTarget=""; // Returning members must never navigate back to first-time onboarding.')) {
   throw new Error('Returning-member no-onboarding contract failed: cancel route can still reveal first-time onboarding');
+}
+
+
+const returningStartupVisibilityContract = [
+  'function showReturningStartupLoading(){',
+  'id="zenitReturningStartupLoading"',
+  'Preparing secure login',
+  'function hideReturningStartupLoading(){'
+];
+const missingReturningStartupVisibility = returningStartupVisibilityContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingReturningStartupVisibility.length > 0) {
+  throw new Error(`Returning-login startup visibility contract failed: missing ${missingReturningStartupVisibility.join(', ')}`);
 }
