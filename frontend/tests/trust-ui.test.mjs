@@ -219,7 +219,7 @@ assert.match(html, /cdn\.simpleicons\.org\/walletconnect/, "Wallet page must sho
 assert.match(dashboardCss, /@media\(max-width:760px\)/);
 
 assert.match(dashboardCss, /Site-wide responsive layout safeguards/, "Shared responsive safeguards must be present");
-assert.match(dashboardCss, /#appShell \\.split\\{grid-template-columns:minmax\\(0,1fr\\)\\}/, "Content split layouts must collapse before columns become too narrow");
-assert.match(dashboardCss, /\\.matrix-breakdown\\{display:grid!important;grid-template-columns:minmax\\(0,1fr\\)!important/, "Matrix information cards must never be squeezed into narrow side-by-side columns");
-assert.match(dashboardCss, /matrix-explain-grid\\{grid-template-columns:repeat\\(auto-fit/, "Matrix explanation cards must reflow to available width");
+assert.ok(dashboardCss.includes("#appShell .split{grid-template-columns:minmax(0,1fr)}"), "Content split layouts must collapse before columns become too narrow");
+assert.ok(dashboardCss.includes(".matrix-breakdown{display:grid!important;grid-template-columns:minmax(0,1fr)!important"), "Matrix information cards must never be squeezed into narrow side-by-side columns");
+assert.ok(dashboardCss.includes("matrix-explain-grid{grid-template-columns:repeat(auto-fit"), "Matrix explanation cards must reflow to available width");
 assert.match(dashboardCss, /overflow-wrap:anywhere/, "Long dynamic values must wrap without forcing page overflow");
