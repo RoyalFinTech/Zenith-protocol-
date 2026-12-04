@@ -2,15 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { renderReferralPreviewHtml } from '../src/utils/referral-preview.js';
 
 describe('branded referral share preview', () => {
-  it('renders crawler-readable metadata with the official logo and a referral CTA', () => {
+  it('renders the official logo, BNB Smart Chain positioning and a clear onboarding CTA', () => {
     const html = renderReferralPreviewHtml('ABCD2345', 'https://zenith-protocol-qvfe.onrender.com');
     expect(html).not.toBeNull();
-    expect(html).toContain('<meta property="og:title" content="Join ZENIT Protocol">');
+    expect(html).toContain('<meta property="og:title" content="ZENIT Protocol | Decentralized Web3 Wealth Ecosystem">');
     expect(html).toContain('<meta property="og:description"');
     expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/zenit-logo.png');
     expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/?ref=ABCD2345&amp;continue=1');
-    expect(html).toContain('INVITATION CODE · ABCD2345');
-    expect(html).toContain('Explore ZENIT Protocol');
+    expect(html).toContain('YOUR INVITATION CODE');
+    expect(html).toContain('ABCD2345');
+    expect(html).toContain('built on <strong>BNB Smart Chain</strong>');
+    expect(html).toContain('Enter the ZENIT Ecosystem');
+    expect(html).not.toContain('decide whether');
+    expect(html).not.toContain('whether it is right for you');
   });
 
   it('rejects malformed referral codes rather than reflecting unsafe input', () => {
@@ -26,7 +30,7 @@ describe('branded referral share preview', () => {
 });
 
 describe('legacy referral continuation', () => {
-  it('returns to the member app with the referral code while bypassing the legacy preview handler', () => {
+  it('returns to the member onboarding route with the referral code while bypassing the preview handler', () => {
     const html = renderReferralPreviewHtml('OLDREF88', 'https://zenith-protocol-qvfe.onrender.com');
     expect(html).toContain('href="https://zenith-protocol-qvfe.onrender.com/?ref=OLDREF88&amp;continue=1"');
   });
