@@ -223,3 +223,10 @@ assert.ok(dashboardCss.includes("#appShell .split{grid-template-columns:minmax(0
 assert.ok(dashboardCss.includes(".matrix-breakdown{display:grid!important;grid-template-columns:minmax(0,1fr)!important"), "Matrix information cards must never be squeezed into narrow side-by-side columns");
 assert.ok(dashboardCss.includes("matrix-explain-grid{grid-template-columns:repeat(auto-fit"), "Matrix explanation cards must reflow to available width");
 assert.match(dashboardCss, /overflow-wrap:anywhere/, "Long dynamic values must wrap without forcing page overflow");
+
+
+// Referral shares use the official branded landing URL and preserve attribution.
+assert.match(html, /function ensureReferral\(\)[\s\S]*?appState\.referral\.link=\`\$\{origin\}\/r\//);
+assert.match(html, /You’re invited to discover ZENIT Protocol/);
+assert.match(html, /navigator\.share\(\{title:"Discover ZENIT Protocol",text,url:r\.link\}\)/);
+assert.match(html, /new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/, "The landing page CTA must carry the referral code into registration");
