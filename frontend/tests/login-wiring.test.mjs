@@ -128,7 +128,7 @@ assert.match(html, /POWERED BY ROYAL FINTECH/);
 assert.match(html, /id="returningLoginStatus"/);
 assert.match(html, /Checking whether your registered wallet is already connected/);
 assert.match(html, /void checkExisting\(\)/);
-assert.match(html, /VERIFY WALLET & OPEN PIN/);
+assert.match(html, /VERIFY WALLET & CONTINUE TO PIN/);
 assert.match(html, /id="returningWalletActiveDot"/);
 assert.match(html, /id="returningWalletAddress"/);
 assert.match(html, /id="loginPinSubmit"/);
@@ -244,7 +244,7 @@ assert.match(html, /const returningMember = \(\(\) => \{[\s\S]*?zenitAuthMode.*?
 assert.match(html, /if\(returningMember\)\{[\s\S]*?onboarding\?\.classList\.add\("hidden-screen"\)[\s\S]*?zenitOpenReturningLogin/);
 assert.match(html, /id="returningWalletActiveDot"/);
 assert.match(html, /id="returningWalletAddress"/);
-assert.match(html, /VERIFY WALLET & OPEN PIN/);
+assert.match(html, /VERIFY WALLET & CONTINUE TO PIN/);
 assert.match(html, /returning-auth-wallet\.is-connected \.returning-auth-active-dot/);
 assert.match(html, /window\.zenitRenderReturningWalletState\?\.\(appState\.wallet\.connected,appState\.wallet\.address,status\)/);
 assert.match(html, /const returnTarget=""; \/\/ Returning members must never navigate back to first-time onboarding\./);
