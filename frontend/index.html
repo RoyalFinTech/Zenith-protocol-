@@ -1423,6 +1423,54 @@ async function loadBackendState(token){
       const nodes = getMatrix(programKey), counts = nodes.reduce((a,n)=>(a[n.status]=(a[n.status]||0)+1,a),{}), program=appState.programs[programKey];
       return { total:nodes.length, occupied:nodes.length-(counts.AVAILABLE||0), available:counts.AVAILABLE||0, active:counts.ACTIVE||0, pending:counts.PENDING||0, completed:counts.COMPLETED||0, level:nodes.find(n=>n.status==="AVAILABLE")?.level || program.levels, progress:Math.round((nodes.length-(counts.AVAILABLE||0))/nodes.length*100) };
     }
+    function renderNodePanel(){
+      const nodes=getMatrix(),node=nodes.find(item=>Number(item.id)===Number(appState.selectedNode));
+      if(!node)return '<div class="eyebrow">4. POSITION DETAILS</div><h3>Select a position</h3><p class="muted">Choose a node in the diagram to inspect its level, placement parent and status.</p>';
+      const parent=node.parentId===0?'YOU · top of this matrix':(node.parentId?('Position #'+node.parentId):'Not assigned');
+      const children=nodes.filter(item=>Number(item.parentId)===Number(node.id));
+      const current=node.participant==='Assigned member';
+      const tier=node.packageTier?String(node.packageTier).toUpperCase():'Not available';
+      return '<div class="eyebrow">4. POSITION DETAILS</div><h3>Position #'+esc(node.id)+'</h3><div class="side-grid"><div><span>Level</span><strong>'+esc(node.level)+'</strong></div><div><span>Status</span><strong>'+esc(node.status)+'</strong></div><div><span>Member</span><strong>'+(current?'Your position':esc(node.participant||'Unassigned'))+'</strong></div><div><span>Package tier</span><strong>'+esc(tier)+'</strong></div><div><span>Matrix parent</span><strong>'+esc(parent)+'</strong></div><div><span>Child positions</span><strong>'+esc(children.length?children.map(item=>'#'+item.id).join(', '):'None yet')+'</strong></div></div><p class="matrix-note">The matrix parent is the position directly above this node in the placement structure. Your sponsor/referrer is a separate relationship and is not inferred from this diagram.</p>';
+    }
+    function drawMatrix(){
+      const svg=$("#matrixSvg"),canvas=$("#matrixCanvas"),viewport=$("#matrixViewport");
+      if(!svg||!canvas)return;
+      const program=appState.programs[appState.selectedProgram]||{},levels=Math.max(1,Number(program.levels)||4),nodes=getMatrix();
+      const width=Math.max(1180,(2**levels)*21+120),height=120+levels*100,zoom=Math.max(.65,Math.min(1.55,Number(appState.matrixZoom)||1));
+      const root={x:width/2,y:52},coords=new Map();
+      nodes.forEach(node=>{
+        const level=Math.max(1,Number(node.level)||1),count=2**level,index=Number(node.index??(Number(node.id)-(2**level-1)));
+        coords.set(Number(node.id),{x:((index+.5)/count)*width,y:112+(level-1)*100});
+      });
+      const levelFilter=$("#levelSelect")?.value||"all",statusFilter=String($("#statusSelect")?.value||"all").toUpperCase(),search=String($("#nodeSearch")?.value||"").trim().toLowerCase();
+      const visible=node=>(levelFilter==="all"||Number(node.level)===Number(levelFilter))&&(statusFilter==="ALL"||String(node.status).toUpperCase()===statusFilter)&&(!search||String(node.id).includes(search)||String(node.status).toLowerCase().includes(search)||String(node.packageTier||"").toLowerCase().includes(search)||String(node.participant||"").toLowerCase().includes(search));
+      const visibleNodes=nodes.filter(visible),visibleIds=new Set(visibleNodes.map(node=>Number(node.id)));
+      const edgeMarkup=visibleNodes.map(node=>{
+        const point=coords.get(Number(node.id)),parentId=Number(node.parentId||0),parent=parentId===0?root:coords.get(parentId);
+        if(!point||!parent)return "";
+        const middle=(parent.y+point.y)/2,kind=String(node.status||"").toLowerCase();
+        return '<path class="matrix-flow '+(kind==="active"?"active":kind==="completed"?"completed":"")+'" d="M '+parent.x+' '+(parent.y+22)+' C '+parent.x+' '+middle+', '+point.x+' '+middle+', '+point.x+' '+(point.y-14)+'"/>';
+      }).join("");
+      const nodeMarkup=visibleNodes.map(node=>{
+        const point=coords.get(Number(node.id)),status=String(node.status||"available").toLowerCase(),selected=Number(node.id)===Number(appState.selectedNode);
+        const title='Position #'+node.id+' · Level '+node.level+' · '+node.status+(node.packageTier?' · '+node.packageTier:'');
+        return '<g class="matrix-node '+esc(status)+(selected?' selected':'')+'" data-node="'+esc(node.id)+'" tabindex="0" role="button" aria-label="'+esc(title)+'"><title>'+esc(title)+'</title><circle cx="'+point.x+'" cy="'+point.y+'" r="13"/><text x="'+point.x+'" y="'+point.y+'">'+esc(node.id)+'</text></g>';
+      }).join("");
+      const levelLabels=Array.from({length:levels},(_,i)=>'<text class="matrix-level-label" x="18" y="'+(116+i*100)+'">LEVEL '+(i+1)+'</text>').join("");
+      const rootMarkup='<g class="matrix-node selected" aria-label="YOU, matrix root"><rect x="'+(root.x-58)+'" y="'+(root.y-22)+'" width="116" height="44" rx="12" fill="#3a2d12" stroke="#efcf78" stroke-width="1.5"/><text class="matrix-you" x="'+root.x+'" y="'+(root.y+4)+'" text-anchor="middle">YOU</text></g>';
+      const emptyMarkup=visibleNodes.length?'':'<text x="'+(width/2)+'" y="'+(height/2)+'" text-anchor="middle" fill="#91a8c1" font-size="14">No positions match these filters.</text>';
+      svg.setAttribute("viewBox",'0 0 '+width+' '+height);
+      svg.setAttribute("width",String(Math.round(width*zoom)));
+      svg.setAttribute("height",String(Math.round(height*zoom)));
+      svg.setAttribute("role","group");
+      svg.setAttribute("aria-label",program.name+' binary matrix placement diagram');
+      svg.innerHTML='<g transform="translate('+(width*(1-zoom)/2)+' 0) scale('+zoom+')">'+levelLabels+rootMarkup+edgeMarkup+nodeMarkup+emptyMarkup+'</g>';
+      canvas.style.width=Math.round(width*zoom)+'px';canvas.style.height=Math.round(height*zoom)+'px';
+      svg.style.width=Math.round(width*zoom)+'px';svg.style.height=Math.round(height*zoom)+'px';
+      svg.onclick=event=>{const target=event.target.closest("[data-node]");if(!target)return;appState.selectedNode=Number(target.getAttribute("data-node"));const panel=$("#nodePanel");if(panel)panel.innerHTML=renderNodePanel();drawMatrix();};
+      svg.onkeydown=event=>{if(event.key!=="Enter"&&event.key!==" ")return;const target=event.target.closest("[data-node]");if(!target)return;event.preventDefault();appState.selectedNode=Number(target.getAttribute("data-node"));const panel=$("#nodePanel");if(panel)panel.innerHTML=renderNodePanel();drawMatrix();};
+      if(viewport&&appState.matrixNeedsCenter){viewport.scrollLeft=Math.max(0,(viewport.scrollWidth-viewport.clientWidth)/2);appState.matrixNeedsCenter=false;}
+    }
     function toast(title, message, type="info") { const el=document.createElement("div"); el.className=`toast ${type}`; el.innerHTML=`<div class="toast-icon">${type==="success"?"✓":type==="warning"?"!":type==="error"?"×":"i"}</div><div><strong>${esc(title)}</strong><span>${esc(message)}</span></div>`; $("#toastStack").append(el); setTimeout(()=>el.remove(),4300); }
     function statusPill(status) { const cls={ACTIVE:"green",COMPLETED:"green",PENDING:"gold",AVAILABLE:"blue",Completed:"green",Failed:"red",Frontend:"blue"}[status]||"blue"; return `<span class="pill ${cls}"><i class="status-dot"></i>${esc(status)}</span>`; }
     function pageHead(kicker,title,desc,actions="") { return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p>${desc}</p></div><div class="page-actions">${actions}</div></div>`; }
