@@ -441,3 +441,76 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
   #appShell .matrix-command-stats > div > span{font-size:10px !important;}
   #appShell .matrix-command-stats > div > strong{font-size:19px !important;}
 }
+
+
+/* Member dashboard readability pass: preserve the visual system while keeping
+   secondary copy legible at common laptop, tablet and phone widths. */
+.dash-shell{
+  font-size:14px;
+  line-height:1.55;
+}
+.dash-card-kicker,.dash-section-head .eyebrow,
+.dash-brand-line span,.dash-package-program,
+.dash-package-price span,.dash-how-number,
+.dash-how-grid .dash-how-card p,
+.dash-trust-list>div,.dash-earnings-meta span,
+.dash-metric-row span,.dash-progress-row,
+.dash-leader-name small,.dash-activity-row small,
+.dash-activity-visual-kicker,.dash-activity-visual small,
+.dash-settlement-tags span,.dash-flow-branches small{
+  font-size:11px !important;
+  line-height:1.45 !important;
+}
+.dash-hero-copy>p,.dash-balance-card p,.dash-section-head p,
+.dash-package-main small,.dash-how-card p,
+.dash-activity-row p,.dash-settlement-copy p,
+.dash-econ-mini small,.dash-package-empty span{
+  font-size:13px !important;
+  line-height:1.6 !important;
+}
+.dash-balance-value small,.dash-trust-main,
+.dash-trust-list strong,.dash-metrics-card>span,
+.dash-metric-row strong,.dash-package-price span,
+.dash-leader-name strong,.dash-leader-count,
+.dash-activity-row strong{
+  font-size:13px !important;
+  line-height:1.4 !important;
+}
+.dash-package-main strong,.dash-how-title,
+.dash-settlement-copy h2{
+  font-size:15px !important;
+  line-height:1.35 !important;
+}
+.dash-card-kicker,.dash-section-head .eyebrow{
+  letter-spacing:.08em;
+}
+.dash-package-main small{
+  white-space:normal !important;
+  overflow-wrap:anywhere;
+}
+.dash-trust-list>div{
+  align-items:flex-start;
+  flex-wrap:wrap;
+}
+.dash-trust-list>div>*{min-width:0;overflow-wrap:anywhere}
+.dash-leader-row{min-width:0}
+.dash-leader-name{overflow-wrap:anywhere}
+.dash-activity-row>div:last-child{min-width:0}
+@media(max-width:760px){
+  .dash-shell{font-size:14px}
+  .dash-hero-copy>p,.dash-balance-card p,.dash-section-head p,
+  .dash-package-main small,.dash-how-card p,
+  .dash-activity-row p,.dash-settlement-copy p,
+  .dash-package-empty span{font-size:13px !important}
+  .dash-card-kicker,.dash-section-head .eyebrow,
+  .dash-package-program,.dash-how-number,
+  .dash-trust-list>div,.dash-earnings-meta span{font-size:11px !important}
+  .dash-section-head h2{font-size:19px}
+}
+@media(max-width:420px){
+  .dash-hero-copy{padding:18px}
+  .dash-balance-card,.dash-trust-card,.dash-metrics-card{padding:16px}
+  .dash-section-wrap,.dash-how,.dash-matrix-card,.dash-leader-card,
+  .dash-activity-card,.dash-settlement-card{padding:14px}
+  .dash-package-main strong{font-size:14px !important}
+}
