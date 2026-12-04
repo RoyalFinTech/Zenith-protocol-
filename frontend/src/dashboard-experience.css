@@ -222,18 +222,10 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
 .matrix-node.selected circle{fill:#e7b94c!important;stroke:#fff0b8!important;stroke-width:3.5!important;}
 .matrix-node.selected text{fill:#1a1408!important;font-size:16px!important;stroke:rgba(255,245,210,.4);}
 .matrix-viewport{background:radial-gradient(ellipse at 50% 0%,rgba(43,130,190,.18),transparent 48%),linear-gradient(180deg,#0b1b2e,#071321)!important;}
-.matrix-explain-grid .explain-card strong,.matrix-explain-grid .explain-card p{font-size:0!important;}
-.matrix-explain-grid .explain-card:nth-child(1) strong:after{content:'Choose a package';font-size:16px;}
-.matrix-explain-grid .explain-card:nth-child(1) p:after{content:'Pick the programme you want to join. Review the price and what is included before you confirm.';font-size:14px;line-height:1.65;}
-.matrix-explain-grid .explain-card:nth-child(2) strong:after{content:'Your place is assigned automatically';font-size:16px;}
-.matrix-explain-grid .explain-card:nth-child(2) p:after{content:'ZENIT follows the programme rules to place each position. This diagram shows the latest confirmed arrangement.';font-size:14px;line-height:1.65;}
-.matrix-explain-grid .explain-card:nth-child(3) strong:after{content:'Upgrade your package';font-size:16px;}
-.matrix-explain-grid .explain-card:nth-child(3) p:after{content:'Start with Starter, then move to Growth or Elite on the same matrix position when you are ready.';font-size:14px;line-height:1.65;}
-.matrix-explain-grid .explain-card:nth-child(4) strong:after{content:'Explore your matrix';font-size:16px;}
-.matrix-explain-grid .explain-card:nth-child(4) p:after{content:'Select a circle to see its level, whether it is filled, and how it connects to nearby positions.';font-size:14px;line-height:1.65;}
+/* Keep matrix guidance as real, selectable text in the DOM for accessibility and translation. */
 .wallet-symbol{width:54px!important;height:54px!important;border-radius:14px!important;background-color:#fff!important;background-repeat:no-repeat!important;background-position:center!important;background-size:contain!important;padding:9px!important;font-size:0!important;}
 .wallet-symbol{box-shadow:0 8px 20px rgba(0,0,0,.22)!important;border:1px solid rgba(255,255,255,.12)!important;}
-@media(max-width:760px){.matrix-node circle{transform:scale(1.35);}.matrix-node text{font-size:12px!important;}.matrix-explain-grid .explain-card:nth-child(n) strong:after{font-size:15px;}.matrix-explain-grid .explain-card:nth-child(n) p:after{font-size:13px;}}
+@media(max-width:760px){.matrix-node circle{transform:scale(1.35);}.matrix-node text{font-size:12px!important;}.matrix-explain-grid .explain-card strong{font-size:15px!important;}.matrix-explain-grid .explain-card p{font-size:13px!important;}}
 
 /* Safe solid fallbacks for SVG renderers without gradient paint servers */
 .matrix-node circle{fill:#1b4b70!important;stroke:#b5d9f2!important;filter:drop-shadow(0 4px 3px rgba(0,0,0,.7));}
