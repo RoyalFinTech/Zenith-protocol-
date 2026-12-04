@@ -183,7 +183,7 @@ if (!restoreSessionBody.includes('const controller = new AbortController()') || 
 }
 const boundedReturningWalletSourceContract = [
   'async function withTimeout<T>',
-  'Wallet signature timed out.',
+  'No wallet signature was received within 90 seconds.',
   'Wallet verification request timed out.',
   'withTimeout(syncCurrentAccount(true), 75000'
 ];
@@ -413,4 +413,16 @@ const walletSignatureApprovalContract = [
 const missingWalletSignatureApproval = walletSignatureApprovalContract.filter(fragment => !walletBridge.includes(fragment));
 if (missingWalletSignatureApproval.length > 0) {
   throw new Error(`Wallet signature approval contract failed: missing ${missingWalletSignatureApproval.join(', ')}`);
+}
+
+
+const mobileWalletApprovalGuidanceContract = [
+  'CHECK YOUR PHONE NOW: open MetaMask',
+  'A phone notification may not appear',
+  'do not rely on a notification',
+  'signMessage(adapter.wagmiConfig, { message }), 90000'
+];
+const missingMobileWalletApprovalGuidance = mobileWalletApprovalGuidanceContract.filter(fragment => !walletBridgeSource.includes(fragment));
+if (missingMobileWalletApprovalGuidance.length > 0) {
+  throw new Error(`Mobile wallet approval guidance contract failed: missing ${missingMobileWalletApprovalGuidance.join(', ')}`);
 }
