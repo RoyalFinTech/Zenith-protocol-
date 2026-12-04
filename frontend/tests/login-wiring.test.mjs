@@ -198,6 +198,13 @@ console.log('✓ branded PIN-only login, registration, dashboard handoff and Web
 assert.doesNotMatch(html, /if\(!hasSession\) document\.getElementById\("onboarding"\)/);
 assert.match(html, /const finishSplash=\(\)=>document\.getElementById\("splash"\)\?\.classList\.add\("done"\)/);
 assert.match(html, /id="cancelReturningLogin"/);
+const cancelHandlerStart = html.indexOf("const cancelReturningLogin=()=>{");
+const cancelHandlerEnd = html.indexOf("};", cancelHandlerStart);
+const cancelHandler = html.slice(cancelHandlerStart, cancelHandlerEnd);
+assert.ok(cancelHandlerStart >= 0 && cancelHandlerEnd > cancelHandlerStart, "Returning login must expose a cancellation handler");
+assert.ok(cancelHandler.includes('localStorage.removeItem("zenitAuthMode")'), "Cancelling must clear the route flag that would reopen returning login");
+assert.ok(cancelHandler.includes('onboarding?.classList.remove("hidden-screen")'), "Cancelling must reveal the public welcome screen");
+assert.ok(!cancelHandler.includes("window.location.reload()"), "Cancelling must not reload into the same returning-login route");
 assert.match(html, /const returnTarget=""; \/\/ Returning members must never navigate back to first-time onboarding\./);
 assert.match(html, /window\.location\.reload\(\)/, "Cancelling returning login must restart the returning route rather than reveal onboarding.");
 assert.match(html, /backdrop\.classList\.add\("returning-auth-open","open"\)/);
