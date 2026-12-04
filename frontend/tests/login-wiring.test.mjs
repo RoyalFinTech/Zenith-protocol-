@@ -290,3 +290,11 @@ console.log('✓ PIN challenge expiry and immediate splash handoff regression ch
 assert.match(html, /Paint the returning-member login immediately[\s\S]*?window\.zenitOpenReturningLogin\(\)/);
 assert.ok(!html.includes('if(localStorage.getItem("zenitAuthMode")==="existing"){\n        await waitForWalletBridgeReady();'));
 console.log('✓ returning-member login is not blocked by wallet bridge hydration');
+
+
+// Returning members see a secure, visible loading surface during delayed controller initialization.
+assert.match(html, /function showReturningStartupLoading\(\)/);
+assert.match(html, /Preparing secure login/);
+assert.match(html, /showReturningStartupLoading\(\);[\s\S]*?finishSplash\(\);[\s\S]*?waitForReturningLoginReady/);
+assert.match(html, /hideReturningStartupLoading\(\);[\s\S]*?window\.zenitOpenReturningLogin\(\)/);
+console.log('✓ returning-login startup never leaves a blank post-splash interval');
