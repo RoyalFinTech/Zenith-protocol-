@@ -391,3 +391,15 @@ const missingPostPinDashboard = postPinDashboardContract.filter(fragment => !ind
 if (missingPostPinDashboard.length > 0) {
   throw new Error(`Post-PIN dashboard visibility contract failed: missing ${missingPostPinDashboard.join(', ')}`);
 }
+
+
+const returningWalletNextStepContract = [
+  'VERIFY WALLET & CONTINUE TO PIN',
+  'Your PIN screen opens after server verification.',
+  'Wallet connected. Select',
+  'WALLET CONNECTED · SIGNATURE REQUIRED'
+];
+const missingReturningWalletNextStep = returningWalletNextStepContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingReturningWalletNextStep.length > 0) {
+  throw new Error(`Returning-wallet next-step contract failed: missing ${missingReturningWalletNextStep.join(', ')}`);
+}
