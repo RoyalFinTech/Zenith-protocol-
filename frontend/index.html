@@ -2393,17 +2393,22 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const cancelReturningLogin=()=>{
       window.removeEventListener("zenit:wallet-auth-progress",onWalletAuthProgress);
       if(localStorage.getItem("zenitPinChallenge")){toast("PIN verification required","Complete your PIN verification to access your dashboard.","warning");return;}
-      // A deliberate cancel returns to the public welcome screen without reloading
-      // into the same returning-login route. It does not clear any authenticated
-      // server session or wallet connection; the member can retry from the login link.
+      // Returning members must not be sent back through first-time onboarding.
+      // Dismiss the login modal into a small, explicit cancelled state instead.
       localStorage.removeItem("zenitAuthMode");
       backdrop.classList.remove("open","returning-auth-open");
-      document.getElementById("appShell")?.classList.add("hidden");
-      document.getElementById("registrationScreen")?.classList.add("hidden-screen");
-      const onboarding=document.getElementById("onboarding");
-      onboarding?.classList.remove("hidden-screen");
-      onboarding?.setAttribute("aria-hidden","false");
-      document.getElementById("splash")?.classList.add("done");
+      document.getElementById("zenitLoginCancelled")?.remove();
+      const cancelled=document.createElement("section");
+      cancelled.id="zenitLoginCancelled";
+      cancelled.setAttribute("role","status");
+      cancelled.setAttribute("aria-live","polite");
+      cancelled.style.cssText="position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 50% 12%,rgba(202,166,82,.16),transparent 38%),linear-gradient(145deg,#070d16,#101923 58%,#090d13);color:#f2f7fd;font:14px system-ui";
+      cancelled.innerHTML='<div style="width:min(100%,480px);padding:30px;border:1px solid rgba(240,207,114,.25);border-radius:20px;background:#0b1829;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.4)"><strong style="color:#f0cf72;letter-spacing:.16em">ZENIT PROTOCOL</strong><h1 style="font-size:29px;margin:18px 0 9px">Sign-in paused</h1><p style="color:#a9b8ca;line-height:1.7">Your login was cancelled. Your wallet and account remain unchanged. You can return to secure sign-in whenever you are ready.</p><button id="retryCancelledLogin" type="button" style="width:100%;min-height:48px;margin-top:14px;border:0;border-radius:10px;background:linear-gradient(180deg,#f0d17a,#b68e3d);color:#1b160b;font-weight:900">RETURN TO SECURE LOGIN →</button></div>';
+      document.body.appendChild(cancelled);
+      cancelled.querySelector("#retryCancelledLogin")?.addEventListener("click",()=>{
+        cancelled.remove();
+        openReturningLogin();
+      });
     };
     $("#cancelReturningLogin")?.addEventListener("click",cancelReturningLogin);
     $("#closeReturningLogin")?.addEventListener("click",cancelReturningLogin);
