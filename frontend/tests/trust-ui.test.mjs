@@ -167,4 +167,39 @@ for (const route of expectedBackendPaths) {
   assert.match(html, new RegExp(route.replaceAll("/", "\\/")), "Frontend must retain backend route "+route);
 }
 
+
+assert.match(html, /https:\/\/royalfintechwebsite\.onrender\.com\//);
+assert.match(html, /class="royalfintech-link"/);
+assert.match(html, /Built &amp; operated by <a class="royalfintech-link"/);
+assert.doesNotMatch(html, /data-page="admin"/, "Staff admin must not appear in member workspace navigation");
+assert.match(html, /Expanded member matrix: give the actual placement diagram the full workspace width/);
+assert.match(html, /\.matrix-breakdown\{display:grid!important;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+
+
+const adminPortal = readFileSync(resolve(process.cwd(), '../admin-portal/index.html'), 'utf8');
+assert.match(adminPortal, /\/api\/admin-portal/);
+assert.match(adminPortal, /sessionStorage\.setItem\("zenitAdminPortalToken"/);
+assert.match(adminPortal, /\/overview/);
+assert.match(adminPortal, /\/withdrawals/);
+assert.match(adminPortal, /\/audit/);
+assert.match(adminPortal, /const esc=v=>/, "Admin portal must escape backend values before rendering");
+assert.match(adminPortal, /credentials/);
+assert.doesNotMatch(adminPortal, /service_role|DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY/i);
+const adminScripts = [...adminPortal.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
+assert.equal(adminScripts.length, 1, "Dedicated admin portal must have one application script");
+assert.doesNotThrow(() => new Function(adminScripts[0]), "Admin portal script must parse");
+
+
+assert.match(html, /function drawMatrix\(\)/, "Matrix page must render its backend node records into the SVG");
+assert.match(html, /function renderNodePanel\(\)/, "Matrix selection must render position details");
+assert.match(html, /aria-label="YOU, matrix root"/, "Matrix diagram must show the virtual YOU root");
+assert.match(html, /const positions=new Map\(rows\.map\(n=>\[String\(n\.id\),Number\(n\.position\)\]\)\)/, "Matrix edges must resolve actual backend parent-node IDs");
+
+
+assert.match(adminPortal, /Confirmed package volume · last 30 days/);
+assert.match(adminPortal, /Package mix/);
+assert.match(adminPortal, /Unallocated direct/);
+assert.match(adminPortal, /Confirm new password/);
+assert.match(adminPortal, /The new passwords do not match/);
+
 console.log('✓ trust UI regression checks passed');

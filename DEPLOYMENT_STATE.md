@@ -1027,3 +1027,12 @@ The original package lifecycle/admin implementation was already merged into main
 - Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` deployment `dep-dc8vnjb5qnhc73afura0` is **live**, commit `fdeebe728c87bd2d8ee37bbb7c82ee6cbe9e5eff`. The earlier fix-only deployment was superseded by this live deployment.
 - Source correction, CI, and Render deployment are verified. Browser rendering and real-device wallet ownership signature → PIN → dashboard acceptance remain unverified; public-site page inspection is unavailable from this environment. User must hard-refresh the live site and report whether the returning-login/PIN screen now appears. If a new diagnostic fault appears, capture it before further changes.
 - No wallet authentication, ownership signature, PIN, session, account, ledger, financial, or admin provisioning logic/data was changed.
+
+
+## 2026-12-04 — Pending dedicated admin static site
+
+- Production API remains Render service `srv-dajmafdg1s2s73ba8k5g` in Royal Workspace, currently on the prior live main release until PR #58 passes and is merged.
+- PR #58 adds explicit `ADMIN_PORTAL_ORIGIN` support to the API CORS allowlist. This value must be set to the exact generated origin of the new static admin portal service; do not use wildcard CORS.
+- Planned admin static site source: same Git repository, `main` branch, publish path `admin-portal`, build command `echo "Static admin portal ready"`. The portal calls only the protected `/api/admin-portal/*` endpoints and uses the existing admin login/session. No DB credentials or service-role secrets belong in the static site.
+- Admin static site creation and CORS env configuration are blocked on PR #58 passing CI and merging. After creation, verify the exact service URL, set `ADMIN_PORTAL_ORIGIN` on the API service, wait for API redeploy to become live, then verify staff login, /me, read-only tabs, audit, and withdrawal transitions against protected backend rules.
+- Render service grouping/project association is not yet configured; current available Render integration supports service creation but no project-creation action was found during this pass.

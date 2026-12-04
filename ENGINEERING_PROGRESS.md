@@ -1481,3 +1481,23 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g` deployment `dep-dc8vnjb5qnhc73afura0` is **live**, commit `fdeebe728c87bd2d8ee37bbb7c82ee6cbe9e5eff`. The earlier fix-only deployment was superseded by this live deployment.
 - Source correction, CI, and Render deployment are verified. Browser rendering and real-device wallet ownership signature → PIN → dashboard acceptance remain unverified; public-site page inspection is unavailable from this environment. User must hard-refresh the live site and report whether the returning-login/PIN screen now appears. If a new diagnostic fault appears, capture it before further changes.
 - No wallet authentication, ownership signature, PIN, session, account, ledger, financial, or admin provisioning logic/data was changed.
+
+
+## 2026-12-04 — Royal FinTech links, matrix expansion and standalone admin portal (PR #58)
+
+- Confirmed the existing Royal FinTech public website is a separate Render static-site service in Royal Workspace: `srv-dc87cfuc6qcc73960250`, URL `https://royalfintechwebsite.onrender.com/`. Added clickable links to the registration footer, returning-member PIN/login branding, Help contact card and authenticated workspace footer.
+- Removed the Admin Control Center item from the member workspace navigation. The backend's existing `/api/admin-portal` endpoints remain protected by staff login/session middleware; wallet/member authentication does not authorize staff access.
+- Expanded the member matrix visual area to full workspace width, with package distribution, level payout and selected-node detail cards below the diagram. Existing program selector currently exposes 2×4 and 2×6; verify backend catalog before introducing any additional matrix program.
+- Added a standalone `admin-portal/index.html` application for the existing protected staff endpoints: overview/charts, member directory, purchases, revenue, withdrawals, matrix records, audit history and staff credential changes. Token is held in sessionStorage, rendered backend values are escaped, and no database/service-role credentials are shipped to the browser.
+- Backend CORS now accepts one explicit `ADMIN_PORTAL_ORIGIN` in addition to existing `CORS_ORIGINS`, avoiding a wildcard origin. After merge, create a separate Render static site publishing `admin-portal/`, then set this variable on API service `srv-dajmafdg1s2s73ba8k5g` to the exact generated site origin.
+- PR #58 branch `feat/royalfintech-links-matrix-expansion-admin-separation`; latest commit at documentation update: `7b5a1e8c85c5e89dc0b968142a16e01ad179b8cc`. The first frontend CI attempt exposed an overly strict test assertion (the HTML correctly defines an `esc` arrow function); assertion corrected. Latest frontend/backend checks are still running. Do not merge or deploy until both pass.
+- No new Render admin service has been created yet. No admin credentials, production member data, wallet bindings, PINs, package economics, payments, ledger entries or financial records were changed.
+
+
+### Matrix diagram renderer discovery and correction (PR #58 follow-up)
+
+- A source-level check found `renderPage()` invoked `renderNodePanel()` and `drawMatrix()`, but neither function existed in the current `frontend/index.html`. The Matrix SVG element was therefore an empty shell; CSS expansion alone could not produce the requested diagram.
+- Added `drawMatrix()` to render the virtual YOU root, all backend-returned positions, level labels, parent-child SVG paths, node status styling, zoom, filters, accessible node selection and position details. No synthetic member data is introduced.
+- Matrix node rendering uses the authenticated `/api/dashboard/matrix/:programCode` response. Parent edges resolve `matrix_memberships.parent_node_id` against the returned `matrix_nodes.id`; binary position hierarchy is the fallback for unassigned slots. Sponsor/referrer is explicitly distinguished from actual matrix parent in the detail panel.
+- Added regression checks requiring both renderer functions, virtual YOU root, and parent-node ID resolution. Existing 2×4 and 2×6 capacities/levels remain backend-sourced. The historical reference text confirms 2×4 has 30 positions/4 levels and 2×6 has 126 positions/6 levels; no third active program was found in the current frontend loader.
+- CI is running against the updated PR head; do not merge until frontend and backend jobs pass.
