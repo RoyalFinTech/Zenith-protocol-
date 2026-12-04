@@ -1702,8 +1702,12 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       localStorage.removeItem("zenitWalletHandoffIssuedAt");
       localStorage.removeItem("zenitRegistrationVerified");
       localStorage.removeItem("zenitAuthMode");
+      // The server has accepted the PIN and issued a session. Reveal the member
+      // workspace immediately; backend hydration must never gate dashboard visibility.
+      window.startApp?.();
       window.zenitSetWallet?.(true,data.user?.walletAddress||"");
-      await window.zenitLoadBackend?.(data.token);
+      try { await window.zenitLoadBackend?.(data.token); }
+      catch(error) { console.error("Dashboard data hydration failed after PIN verification",error); }
       document.getElementById("modalBackdrop")?.classList.remove("open","returning-auth-open");
       window.dispatchEvent(new CustomEvent("zenit:authenticated",{detail:data.user}));
     }
@@ -1924,7 +1928,19 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       $("#registrationStatus")?.classList.add("hidden-screen");
       setTimeout(()=>$("#registrationUsername")?.focus(),80);
     }
-    function startApp(){ $("#splash").classList.add("done");$("#onboarding").classList.add("hidden-screen");$("#registrationScreen").classList.add("hidden-screen");$("#appShell").classList.remove("hidden");render(); } window.startApp=startApp;
+    function startApp(){
+      $("#splash")?.classList.add("done");
+      $("#onboarding")?.classList.add("hidden-screen");
+      $("#registrationScreen")?.classList.add("hidden-screen");
+      const shell=$("#appShell");
+      shell?.classList.remove("hidden");
+      try { render(); }
+      catch(error) {
+        console.error("Dashboard render failed after authentication",error);
+        const main=$("#mainContent");
+        if(main) main.innerHTML='<section class="card pad" role="alert" style="max-width:760px;margin:36px auto"><div class="eyebrow">SECURE SIGN-IN COMPLETE</div><h1 style="margin:10px 0">Your dashboard needs to reload.</h1><p class="muted" style="line-height:1.7">Your PIN was accepted. The member workspace encountered a display error while opening. Your authenticated session is preserved; reload the workspace to try again.</p><button class="btn primary" type="button" onclick="window.location.reload()">RELOAD DASHBOARD</button></section>';
+      }
+    } window.startApp=startApp;
     // The standalone splash bootstrap above owns startup timing.
     // This core script only handles deep-link routing after the splash is ready.
     async function waitForWalletBridgeReady(timeoutMs=3000){

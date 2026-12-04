@@ -151,7 +151,7 @@ assert.match(html, /id="profilePinConfirm"/);
 assert.match(html, /backendFetch\("\/api\/auth\/pin\/change"/);
 assert.match(html, /hasPin:me\.user\.has_pin===true/);
 assert.match(html, /Your four-digit PIN is saved\. You will need it after wallet verification to open your dashboard/);
-assert.match(html, /await window\.zenitLoadBackend\?\.\(data\.token\)/);
+assert.match(html, /window\.startApp\?\.\(\);[\s\S]*?window\.zenitSetWallet\?\.\(true,data\.user\?\.walletAddress\|\|""\);[\s\S]*?try \{ await window\.zenitLoadBackend\?\.\(data\.token\); \}/);
 assert.match(html, /window\.addEventListener\("zenit:pin-required"/);
 assert.match(html, /localStorage\.setItem\("zenitPinChallengeSetup",detail\.setup\?"1":"0"\)/);
 assert.match(html, /const savedPinChallenge=localStorage\.getItem\("zenitPinChallenge"\)/);
@@ -298,3 +298,10 @@ assert.match(html, /Preparing secure login/);
 assert.match(html, /showReturningStartupLoading\(\);[\s\S]*?finishSplash\(\);[\s\S]*?waitForReturningLoginReady/);
 assert.match(html, /hideReturningStartupLoading\(\);[\s\S]*?window\.zenitOpenReturningLogin\(\)/);
 console.log('✓ returning-login startup never leaves a blank post-splash interval');
+
+
+// A server-verified PIN must reveal the member shell before optional backend hydration.
+assert.match(html, /function startApp\(\)\{[\s\S]*?shell\?\.classList\.remove\("hidden"\)[\s\S]*?try \{ render\(\); \}[\s\S]*?Dashboard render failed after authentication/);
+assert.match(html, /server has accepted the PIN and issued a session[\s\S]*?window\.startApp\?\.\(\);[\s\S]*?try \{ await window\.zenitLoadBackend\?\.\(data\.token\); \}/);
+assert.match(html, /SECURE SIGN-IN COMPLETE[\s\S]*?RELOAD DASHBOARD/);
+console.log('✓ verified PIN reveals dashboard before backend hydration and render failures show recovery UI');

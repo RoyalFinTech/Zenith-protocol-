@@ -377,3 +377,17 @@ const missingReturningStartupVisibility = returningStartupVisibilityContract.fil
 if (missingReturningStartupVisibility.length > 0) {
   throw new Error(`Returning-login startup visibility contract failed: missing ${missingReturningStartupVisibility.join(', ')}`);
 }
+
+
+const postPinDashboardContract = [
+  'window.startApp?.();',
+  'window.zenitSetWallet?.(true,data.user?.walletAddress||"");',
+  'try { await window.zenitLoadBackend?.(data.token); }',
+  'Dashboard render failed after authentication',
+  'SECURE SIGN-IN COMPLETE',
+  'RELOAD DASHBOARD'
+];
+const missingPostPinDashboard = postPinDashboardContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingPostPinDashboard.length > 0) {
+  throw new Error(`Post-PIN dashboard visibility contract failed: missing ${missingPostPinDashboard.join(', ')}`);
+}
