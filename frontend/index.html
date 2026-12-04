@@ -1461,7 +1461,7 @@ async function loadBackendState(token){
         const point=coords.get(Number(node.id)),status=String(node.status||"available").toLowerCase(),selected=Number(node.id)===Number(appState.selectedNode),currentPosition=String(node.participant||"").toLowerCase()==="assigned member";
         const title='Position #'+node.id+' · Level '+node.level+' · '+node.status+(node.packageTier?' · '+node.packageTier:'');
         return '<g class="matrix-node '+esc(status)+(selected?' selected':'')+(currentPosition?' current-position':'')+'" data-node="'+esc(node.id)+'" tabindex="0" role="button" aria-label="'+esc(title)+(currentPosition?' · Your position':'')+'"><title>'+esc(title)+(currentPosition?' · Your position':'')+'</title><circle cx="'+point.x+'" cy="'+point.y+'" r="23"/><text x="'+point.x+'" y="'+point.y+'">'+esc(node.id)+'</text></g>';
-      }).join(""););
+      }).join("");
       const levelLabels=Array.from({length:levels},(_,i)=>'<text class="matrix-level-label" x="18" y="'+(148+i*120)+'">LEVEL '+(i+1)+'</text>').join("");
       const rootMarkup='<g class="matrix-node selected" aria-label="YOU, matrix root"><rect x="'+(root.x-76)+'" y="'+(root.y-27)+'" width="152" height="54" rx="16" fill="url(#matrixRoot)" stroke="#efcf78" stroke-width="2"/><text class="matrix-you" x="'+root.x+'" y="'+(root.y+4)+'" text-anchor="middle">YOU</text></g>';
       const emptyMarkup=visibleNodes.length?'':'<text x="'+(width/2)+'" y="'+(height/2)+'" text-anchor="middle" fill="#91a8c1" font-size="14">No positions match these filters.</text>';
