@@ -417,6 +417,28 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
+  it('serves bounded admin analytics chart periods and rejects unsupported ranges', async () => {
+    const email=`ci-chart-admin-${randomUUID()}@example.test`;
+    const password=randomBytes(24).toString('base64url');
+    const hash=await hashAdminPassword(password);
+    const inserted=await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`,[email,hash]);
+    try {
+      const login=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.34'},body:JSON.stringify({email,password})});
+      expect(login.status).toBe(200);
+      const authorization={authorization:`Bearer ${(await login.json()).token as string}`};
+      const seven=await request('/api/admin-portal/charts?days=7',{headers:authorization});
+      expect(seven.status).toBe(200);
+      expect((await seven.json()).periodDays).toBe(7);
+      const year=await request('/api/admin-portal/charts?days=365',{headers:authorization});
+      expect(year.status).toBe(200);
+      expect((await year.json()).periodDays).toBe(365);
+      const invalid=await request('/api/admin-portal/charts?days=14',{headers:authorization});
+      expect(invalid.status).toBe(400);
+    } finally {
+      await database.pool.query('delete from admin_users where id=$1',[inserted.rows[0]!.id]);
+    }
+  });
+
   it('supports authenticated notification reads and admin withdrawal transition guards', async () => {
     const authorization = { authorization: `Bearer ${token}` };
     const reservedBefore=await request('/api/dashboard/summary',{headers:authorization});
