@@ -1798,3 +1798,18 @@ Implemented on `feat/admin-control-center` (work in progress; do not deploy unti
 - Automated RBAC and static portal tests were extended. A first CI run caught a malformed route regex and another caught an operations-role expectation mismatch; both were corrected. Final full CI is still pending.
 
 Production schema audit against Supabase project `fukvhfrqafudqwnnuimq` found exactly one admin account and confirmed that `admin_users.role`, `admin_audit_logs`, `app_users.account_status`, and `admin_alerts` are not yet present. Required additive migrations are `20261205012000_admin_role_based_access_control.sql`, `20261205013000_admin_staff_audit.sql`, `20261205014000_member_access_controls.sql`, and `20261205015000_admin_in_app_alerts.sql`. Apply them in order only after final CI passes and before merging/deploying the dependent code. No production migration or member/financial data mutation has been performed in this checkpoint.
+
+
+## 2026-12-05 — Final in-app alert centre verification and production schema application
+
+Latest code head before this documentation update: `51c0728c208d5c3019174824ed6bf785d72085a4`. PR #87 is open against `main`. GitHub Actions run `47518357438` completed successfully: backend lint, admin-provision safety check, full production build, all migrations on disposable PostgreSQL, unit tests and integration tests passed; frontend build and login/trust UI checks passed.
+
+Final alert coverage on the branch:
+- API 5xx incidents, with route paths normalized and no exception bodies, tokens, credentials, or member identifiers persisted.
+- Failed admin sign-ins and repeated auth/registration/PIN rate-limit events, using hashed source fingerprints rather than raw IP addresses.
+- BNB Smart Chain RPC unavailable and chain-ID mismatch incidents; successful matching-chain probes automatically resolve these alerts.
+- Disputed/orphaned chain settlement evidence incidents; the monitor reports evidence already marked anomalous and does not claim to independently verify chain canonicality.
+- Withdrawals still pending/approved/processing after 24 hours, with a critical severity when 10 or more are overdue.
+- Internal admin inbox with open/acknowledged/resolved states, severity, occurrence grouping, staff acknowledgement/resolution and audit history. Badge polling and chain health probes run while an authorised admin session is active. No email, SMS, browser push or member-facing delivery is used.
+
+Production schema was applied additively to the linked Zenith Supabase project after CI passed, in this order: `admin_role_based_access_control`, `admin_staff_audit`, `member_access_controls`, `admin_in_app_alerts`. Post-migration verification confirmed one existing admin user, one active Super Admin, and presence of `admin_users.role`, `admin_audit_logs`, `app_users.account_status`, and `admin_alerts`. The new alert table contains zero rows. No member or financial records were modified. The code has not yet been merged or deployed; PR #87 and Render release verification remain outstanding.
