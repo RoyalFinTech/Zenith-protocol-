@@ -224,6 +224,7 @@ router.get('/chain-health',async(_req,res)=>{
  try{
   const client=createPublicClient({transport:http(env.bscRpcUrl,{timeout:5000,retryCount:0})});
   const [chainId,blockNumber,gasPrice]=await Promise.all([client.getChainId(),client.getBlockNumber(),client.getGasPrice()]);
+  await query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status) values('configured_primary_bsc_rpc',$1,$2,$3,$4)`,[chainId,blockNumber.toString(),Date.now()-started,chainId===env.chainId?'healthy':'chain_mismatch']).catch(()=>{});
   if(chainId!==env.chainId){
    await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
     title:'Blockchain RPC chain mismatch',message:'The configured RPC responded with a chain ID different from the production BNB Smart Chain setting. Verify provider configuration before relying on chain observations.',
@@ -231,6 +232,7 @@ router.get('/chain-health',async(_req,res)=>{
   }else { await resolveAdminAlert('blockchain:primary-rpc-unavailable').catch(()=>{}); await resolveAdminAlert('blockchain:primary-rpc-chain-mismatch').catch(()=>{}); }
   res.json({status:chainId===env.chainId?'healthy':'chain_mismatch',expectedChainId:env.chainId,observedChainId:chainId,blockNumber:blockNumber.toString(),gasPriceWei:gasPrice.toString(),latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only'});
  }catch{
+  await query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status) values('configured_primary_bsc_rpc',null,null,$1,'unavailable')`,[Date.now()-started]).catch(()=>{});
   await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
    title:'Primary blockchain RPC unavailable',message:'The configured BNB Smart Chain RPC did not respond to the read-only health probe. Check provider availability and API configuration.',
    source:'chain-health-probe',metadata:{expectedChainId:env.chainId}}).catch(()=>{});
