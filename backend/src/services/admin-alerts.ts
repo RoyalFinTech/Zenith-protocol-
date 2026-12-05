@@ -138,15 +138,18 @@ export async function runAdminOperationalChecks():Promise<boolean> {
         );
         for(const evidence of evidenceRows.rows) {
           const evidenceBlock=BigInt(evidence.block_number);
-          if(blockNumber<evidenceBlock) {
-            await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
-            continue;
-          }
-          const confirmations=Number(blockNumber-evidenceBlock+1n);
+          let checkStage:'canonical_block'|'transaction_receipt'='canonical_block';
           try {
+            if(blockNumber<evidenceBlock) {
+              await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]);
+              await resolveAdminAlert('blockchain:evidence-check-failed:'+evidence.id);
+              continue;
+            }
+            const confirmations=Number(blockNumber-evidenceBlock+1n);
             const canonicalBlock=await rpc.getBlock({blockNumber:evidenceBlock});
             if(!canonicalBlock) {
-              await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
+              await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]);
+              await resolveAdminAlert('blockchain:evidence-check-failed:'+evidence.id);
               continue;
             }
             if(canonicalBlock.hash.toLowerCase()!==evidence.block_hash.toLowerCase()) {
@@ -162,6 +165,7 @@ export async function runAdminOperationalChecks():Promise<boolean> {
               continue;
             }
             if(confirmations>=env.paymentConfirmations) {
+              checkStage='transaction_receipt';
               const receipt=await rpc.getTransactionReceipt({hash:evidence.transaction_hash as `0x${string}`});
               if(receipt && receipt.status==='success' && receipt.blockHash.toLowerCase()===evidence.block_hash.toLowerCase()) {
                 await pool.query(`update chain_settlement_evidence set canonicality_status='canonical',
@@ -184,8 +188,17 @@ export async function runAdminOperationalChecks():Promise<boolean> {
             } else {
               await pool.query('update chain_settlement_evidence set observed_confirmations=$2,last_checked_at=now(),updated_at=now() where id=$1',[evidence.id,confirmations]);
             }
-          } catch {
-            await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
+            await resolveAdminAlert('blockchain:evidence-check-failed:'+evidence.id);
+          } catch(error) {
+            const rawCode=error&&typeof error==='object'&&'code' in error?(error as {code?:unknown}).code:undefined;
+            const errorCode=typeof rawCode==='string'&&/^[A-Z0-9_]{1,32}$/.test(rawCode)?rawCode:undefined;
+            console.warn(JSON.stringify({level:'warn',event:'chain_evidence_check_failed',evidenceId:evidence.id,stage:checkStage,...(errorCode?{errorCode}:{})}));
+            await upsertAdminAlert({
+              dedupeKey:'blockchain:evidence-check-failed:'+evidence.id,category:'blockchain',severity:'critical',
+              title:'Settlement evidence could not be rechecked',
+              message:'The monitor could not complete a canonical block or transaction receipt check for a settlement evidence record. The evidence remains unverified until a later successful check; investigate the provider or database failure.',
+              source:'chain-evidence-monitor',metadata:{evidenceId:evidence.id,stage:checkStage,...(errorCode?{errorCode}:{})}
+            });
           }
         }
       }
