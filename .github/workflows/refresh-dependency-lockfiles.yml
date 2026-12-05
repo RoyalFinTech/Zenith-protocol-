@@ -43,7 +43,7 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Apply non-breaking frontend audit fixes
         working-directory: frontend
-        run: npm audit fix --package-lock-only --no-fund
+        run: npm audit fix --package-lock-only --no-fund || echo 'Unresolved upstream advisories remain; see the audit report.'
       - name: Install frontend exactly from refreshed lockfile
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
