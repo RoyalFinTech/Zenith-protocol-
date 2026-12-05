@@ -320,14 +320,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
     try {
       const wrong = await request('/api/admin-portal/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.31' },
         body: JSON.stringify({ email: adminEmail, password: 'definitely-wrong-password' })
       });
       expect(wrong.status).toBe(401);
 
       const login = await request('/api/admin-portal/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.31' },
         body: JSON.stringify({ email: adminEmail, password: adminPassword })
       });
       expect(login.status).toBe(200);
@@ -353,7 +353,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
 
       const relogin = await request('/api/admin-portal/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.31' },
         body: JSON.stringify({ email: adminEmail, password: replacementPassword })
       });
       expect(relogin.status).toBe(200);
@@ -383,10 +383,10 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const rootId=root.rows[0]!.id;
     const staffId=staff.rows[0]!.id;
     try {
-      const rootLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:rootEmail,password:rootPassword})});
+      const rootLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.32'},body:JSON.stringify({email:rootEmail,password:rootPassword})});
       expect(rootLogin.status).toBe(200);
       const rootToken=(await rootLogin.json()).token as string;
-      const staffLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:staffEmail,password:staffPassword})});
+      const staffLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.32'},body:JSON.stringify({email:staffEmail,password:staffPassword})});
       expect(staffLogin.status).toBe(200);
       const staffToken=(await staffLogin.json()).token as string;
 
@@ -452,7 +452,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
         values($1,'withdrawal',0.75,'USDT','pending',$2,'CI reserved withdrawal')
       `, [userId,`withdrawal:${reservedWithdrawal.rows[0]!.id}`]);
       const login = await request('/api/admin-portal/login', {
-        method:'POST', headers:{'content-type':'application/json'},
+        method:'POST', headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.33'},
         body:JSON.stringify({email:adminEmail,password:adminPassword})
       });
       expect(login.status).toBe(200);
