@@ -8,7 +8,6 @@ import meRoutes from './routes/me.js';
 import dashboardRoutes from './routes/dashboard.js';
 import walletRoutes from './routes/wallet.js';
 import transactionRoutes from './routes/transactions.js';
-import adminRoutes from './routes/admin.js';
 import adminPortalRoutes from './routes/admin-portal.js';
 import mutationRoutes from './routes/mutations.js';
 import packageRoutes from './routes/packages.js';
@@ -65,7 +64,11 @@ app.use('/api/auth/pin/setup', limitAuth(pinRateLimiter));
 app.use('/api/auth/pin/reset/request', limitAuth(pinResetRequestRateLimiter));
 app.use('/api/auth/pin/reset/verify', limitAuth(pinResetVerifyRateLimiter));
 app.use('/api/admin-portal/login', limitAdminLogin(adminLoginRateLimiter));
-app.use('/api/auth',authRoutes); app.use('/api/me',meRoutes); app.use('/api/dashboard',dashboardRoutes); app.use('/api/wallets',walletRoutes); app.use('/api/transactions',transactionRoutes); app.use('/api/admin',adminRoutes); app.use('/api/admin-portal',adminPortalRoutes); app.use('/api/packages',packageRoutes); app.use('/api',mutationRoutes);
+app.use('/api/auth',authRoutes); app.use('/api/me',meRoutes); app.use('/api/dashboard',dashboardRoutes); app.use('/api/wallets',walletRoutes); app.use('/api/transactions',transactionRoutes);
+// Retire the legacy member-JWT admin API. All administration must use the separate
+// admin_users/admin_sessions portal with server-enforced staff permissions.
+app.use('/api/admin',(_req,res)=>res.status(410).json({error:'Legacy admin API retired. Use the separate admin portal.'}));
+app.use('/api/admin-portal',adminPortalRoutes); app.use('/api/packages',packageRoutes); app.use('/api',mutationRoutes);
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const frontend=path.resolve(__dirname,'../frontend-dist');
 // Server-render metadata so social link unfurlers receive the official logo.
