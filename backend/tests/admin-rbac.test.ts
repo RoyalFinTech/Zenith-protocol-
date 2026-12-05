@@ -6,7 +6,7 @@ describe('admin role-based permissions', () => {
     for (const permission of [
       'session.read','dashboard.read','members.read','members.manage','purchases.read','revenue.read',
       'withdrawals.read','withdrawals.manage','matrix.read','blockchain.read',
-      'audit.read','security.manage','staff.read','staff.manage'
+      'audit.read','security.manage','staff.read','staff.manage','alerts.read','alerts.manage'
     ] as const) expect(hasAdminPermission('super_admin', permission)).toBe(true);
   });
 
@@ -35,6 +35,8 @@ describe('admin role-based permissions', () => {
   it('denies unknown routes and protects every withdrawal mutation route', () => {
     expect(adminPermissionForRoute('GET','/not-a-route')).toBeNull();
     expect(adminPermissionForRoute('GET','/chain-health')).toBe('blockchain.read');
+    expect(adminPermissionForRoute('GET','/alerts')).toBe('alerts.read');
+    expect(adminPermissionForRoute('PATCH','/alerts/alert-id')).toBe('alerts.manage');
     expect(adminPermissionForRoute('PATCH','/withdrawals/abc/status')).toBe('withdrawals.manage');
     expect(adminPermissionForRoute('POST','/withdrawals/abc/complete')).toBe('withdrawals.manage');
     expect(adminPermissionForRoute('GET','/withdrawals')).toBe('withdrawals.read');
@@ -47,6 +49,8 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('super_admin','members.manage')).toBe(true);
     expect(hasAdminPermission('admin','members.manage')).toBe(false);
     expect(hasAdminPermission('support','members.manage')).toBe(false);
+    expect(hasAdminPermission('support','alerts.read')).toBe(true);
+    expect(hasAdminPermission('support','alerts.manage')).toBe(false);
     expect(hasAdminPermission('finance','members.manage')).toBe(false);
   });
 
@@ -66,6 +70,7 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('operations','revenue.read')).toBe(false);
     expect(hasAdminPermission('operations','audit.read')).toBe(false);
     expect(hasAdminPermission('operations','withdrawals.manage')).toBe(false);
+    expect(hasAdminPermission('operations','alerts.manage')).toBe(true);
   });
 
   it('keeps the admin role read-only for operational data', () => {
