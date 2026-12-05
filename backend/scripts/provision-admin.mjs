@@ -47,7 +47,7 @@ try {
       throw new Error('An admin account with that email already exists. Use the admin Security flow to change credentials.');
     }
     const inserted = await client.query(
-      'insert into public.admin_users(email,password_hash) values($1,$2) returning id,email,is_active,created_at',
+      'insert into public.admin_users(email,password_hash,role) values($1,$2,\'super_admin\') returning id,email,is_active,role,created_at',
       [email, passwordHash]
     );
     await client.query('commit');
