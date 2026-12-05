@@ -60,6 +60,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
+  it('retires the legacy member-token admin API while keeping the separate admin portal available', async () => {
+    const response = await request('/api/admin/summary', { headers: { Authorization: `Bearer ${token}` } });
+    expect(response.status).toBe(410);
+    expect(await response.json()).toMatchObject({ error: 'Legacy admin API retired. Use the separate admin portal.' });
+  });
+
   async function request(path: string, init: RequestInit = {}) {
     return fetch(`${baseUrl}${path}`, init);
   }
