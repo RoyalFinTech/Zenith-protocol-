@@ -1164,3 +1164,13 @@ The original package lifecycle/admin implementation was already merged into main
 - WalletConnect local-logo commit `07a3ffbc107c13b9073eb7b377240f95e639aa5c` should be included in the new main deployment once it goes live; verify the three wallet SVG assets on production after deploy.
 - `healthCheckPath` remains blank in live Render settings while repo declares `/health`; investigate separately after checking actual health endpoint behavior.
 - No production financial/member data was modified by PR #85. Runtime does not write to `chain_settlement_evidence`; no indexer, reorg watcher, backfill or accounting mutation is enabled.
+
+
+## 2026-12-05 — Phase 1 schema live and production DB verified
+
+- Post-merge main workflow #1704 / run `47458760209` completed successfully. Frontend build, login/trust UI tests, backend lint, admin-provision guard, production bundle build, disposable migrations, unit tests and integration tests all passed.
+- Render deployment `dep-dc9m5lm7bikc73907i4g` is `live` at exact main SHA `3960573e9a364de5dc3fd4c5d0d6e4dc0d127405`. Build Filters are live and verified: included `backend/**` and `frontend/**`, ignored paths empty; autoDeploy on main remains enabled; rootDir/build/start commands unchanged.
+- Production Supabase project `fukvhfrqafudqwnnuimq`: additive `chain_settlement_evidence` migration applied and recorded as `20261205010644`. Direct SQL verification: table exists, RLS enabled, anon/authenticated SELECT and INSERT privileges false, two unique constraints present, zero rows. No production financial/member rows changed.
+- The schema rollout itself does not deploy runtime code to write evidence. A follow-up branch `feat/phase1-shadow-settlement-ingestion` is adding a best-effort evidence observation after the existing settlement transaction commits; it is not merged or deployed yet.
+- Production wallet SVG HTTP verification has not been completed from this environment because outbound DNS resolution was unavailable. The deployed bundle includes the merged WalletConnect local-asset change by ancestry, but do not claim browser-level asset acceptance until checked from a browser/device or successful external HTTP probe.
+- Live Render `healthCheckPath` remains blank while repository configuration declares `/health`; keep this a separate investigation. No manual deploy was triggered.

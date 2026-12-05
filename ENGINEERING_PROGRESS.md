@@ -1661,3 +1661,14 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - The migration was validated in CI's disposable PostgreSQL database only. Production DB migration status is not yet verified. No app runtime writes to this evidence table; no backfill, indexer, canonicality watcher, reorg reconciliation or financial mutation has been introduced.
 - Next: finish CI/deploy verification; verify production schema rollout through the approved Supabase migration process; verify MetaMask, Trust Wallet and WalletConnect local SVGs on live site; then implement typed shadow-only evidence ingestion and independent canonical block/RPC reconciliation tests. Keep shadow evidence isolated from all financial/accounting state.
 - Separate healthCheckPath discrepancy remains unresolved. No production member or financial records changed.
+
+
+## 2026-12-05 — Release verified; production evidence schema applied; shadow writer in review
+
+- Render Build Filters are now confirmed applied on the live service: `backend/**`, `frontend/**`, no ignored paths. Auto-deploy remains enabled on `main`; rootDir and commands were preserved.
+- PR #85 merged as `3960573e9a364de5dc3fd4c5d0d6e4dc0d127405`; post-merge workflow #1704 / run `47458760209` passed frontend and backend in full. Render deploy `dep-dc9m5lm7bikc73907i4g` is live at that exact SHA.
+- Production Supabase migration applied and verified: table exists; RLS enabled; anon/authenticated have no SELECT or INSERT privileges; both unique constraints exist; evidence table row count is zero. Supabase records version `20261205010644`.
+- Follow-up branch `feat/phase1-shadow-settlement-ingestion` adds a typed best-effort writer for receipt and matched Transfer log evidence, called only after existing financial settlement commits. It records exact block/transaction/log coordinates and transfer details, uses conflict-ignore idempotency, and catches failures so it cannot block or roll back financial settlement. Unit tests cover parameter mapping and failure isolation.
+- The follow-up branch renames the migration file to the production-recorded timestamp to keep future CLI migration history aligned. It also documents a known gap: no automatic retry on evidence-write failure, no historical backfill, no independent RPC verification, canonicality watcher, reorg handling or read-only reconciliation report yet.
+- Next gates: inspect and pass CI for the shadow writer; merge only if frontend/backend suites pass; then design independent RPC canonical block hash checks, provider disagreement/reorg states and a read-only reconciliation/replay process. Do not mutate accounting from shadow evidence.
+- Wallet icon browser-level verification is still outstanding because outbound DNS was unavailable from this execution environment. Render healthCheckPath discrepancy also remains separate. No production financial/member data changed.
