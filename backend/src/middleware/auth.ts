@@ -14,7 +14,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     } catch {
       throw new HttpError(401, 'Invalid or expired session');
     }
-    const session = (await query<{ user_id:string }>(`select user_id from user_sessions where id=$1 and user_id=$2 and revoked_at is null and expires_at>now()`, [req.auth.sessionId, req.auth.userId])).rows[0];
+    const session = (await query<{ user_id:string }>(`select s.user_id from user_sessions s join app_users u on u.id=s.user_id where s.id=$1 and s.user_id=$2 and s.revoked_at is null and s.expires_at>now() and u.account_status='active'`, [req.auth.sessionId, req.auth.userId])).rows[0];
     if (!session) throw new HttpError(401, 'Session expired or revoked');
     next();
   } catch (error) {
