@@ -94,6 +94,27 @@ export async function runAdminOperationalChecks():Promise<boolean> {
       const [chainId,blockNumber]=await Promise.all([rpc.getChainId(),rpc.getBlockNumber()]);
       const rpcLatencyMs=Date.now()-rpcStarted;
       const chainStatus=chainId===env.chainId?'healthy':'chain_mismatch';
+      if(chainStatus==='healthy') {
+        // Compare against a sample old enough to rule out normal block cadence.
+        // BNB blocks advance frequently; a flat height across this window indicates
+        // a responsive but stale provider, distinct from an unavailable RPC.
+        const baseline=(await pool.query<{block_number:string;checked_at:Date}>(`select block_number::text,checked_at
+          from chain_monitor_samples
+          where provider_id='configured_primary_bsc_rpc' and status='healthy' and chain_id=$1
+            and checked_at<=now()-interval '3 minutes'
+            and checked_at>=now()-interval '10 minutes'
+          order by checked_at desc limit 1`,[chainId])).rows[0];
+        if(baseline && blockNumber<=BigInt(baseline.block_number)) {
+          await upsertAdminAlert({
+            dedupeKey:'blockchain:primary-rpc-stale',category:'blockchain',severity:'critical',
+            title:'Primary blockchain RPC block height is stale',
+            message:'The configured RPC is responding but its reported block height has not advanced across the monitoring window. Check provider synchronization and failover readiness before relying on chain observations.',
+            source:'chain-health-probe',metadata:{chainId,observedBlockNumber:blockNumber.toString(),baselineBlockNumber:baseline.block_number,baselineCheckedAt:baseline.checked_at}
+          });
+        } else {
+          await resolveAdminAlert('blockchain:primary-rpc-stale');
+        }
+      }
       await pool.query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status)
         values('configured_primary_bsc_rpc',$1,$2,$3,$4)`,
         [chainId,blockNumber.toString(),rpcLatencyMs,chainStatus]).catch(error=>logChainMonitorSampleWriteFailure(chainStatus,error));

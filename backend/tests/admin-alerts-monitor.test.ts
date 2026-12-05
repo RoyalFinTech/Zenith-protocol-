@@ -190,6 +190,40 @@ describe('independent admin operational monitor', () => {
     expect(queryCalls.some(call => call.sql.includes('insert into admin_alerts') && call.args[0] === 'blockchain:evidence-disputed:'+evidence.id)).toBe(true);
   });
 
+  it('raises a stale-provider alert when the RPC responds without advancing block height', async () => {
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text = String(sql);
+      queryCalls.push({ sql: text, args });
+      if (text.includes('select block_number::text,checked_at')) {
+        return { rows: [{ block_number: '123', checked_at: new Date(Date.now()-4*60_000) }] };
+      }
+      if (text.includes('from withdrawal_requests')) return { rows: [{ count: 0 }] };
+      if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 0, disputed: 0, orphaned: 0 }] };
+      if (text.includes('select id,transaction_hash')) return { rows: [] };
+      return { rows: [] };
+    });
+    rpc.getBlockNumber.mockResolvedValue(123n);
+    await runAdminOperationalChecks();
+    expect(queryCalls.some(call => call.sql.includes('insert into admin_alerts') && call.args[0] === 'blockchain:primary-rpc-stale')).toBe(true);
+  });
+
+  it('resolves a stale-provider alert after the reported block height advances', async () => {
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text = String(sql);
+      queryCalls.push({ sql: text, args });
+      if (text.includes('select block_number::text,checked_at')) {
+        return { rows: [{ block_number: '122', checked_at: new Date(Date.now()-4*60_000) }] };
+      }
+      if (text.includes('from withdrawal_requests')) return { rows: [{ count: 0 }] };
+      if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 0, disputed: 0, orphaned: 0 }] };
+      if (text.includes('select id,transaction_hash')) return { rows: [] };
+      return { rows: [] };
+    });
+    rpc.getBlockNumber.mockResolvedValue(123n);
+    await runAdminOperationalChecks();
+    expect(queryCalls.some(call => call.sql.includes("update admin_alerts set status='resolved'") && call.args[0] === 'blockchain:primary-rpc-stale')).toBe(true);
+  });
+
   it('skips a cycle when another API instance holds the advisory lock', async () => {
     client.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ locked: false }] };
