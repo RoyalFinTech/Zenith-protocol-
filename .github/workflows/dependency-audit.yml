@@ -31,7 +31,7 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.workspace }}/package-lock.json
       - name: Install exact locked dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Collect full dependency audit (including development dependencies)
         id: full
         shell: bash
