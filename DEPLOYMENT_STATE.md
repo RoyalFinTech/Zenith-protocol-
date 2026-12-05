@@ -1365,3 +1365,15 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - No new database migration, environment variable, secret, service plan or notification channel was added. No member or financial records were modified.
 - **Availability limitation:** the API is on Render's Free web-service plan. Render spins down a Free web service after 15 minutes without inbound traffic, so this in-process monitor pauses while the service is asleep and starts again when the API wakes. It is independent of an admin login while the API is awake, but it is not an always-on uptime monitor. A paid always-on service or a separate scheduled health-check/monitor is still needed for continuous coverage. No paid-plan change was made.
 - Remaining verification: perform an authenticated Super Admin browser test of alert assignment/unassignment, acknowledge/resolve and inspect the audit trail. Real-device wallet acceptance remains outstanding. PR #91 frontend dependency remediation remains open/undeployed pending resolution of nine high-severity AppKit 1.x findings and a reproducible lockfile.
+
+
+## 2026-12-05 21:55 UTC — PR #99 blockchain monitor deployment
+
+- PR #99 merged to `main` as `a7842b3e0a7e77de56e46dd7246534e471c9fbd8`; frontend and backend PR CI checks passed.
+- Supabase migration `20261205213000_blockchain_monitor_telemetry` was applied and verified in project `fukvhfrqafudqwnnuimq`. It adds RLS-enabled `public.chain_monitor_samples` for non-financial RPC telemetry; no member or financial records were changed.
+- Render Royal Workspace API service `srv-dajmafdg1s2s73ba8k5g`: deploy `dep-dca8dcgae00c73dp528g`, exact SHA `a7842b3e0a7e77de56e46dd7246534e471c9fbd8`, build succeeded, deploy status **live** at 2026-12-05 21:50:16 UTC. New instance startup log confirms `Zenit API listening on 0.0.0.0:10000`. The admin static site was also already confirmed live on the merged commit.
+- **Not HTTP-verified:** public requests to `/health` and the blockchain endpoints could not be made from this execution environment because the hostname could not be resolved/accessed. Render live status and process startup must not be mistaken for endpoint smoke-test success. Authenticated `GET /chain-monitor/history` and role-denial behavior remain pending browser/API acceptance.
+- Monitor samples read-only BNB RPC health and verifies eligible settlement evidence without changing ledger, balance, purchase or withdrawal records. The monitor runs inside the API process; the Render Free service can sleep, pausing the monitor. No separate worker/cron or paid plan was added.
+- The build retains a frontend large-chunk warning. PR #91's separate AppKit dependency findings remain unresolved and were not altered by this release.
+- No production member, wallet, PIN, session, admin, package or financial records, Render secrets, environment variables or unrelated service settings were changed.
+- Next: run health and authenticated history/permission tests from a network-capable, credentialed environment; perform signed-in admin UI acceptance; continue real-device wallet acceptance and separately plan always-on monitoring if approved.
