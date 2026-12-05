@@ -512,3 +512,22 @@ Required direction:
 - Begin decentralization Phase 0 only after the wallet-logo release gate is resolved; no production contract deployment or financial migration without explicit approval.
 
 No production member, wallet, PIN, session, financial, ledger, referral, staff or admin records were changed by this documentation and test correction work.
+
+
+## 2026-12-05 continuation — PR #82 merged; Render frontend auto-deploy root cause found
+
+- PR #82 was squash-merged to `main` as `ae92c7cc3f7f64039f0f485ab947f6ef8e17bad3`. Workflow #1688 / run `47453296787` passed both frontend and backend jobs. The decentralization roadmap is now in the main branch.
+- PR #80's WalletConnect local asset change remains merged as `07a3ffbc107c13b9073eb7b377240f95e639aa5c`; however, Render's latest confirmed live SHA is still `f1174e604c910cf7a3ee9620efc90a5280bf7975`. Do not tell the operator WalletConnect is live yet.
+- Root cause identified: Render service rootDir is `backend`, but the wallet UI and assets are under `frontend/`. The backend build script explicitly bundles the sibling frontend, but Render's root-directory autodeploy detection ignores changes outside `backend/` unless build filters include them. Proposed repo-side change adds `buildFilter.paths: [backend/**, frontend/**]` to `render.yaml`.
+- This does not update live service settings automatically unless the service is connected to the Blueprint and the change is synced. Confirm Blueprint linkage; otherwise apply the two included paths in Render Dashboard → service Settings → Build & Deploy → Build Filters. Verify the resulting service configuration before claiming the auto-deploy issue is fixed. Keep rootDir/build/start commands unchanged.
+- Render service remains `autoDeploy=yes`, rootDir `backend`, live `healthCheckPath` blank; `render.yaml` expects `/health`. Do not change healthCheckPath in the same operation.
+- Public app and wallet asset URLs could not be fetched from this environment. No live visual/browser, wallet QR/mobile handoff, mandatory PIN/dashboard, or physical-phone push acceptance is claimed.
+- No production member, wallet, PIN, session, financial, ledger, withdrawal, staff or admin records were changed.
+
+Next steps:
+1. Review/merge the build-filter PR after CI; apply/sync the filter in Render and verify the exact live SHA for the WalletConnect release.
+2. Confirm all three wallet SVGs over HTTP and visually in desktop/mobile browsers.
+3. Continue desktop/tablet/mobile QA and returning-member wallet ownership signature → mandatory PIN → dashboard tests; keep PIN/OTP entry private to the user's device.
+4. Complete real-device push notification receipt acceptance.
+5. Resolve the separate Render `healthCheckPath` drift only after verifying `/health` behavior.
+6. Continue sender-domain verification, safe first-admin provisioning, dependency/chunk audit and Phase 0 decentralization inventory/threat model.
