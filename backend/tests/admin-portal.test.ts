@@ -26,6 +26,8 @@ describe('admin portal static application', () => {
     expect(html).toContain('Acknowledge');
     expect(html).toContain('Resolve');
     expect(html).toContain('Save assignment');
+    expect(html).toContain('canManageAlerts');
+    expect(html).toContain('Read-only alert access for this staff role.');
     expect(html).toContain('/alert-assignees');
     expect(adminRouteSource).toContain('assigned_to_email');
     expect(adminRouteSource).toContain('alert.assigned');
