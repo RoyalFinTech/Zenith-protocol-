@@ -11,16 +11,16 @@
     "test:trust-ui": "node tests/trust-ui.test.mjs"
   },
   "dependencies": {
-    "@reown/appkit": "1.8.23",
-    "@reown/appkit-adapter-wagmi": "1.8.23",
+    "@reown/appkit": "1.8.24",
+    "@reown/appkit-adapter-wagmi": "1.8.24",
     "@wagmi/core": "3.6.5",
     "@walletconnect/relay-auth": "^1.1.0",
-    "@walletconnect/universal-provider": "2.21.9",
-    "viem": "2.56.5",
+    "@walletconnect/universal-provider": "2.26.0",
+    "viem": "2.58.9",
     "wagmi": "3.7.7"
   },
   "devDependencies": {
     "typescript": "^5.8.3",
-    "vite": "6.3.5"
+    "vite": "6.4.6"
   }
 }
