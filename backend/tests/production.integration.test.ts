@@ -372,6 +372,46 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
+  it('enforces Super Admin staff lifecycle permissions, revokes changed staff sessions, and audits updates', async () => {
+    const rootEmail = `ci-staff-root-${randomUUID()}@example.test`;
+    const staffEmail = `ci-staff-user-${randomUUID()}@example.test`;
+    const rootPassword = randomBytes(24).toString('base64url');
+    const staffPassword = randomBytes(24).toString('base64url');
+    const [rootHash,staffHash] = await Promise.all([hashAdminPassword(rootPassword),hashAdminPassword(staffPassword)]);
+    const root = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`,[rootEmail,rootHash]);
+    const staff = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'support',true) returning id`,[staffEmail,staffHash]);
+    const rootId=root.rows[0]!.id;
+    const staffId=staff.rows[0]!.id;
+    try {
+      const rootLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:rootEmail,password:rootPassword})});
+      expect(rootLogin.status).toBe(200);
+      const rootToken=(await rootLogin.json()).token as string;
+      const staffLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:staffEmail,password:staffPassword})});
+      expect(staffLogin.status).toBe(200);
+      const staffToken=(await staffLogin.json()).token as string;
+
+      const directory=await request('/api/admin-portal/staff',{headers:{authorization:`Bearer ${rootToken}`}});
+      expect(directory.status).toBe(200);
+      expect((await directory.json()).staff.some((x:{id:string})=>x.id===staffId)).toBe(true);
+
+      const denied=await request('/api/admin-portal/staff',{headers:{authorization:`Bearer ${staffToken}`}});
+      expect(denied.status).toBe(403);
+
+      const update=await request(`/api/admin-portal/staff/${staffId}`,{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${rootToken}`},body:JSON.stringify({role:'finance'})});
+      expect(update.status).toBe(200);
+      expect((await update.json()).staff.role).toBe('finance');
+
+      const revoked=await request('/api/admin-portal/me',{headers:{authorization:`Bearer ${staffToken}`}});
+      expect(revoked.status).toBe(401);
+
+      const audit=await request('/api/admin-portal/staff/audit',{headers:{authorization:`Bearer ${rootToken}`}});
+      expect(audit.status).toBe(200);
+      expect((await audit.json()).logs.some((x:{target_email:string;action:string})=>x.target_email===staffEmail&&x.action==='staff.account_updated')).toBe(true);
+    } finally {
+      await database.pool.query('delete from admin_users where id=any($1::uuid[])',[[rootId,staffId]]);
+    }
+  });
+
   it('supports authenticated notification reads and admin withdrawal transition guards', async () => {
     const authorization = { authorization: `Bearer ${token}` };
     const reservedBefore=await request('/api/dashboard/summary',{headers:authorization});
