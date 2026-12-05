@@ -81,6 +81,16 @@ describeProduction('production API against a real PostgreSQL test database', () 
     });
   }
 
+  it('blocks an existing member session immediately when the account is suspended', async () => {
+    await database.pool.query(`update app_users set account_status='suspended' where id=$1`, [userId]);
+    try {
+      const response = await request('/api/me', { headers: { Authorization: `Bearer ${token}` } });
+      expect(response.status).toBe(401);
+    } finally {
+      await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
+    }
+  });
+
   it('returns 410 for all temporarily disabled WebAuthn authentication routes', async () => {
     const login = await request('/api/auth/webauthn/login/options', { method: 'POST' });
     const enrollment = await request('/api/auth/webauthn/register/options', {
