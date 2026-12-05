@@ -51,6 +51,12 @@ describe('admin portal static application', () => {
     expect(adminRouteSource).toContain("hasAdminPermission(role,'withdrawals.read')");
     expect(adminRouteSource).toContain("hasAdminPermission(role,'matrix.read')");
     expect(adminRouteSource).toContain("hasAdminPermission(role,'audit.read')");
+    expect(adminRouteSource).toContain("hasAdminPermission(req.admin!.role,'members.financial.read')");
+    expect(adminRouteSource).toContain("canFinancial?query(");
+    expect(adminRouteSource).toContain("canPurchases?query(");
+    expect(adminRouteSource).toContain("canMatrix?query(");
+    expect(adminRouteSource).toContain("...(ledger?{ledger:ledger.rows}:{})");
+    expect(adminRouteSource).not.toContain("as earned from app_users u left join matrix_memberships");
     expect(adminRouteSource).toContain("...(revenue?{revenue:revenue.rows[0]}:{})");
     expect(adminRouteSource).toContain("...(dailyRevenue?{dailyRevenue:dailyRevenue.rows}:{})");
     expect(script).toContain('const canRevenue=["super_admin","admin","finance","compliance"].includes(admin?.role)');
