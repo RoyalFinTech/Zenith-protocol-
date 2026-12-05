@@ -1784,3 +1784,17 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - CI integration tests verify member detail reads, Super Admin-only suspension/reactivation, session revocation, audit visibility, reactivation, and the existing Super Admin staff lifecycle safeguards.
 - The current feature branch remains unmerged and undeployed. Migration `20261205014000_member_access_controls.sql` has only been applied in CI's disposable PostgreSQL database; it has NOT been applied to production. No production admin/member/financial records, Render settings or deployments were changed.
 - Remaining rollout gates: independent security review, live browser/device QA at desktop/tablet/mobile sizes, verify Royal Workspace service settings and current production deployment SHA, then obtain explicit approval before opening/merging a release PR or applying migrations. Staff creation/invitations remain deferred until a reviewed one-time activation flow and verified sender domain are available.
+
+
+## 2026-12-05 — In-app admin alerts and operations centre (feature branch)
+
+Implemented on `feat/admin-control-center` (work in progress; do not deploy until the final code CI run is green and production schema prerequisites are applied):
+- Added a staff-only `admin_alerts` table with severity, category, open/acknowledged/resolved lifecycle, deduplication key, occurrence count, first/last seen timestamps, acknowledgement/resolution actors, and operational metadata. RLS is enabled and anon/authenticated table access is revoked.
+- Added protected `GET /api/admin-portal/alerts` and `PATCH /api/admin-portal/alerts/:alertId` endpoints. RBAC distinguishes alert reading from acknowledgement/resolution; all alert lifecycle changes create staff audit entries.
+- API 5xx responses create grouped critical API incidents without storing exception messages, credentials, tokens, request bodies, or member balances. Failed admin sign-ins create warning incidents using a hashed source fingerprint.
+- Read-only BNB Smart Chain RPC health probes create critical alerts for provider unavailability or chain-ID mismatch, and automatically resolve those alerts after a successful matching-chain probe.
+- The alert inbox derives an operations alert when withdrawals remain pending/approved/processing for more than 24 hours. Repeated event updates are grouped in five-minute windows to avoid alert flooding.
+- Admin portal adds an in-app alert badge and inbox with acknowledgement/resolution actions. The browser refreshes alert counts and probes chain health while an authorised staff session is open. No email, SMS, web push, or member-facing notification delivery is used.
+- Automated RBAC and static portal tests were extended. A first CI run caught a malformed route regex and another caught an operations-role expectation mismatch; both were corrected. Final full CI is still pending.
+
+Production schema audit against Supabase project `fukvhfrqafudqwnnuimq` found exactly one admin account and confirmed that `admin_users.role`, `admin_audit_logs`, `app_users.account_status`, and `admin_alerts` are not yet present. Required additive migrations are `20261205012000_admin_role_based_access_control.sql`, `20261205013000_admin_staff_audit.sql`, `20261205014000_member_access_controls.sql`, and `20261205015000_admin_in_app_alerts.sql`. Apply them in order only after final CI passes and before merging/deploying the dependent code. No production migration or member/financial data mutation has been performed in this checkpoint.
