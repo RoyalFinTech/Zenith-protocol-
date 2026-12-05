@@ -37,6 +37,7 @@ describe('independent admin operational monitor', () => {
       const text = String(sql);
       queryCalls.push({ sql: text, args });
       if (text.includes('from withdrawal_requests')) return { rows: [{ count: 12 }] };
+      if (text.includes('select id,transaction_hash')) return { rows: [] };
       if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 2, disputed: 1, orphaned: 1 }] };
       return { rows: [] };
     });
