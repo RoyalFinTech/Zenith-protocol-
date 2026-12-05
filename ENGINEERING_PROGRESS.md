@@ -1827,3 +1827,6 @@ In-app admin alerts are now deployed: API 5xx, failed admin sign-ins, repeated a
 **Production build security follow-up:** Render's `npm ci` output reported 11 dependency vulnerabilities (3 moderate, 5 high, 3 critical). The output did not identify package names in the summary. Do not run `npm audit fix --force` blindly. Next security task: run a detailed `npm audit --json` against the backend lockfile, identify affected direct/transitive dependencies and reachable code paths, patch compatible versions, then rerun full CI and deploy through a separate reviewed PR. The frontend build also emitted a large-chunk warning (largest emitted chunk approximately 1.16 MB before gzip); consider code-splitting in a separate performance task.
 
 Remaining acceptance: sign in to the live admin portal and manually confirm the Alerts tab, badge polling, acknowledgement/resolution, RPC status, and responsive layout on desktop/tablet/mobile. CI and Render deployment are verified; a credentialed browser session was not available for this final manual interaction test.
+
+
+Security follow-up tracked in GitHub issue [#88 — production npm audit findings](https://github.com/RoyalFinTech/Zenith-protocol-/issues/88). This is separate from the successful admin-alert deployment; do not apply force upgrades without package/advisory review.
