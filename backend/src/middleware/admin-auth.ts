@@ -31,6 +31,7 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if(method==='PATCH'&&/^\/staff\/[^/]+$/.test(p)) return 'staff.manage';
   if(method==='GET'&&(p==='/overview'||p==='/charts')) return 'dashboard.read';
   if(method==='GET'&&p==='/users') return 'members.read';
+  if(method==='GET'&&/^\/users\/[^/]+$/.test(p)) return 'members.read';
   if(method==='PATCH'&&/^\/users\/[^/]+\/access$/.test(p)) return 'members.manage';
   if(method==='GET'&&p==='/purchases') return 'purchases.read';
   if(method==='GET'&&p==='/revenue') return 'revenue.read';
