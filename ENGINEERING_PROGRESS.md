@@ -1813,3 +1813,17 @@ Final alert coverage on the branch:
 - Internal admin inbox with open/acknowledged/resolved states, severity, occurrence grouping, staff acknowledgement/resolution and audit history. Badge polling and chain health probes run while an authorised admin session is active. No email, SMS, browser push or member-facing delivery is used.
 
 Production schema was applied additively to the linked Zenith Supabase project after CI passed, in this order: `admin_role_based_access_control`, `admin_staff_audit`, `member_access_controls`, `admin_in_app_alerts`. Post-migration verification confirmed one existing admin user, one active Super Admin, and presence of `admin_users.role`, `admin_audit_logs`, `app_users.account_status`, and `admin_alerts`. The new alert table contains zero rows. No member or financial records were modified. The code has not yet been merged or deployed; PR #87 and Render release verification remain outstanding.
+
+
+## 2026-12-05 — Admin alerts deployed to production
+
+PR #87 was merged to `main` as `3a5aee65ffcffacc62d2b3a174322bd9061b516f`. Render deployment verification:
+- Main API service `srv-dajmafdg1s2s73ba8k5g`: deploy `dep-dca012rbc2fs73dun6v0` is `live`; build succeeded and the new instance logged `Zenit API listening on 0.0.0.0:10000`.
+- Admin static service `srv-dc9faed9fdbs73849omg`: deploy `dep-dca012rbc2fs73dun7d0` is `live`.
+- Production Supabase migrations for RBAC, staff audit, member access controls and admin alerts were applied and verified before merge. Existing single admin is active `super_admin`; new alert table currently has zero rows.
+
+In-app admin alerts are now deployed: API 5xx, failed admin sign-ins, repeated auth rate limits, BSC RPC unavailable/wrong-chain, disputed/orphaned settlement evidence, and withdrawals pending over 24 hours. Staff can acknowledge and resolve alerts in the admin portal; actions are audited. Alert polling and chain health probing run while an authorised admin session is open. No email, SMS, browser push or member-facing notifications are used.
+
+**Production build security follow-up:** Render's `npm ci` output reported 11 dependency vulnerabilities (3 moderate, 5 high, 3 critical). The output did not identify package names in the summary. Do not run `npm audit fix --force` blindly. Next security task: run a detailed `npm audit --json` against the backend lockfile, identify affected direct/transitive dependencies and reachable code paths, patch compatible versions, then rerun full CI and deploy through a separate reviewed PR. The frontend build also emitted a large-chunk warning (largest emitted chunk approximately 1.16 MB before gzip); consider code-splitting in a separate performance task.
+
+Remaining acceptance: sign in to the live admin portal and manually confirm the Alerts tab, badge polling, acknowledgement/resolution, RPC status, and responsive layout on desktop/tablet/mobile. CI and Render deployment are verified; a credentialed browser session was not available for this final manual interaction test.
