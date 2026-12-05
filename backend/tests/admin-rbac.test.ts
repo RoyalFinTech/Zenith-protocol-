@@ -42,6 +42,7 @@ describe('admin role-based permissions', () => {
 
   it('reserves member suspension and reactivation for Super Admin only', () => {
     expect(adminPermissionForRoute('GET','/users')).toBe('members.read');
+    expect(adminPermissionForRoute('GET','/users/member-123')).toBe('members.read');
     expect(adminPermissionForRoute('PATCH','/users/member-123/access')).toBe('members.manage');
     expect(hasAdminPermission('super_admin','members.manage')).toBe(true);
     expect(hasAdminPermission('admin','members.manage')).toBe(false);
