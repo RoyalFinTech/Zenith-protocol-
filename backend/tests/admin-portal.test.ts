@@ -30,6 +30,7 @@ describe('admin portal static application', () => {
     expect(html).toContain('Read-only alert access for this staff role.');
     expect(html).toContain('/alert-assignees');
     expect(adminRouteSource).toContain('assigned_to_email');
+    expect(adminRouteSource).toContain('Assigned staff member');
     expect(adminRouteSource).toContain('alert.assigned');
     expect(adminRouteSource).toContain('Resolved alerts cannot be reassigned');
     expect(adminRouteSource).toContain('settlement evidence needs investigation');
