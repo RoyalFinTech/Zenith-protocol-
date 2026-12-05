@@ -15,6 +15,9 @@ describe('admin portal static application', () => {
 
   it('exposes member access, revenue analysis, and read-only blockchain monitoring', () => {
     expect(html).toContain('data-member-access');
+    expect(html).toContain('data-member-view');
+    expect(html).toContain('Member profile');
+    expect(html).toContain('/users/');
     expect(html).toContain('Daily accrued platform revenue');
     expect(html).toContain('/chain-health');
     expect(html).toContain('Blockchain settlement evidence');
