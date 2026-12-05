@@ -1692,3 +1692,16 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Verified all selected column names against the live production information_schema output. The route returns `mode: 'read-only'` and does not expose a mutation control.
 - Latest feature commit: `c3ca87674d4ef9cf80b50772d576c2d545249ba0`. GitHub workflow lookup returned no push runs and combined commit status returned no statuses. Runtime tests and visual browser QA remain unverified.
 - Remaining critical work: staff roles/permissions and management APIs, member detail/status actions, date-range analytics, investigation workflows, and automated tests. Existing admin access remains broad until role enforcement is implemented; do not create staff accounts or expose staff-management controls yet.
+
+
+## 2026-12-05 — Admin RBAC foundation added to feature branch (CI running)
+
+- Continued from `feat/admin-control-center`; branch is based on main commit `2ff5284ff290b3793f1385719ec0470218ed3397`, currently 14 commits ahead and 0 behind.
+- Added additive migration `20261205012000_admin_role_based_access_control.sql`. It adds `admin_users.role` with six constrained values: `super_admin`, `admin`, `finance`, `support`, `compliance`, and `operations`. New accounts default to least-privilege `support`.
+- Migration promotes the existing admin only when exactly one admin row exists. If multiple admin rows exist it raises an exception instead of guessing which account should be Super Admin. This migration is committed to the feature branch only; it has NOT been applied to production.
+- Admin login and session lookup now return the database-backed role. The admin router middleware applies a default-deny route-to-permission map server-side. Withdrawal status and completion routes require `withdrawals.manage`; credential changes require `security.manage`; unknown routes are denied.
+- Initial role matrix: Super Admin has all current permissions; Admin is read-only across operational areas; Finance can read finance/evidence and perform withdrawal transitions; Support can read member and purchase records; Compliance has broad read-only audit access; Operations can read operational, matrix and blockchain views. This is a foundation only; staff lifecycle APIs and UI are not yet implemented.
+- Added unit coverage for Super Admin, Support, Finance, Compliance, unknown-route denial, withdrawal mutation protection and credential-change restrictions.
+- GitHub Actions run #1759 (`47503861823`) was observed in progress for commit `a526e60bf8e73f8b14afae08f4b83bb2203c0c8f`; backend and frontend jobs had started, but no terminal conclusion was available at the time of this note. Do not call CI green until it completes.
+- Production Supabase schema/data, admin account/session, member/financial records, Render configuration and deployments were not changed. No staff account was created.
+- Next: resolve CI findings, then add Super Admin-only staff lifecycle APIs with transactional audit records and session revocation; test disabled-user/session behavior and migration behavior against zero/one/multiple admin fixtures; only after that add the staff UI. Browser/device QA remains outstanding.
