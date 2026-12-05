@@ -48,6 +48,8 @@ router.patch('/staff/:adminId',async(req,res,next)=>{const client=await pool.con
   if(isActive!==null&&typeof isActive!=='boolean') throw new HttpError(400,'isActive must be a boolean');
   if(role===null&&isActive===null) throw new HttpError(400,'A role or active-status change is required');
   await client.query('begin');
+  // Serialize staff lifecycle changes so concurrent requests cannot demote/suspend the final active Super Admin.
+  await client.query('select pg_advisory_xact_lock(73421, 1)');
   const target=(await client.query<{id:string;email:string;role:string;is_active:boolean}>(
     `select id,email,role,is_active from admin_users where id=$1 for update`,[targetId])).rows[0];
   if(!target) throw new HttpError(404,'Staff account not found');
