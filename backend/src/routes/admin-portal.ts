@@ -6,13 +6,22 @@ import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
 import { createPublicClient, http } from 'viem';
 import { env } from '../config.js';
+import { upsertAdminAlert, resolveAdminAlert } from '../services/admin-alerts.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
   if(!email||!password) throw new HttpError(400,'Email and password are required');
   const result=await adminLogin(email,password,req.ip??null,req.get('user-agent')??null);
   res.json(result);
-}catch(e){next(e)}});
+}catch(e){
+  if(e instanceof HttpError && e.status===401) void upsertAdminAlert({
+    dedupeKey:'security:admin-login-failure:'+String(req.ip??'unknown').replace(/[^a-zA-Z0-9:._-]/g,'').slice(0,80),
+    category:'security',severity:'warning',title:'Failed admin sign-in attempt',
+    message:'An admin sign-in attempt was rejected. Repeated attempts from the same source are grouped in this incident.',
+    source:'admin-authentication',metadata:{sourceFingerprint:String(req.ip??'unknown').replace(/[^a-zA-Z0-9:._-]/g,'').slice(0,80)}
+  }).catch(()=>{});
+  next(e)
+}});
 router.use(requireAdminPortal);
 router.get('/me',async(req,res,next)=>{try{res.json({admin:req.admin})}catch(e){next(e)}});
 router.post('/logout',async(req,res,next)=>{try{const token=getBearer(req);if(!token)throw new HttpError(401,'Admin authentication required');const claims=await (await import('../services/admin-jwt.js')).verifyAdminSession(token);await revokeAdminSession(claims.sessionId,req.admin!.id);res.status(204).end()}catch(e){next(e)}});
@@ -205,16 +214,61 @@ router.get('/withdrawals',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 
 
-router.get('/chain-health',async(_req,res)=>{ 
+router.get('/chain-health',async(_req,res)=>{
  const checkedAt=new Date().toISOString(),started=Date.now();
  try{
   const client=createPublicClient({transport:http(env.bscRpcUrl,{timeout:5000,retryCount:0})});
   const [chainId,blockNumber,gasPrice]=await Promise.all([client.getChainId(),client.getBlockNumber(),client.getGasPrice()]);
+  if(chainId!==env.chainId){
+   await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
+    title:'Blockchain RPC chain mismatch',message:'The configured RPC responded with a chain ID different from the production BNB Smart Chain setting. Verify provider configuration before relying on chain observations.',
+    source:'chain-health-probe',metadata:{expectedChainId:env.chainId,observedChainId:chainId}});
+  }else await resolveAdminAlert('blockchain:primary-rpc-unavailable').catch(()=>{});
   res.json({status:chainId===env.chainId?'healthy':'chain_mismatch',expectedChainId:env.chainId,observedChainId:chainId,blockNumber:blockNumber.toString(),gasPriceWei:gasPrice.toString(),latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only'});
  }catch{
+  await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
+   title:'Primary blockchain RPC unavailable',message:'The configured BNB Smart Chain RPC did not respond to the read-only health probe. Check provider availability and API configuration.',
+   source:'chain-health-probe',metadata:{expectedChainId:env.chainId}}).catch(()=>{});
   res.json({status:'unavailable',expectedChainId:env.chainId,latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only',message:'The configured blockchain RPC did not respond successfully.'});
  }
 });
+
+
+router.get('/alerts',async(req,res,next)=>{try{
+ const limit=parseLimit(req.query.limit,100,300);
+ const r=await query(`select a.id,a.category,a.severity,a.status,a.title,a.message,a.source,a.metadata,
+   a.occurrence_count,a.first_seen_at,a.last_seen_at,a.acknowledged_at,a.resolved_at,a.resolution_note,
+   actor.email as acknowledged_by_email,resolver.email as resolved_by_email
+   from admin_alerts a left join admin_users actor on actor.id=a.acknowledged_by
+   left join admin_users resolver on resolver.id=a.resolved_by
+   order by case a.status when 'open' then 0 when 'acknowledged' then 1 else 2 end,
+     case a.severity when 'critical' then 0 when 'warning' then 1 else 2 end,a.last_seen_at desc limit $1`,[limit]);
+ const counts=(await query(`select count(*) filter(where status='open')::int as open,
+   count(*) filter(where status='acknowledged')::int as acknowledged,
+   count(*) filter(where status='resolved')::int as resolved,
+   count(*) filter(where status<>'resolved' and severity='critical')::int as critical
+   from admin_alerts`)).rows[0];
+ res.json({alerts:r.rows,counts});
+}catch(e){next(e)}});
+
+router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.connect();try{
+ const id=String(req.params.alertId),action=String(req.body?.action??'').trim().toLowerCase();
+ const note=String(req.body?.note??'').trim();
+ if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid alert ID');
+ if(!['acknowledge','resolve'].includes(action)) throw new HttpError(400,'Choose acknowledge or resolve');
+ if(note.length>500) throw new HttpError(400,'Resolution note must be 500 characters or fewer');
+ await client.query('begin');
+ const alert=(await client.query<{id:string;status:string;title:string}>(`select id,status,title from admin_alerts where id=$1 for update`,[id])).rows[0];
+ if(!alert) throw new HttpError(404,'Alert not found');
+ if(action==='acknowledge'&&alert.status==='resolved') throw new HttpError(409,'Resolved alerts cannot be acknowledged');
+ if(action==='resolve'&&alert.status==='resolved') throw new HttpError(409,'Alert is already resolved');
+ if(action==='acknowledge') await client.query(`update admin_alerts set status='acknowledged',acknowledged_by=$2,acknowledged_at=now(),updated_at=now() where id=$1`,[id,req.admin!.id]);
+ else await client.query(`update admin_alerts set status='resolved',resolved_by=$2,resolved_at=now(),resolution_note=$3,updated_at=now() where id=$1`,[id,req.admin!.id,note||'Resolved by admin']);
+ await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata) values($1,$2,$3::jsonb)`,
+  [req.admin!.id,'alert.'+action,JSON.stringify({alert_id:id,title:alert.title,note:note||null})]);
+ await client.query('commit');
+ res.json({id,status:action==='resolve'?'resolved':'acknowledged'});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/chain-evidence',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
