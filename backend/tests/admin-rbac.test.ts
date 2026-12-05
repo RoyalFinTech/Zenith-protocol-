@@ -4,7 +4,7 @@ import { adminPermissionForRoute, hasAdminPermission } from '../src/middleware/a
 describe('admin role-based permissions', () => {
   it('grants the super admin all known permissions', () => {
     for (const permission of [
-      'session.read','dashboard.read','members.read','purchases.read','revenue.read',
+      'session.read','dashboard.read','members.read','members.manage','purchases.read','revenue.read',
       'withdrawals.read','withdrawals.manage','matrix.read','blockchain.read',
       'audit.read','security.manage','staff.read','staff.manage'
     ] as const) expect(hasAdminPermission('super_admin', permission)).toBe(true);
