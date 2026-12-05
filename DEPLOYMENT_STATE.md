@@ -1304,3 +1304,6 @@ In-app alerts are deployed for API 5xx failures, suspicious admin/authentication
 **Follow-up security issue:** Render's install step reported 11 dependency vulnerabilities (3 moderate, 5 high, 3 critical). Detailed package/advisory mapping is still required; no automatic or force upgrade was performed. Audit backend lockfile and patch in a separate PR. Frontend bundler also warns that the largest emitted chunk is about 1.16 MB; optimize code splitting separately.
 
 Manual signed-in portal acceptance is still outstanding; deployment status and server startup are verified, but no credentialed browser interaction was performed in this deployment check.
+
+
+Security follow-up tracked in GitHub issue [#88 — production npm audit findings](https://github.com/RoyalFinTech/Zenith-protocol-/issues/88). This is separate from the successful admin-alert deployment; do not apply force upgrades without package/advisory review.
