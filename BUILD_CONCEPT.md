@@ -360,3 +360,77 @@ Staff administration is isolated from member wallet sessions through admin_users
 - Verification boundary: Render build/deploy/startup are verified, but public `/` and `/health` URLs could not be fetched from this session (web fetch returned inaccessible URL). No live browser visual check, API health response, CORS check or real-device flow is claimed. Service `healthCheckPath` remains blank despite `render.yaml` declaring `/health`; configuration drift is open and was not changed.
 - Build still emits the existing Vite large-chunk warning (including chunks above 500 kB). Treat bundle splitting/performance work as a separate, measured follow-up; do not silence the warning by merely raising the limit.
 - No production member, financial, wallet, PIN, session, ledger, staff or admin records were changed.
+
+
+---
+
+# Decentralization and on-chain evolution roadmap — 2026-12-05
+
+## Current architecture: hybrid Web3, not fully decentralized
+
+ZENIT currently uses BNB Smart Chain (chain ID 56) for wallet connectivity and verification of relevant USDT transfers. The backend API and Supabase PostgreSQL still execute and store important application functions, including member authentication/session management, PIN verification, package lifecycle rules, matrix placement, earnings/ledger accounting, withdrawal review, notification delivery and staff administration.
+
+The existing package-settlement path verifies the chain, token contract, sender, receiver, receipt success, confirmation depth and exact USDT Transfer event before committing the corresponding application records. This is blockchain-connected settlement verification; it does not mean that the entire program or accounting system is executed by decentralized smart contracts.
+
+Repository/source review recorded in the current engineering handoff has not identified a deployed ZENIT Solidity, Vyper or Move smart contract. No ZENIT contract address, contract audit or fully on-chain matrix/reward engine may be claimed until independently verified. The existing USDT token contract is an external network asset, not a ZENIT protocol contract.
+
+## Target architecture
+
+The objective is progressive, evidence-based decentralization. Move only functions that benefit from public verifiability and deterministic on-chain execution. Retain private, operational and legally sensitive data off-chain.
+
+### Phase 0 — inventory and threat model (required before contract implementation)
+
+- Map each current financial invariant and state transition to its source of truth: chain, backend, database or operator process.
+- Document trust assumptions, privileged roles, failure modes, replay/reorg risks, transaction finality, upgrade authority and emergency recovery.
+- Identify which rules are safe and useful to enforce publicly on-chain and which require private data or human review.
+- Establish a contract threat model and independent review scope before selecting the final contract toolchain.
+- Do not change production settlement, member balances, package purchases, withdrawals or historical records during this phase.
+
+### Phase 1 — verifiable chain evidence
+
+- Standardize persisted chain evidence for every relevant transaction: chain ID, transaction hash, block number/hash, transaction/log index, token contract, sender, receiver, raw token amount, receipt status and observed confirmation/finality state.
+- Make transaction references independently inspectable through the appropriate BNB Chain explorer, while keeping private member data out of public URLs and events.
+- Make the event indexer idempotent and reorg-aware. A previously observed log must not be counted twice, and a transaction must not be treated as final before the configured confirmation policy is met.
+- Reconcile indexed events against the existing database ledger; record discrepancies for review instead of silently rewriting historical records.
+- Preserve the backend as the current business-rule and accounting authority until a separately approved contract migration is complete.
+
+### Phase 2 — isolated smart-contract proof of concept
+
+- Build a separate, reviewable Solidity contract workspace only after Phase 0 is approved. Select and pin the toolchain after a small reproducible prototype; do not introduce a contract dependency into production merely for branding.
+- Begin with the narrowest useful scope, such as an independently verifiable payment/settlement registry or a constrained escrow/vault design, rather than moving the entire application into one contract.
+- Specify exact roles, permitted transitions, token allowlists, amount precision, replay protection, pause/recovery behavior, event schemas and upgrade policy.
+- Include unit, integration, fuzz, invariant and adversarial tests; test chain reorg handling and failed/duplicate transactions.
+- Use BNB Smart Chain testnet first. Never point a prototype at the production treasury or real member funds.
+
+### Phase 3 — independent security and controlled migration
+
+- Require independent smart-contract security review/audit, remediation of findings, reproducible deployment artifacts and verified source code before mainnet deployment.
+- Use appropriately separated multisignature control for any contract administrator or treasury authority; evaluate timelocks, least privilege, emergency pause limits and transparent governance.
+- Run a shadow reconciliation period in which contract events and existing backend calculations are compared without double-crediting or changing balances.
+- Define a migration and rollback plan, explicit member communication, accounting reconciliation and operator approval before any production value is routed through a new contract.
+- Do not introduce automated treasury signing or custody of member assets in the application backend.
+
+### Phase 4 — progressive decentralization
+
+- Move only proven, audited deterministic functions to contracts where doing so improves user security, transparency and resilience.
+- Keep authentication secrets, PIN hashes, email/phone details, identity documents, session tokens and private member information off-chain.
+- Treat wallet addresses and public transaction histories as potentially linkable personal data; avoid emitting unnecessary identifiers or referral/member metadata in contract events.
+- Consider governance only after contract responsibilities, legal obligations, voting power, emergency authority and conflict-of-interest controls are clearly specified.
+- Publish verified contract addresses, source, audit reports, deployment chain, version and upgrade/admin controls in a transparency registry only after deployment is real.
+
+## Acceptance gates and non-negotiable safeguards
+
+1. No statement that ZENIT is fully decentralized until the actual contract scope and control model support that statement.
+2. No smart-contract deployment to mainnet without explicit operator approval and independent security review.
+3. No on-chain storage of PINs, credentials, personal data or private member records.
+4. No change to existing production member, wallet, financial, ledger, package or withdrawal records as part of architecture documentation.
+5. No duplicate accounting: every on-chain event and corresponding database ledger entry must have a stable idempotency key and reconciliation trail.
+6. Existing backend controls remain authoritative until a tested, audited and explicitly approved migration changes that boundary.
+
+## Current status
+
+- Network integration: BNB Smart Chain, chain ID 56.
+- Relevant USDT transfer verification: implemented in the backend settlement flow.
+- ZENIT-owned smart contracts: no deployed contract verified in this repository handoff.
+- Contract address / independent audit: not established; do not advertise either.
+- Decentralization roadmap: documented as a future engineering objective, not a completed feature.
