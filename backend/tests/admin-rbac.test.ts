@@ -34,6 +34,7 @@ describe('admin role-based permissions', () => {
 
   it('denies unknown routes and protects every withdrawal mutation route', () => {
     expect(adminPermissionForRoute('GET','/not-a-route')).toBeNull();
+    expect(adminPermissionForRoute('GET','/chain-health')).toBe('blockchain.read');
     expect(adminPermissionForRoute('PATCH','/withdrawals/abc/status')).toBe('withdrawals.manage');
     expect(adminPermissionForRoute('POST','/withdrawals/abc/complete')).toBe('withdrawals.manage');
     expect(adminPermissionForRoute('GET','/withdrawals')).toBe('withdrawals.read');
