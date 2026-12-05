@@ -6,7 +6,7 @@ describe('admin role-based permissions', () => {
     for (const permission of [
       'session.read','dashboard.read','members.read','purchases.read','revenue.read',
       'withdrawals.read','withdrawals.manage','matrix.read','blockchain.read',
-      'audit.read','security.manage'
+      'audit.read','security.manage','staff.read','staff.manage'
     ] as const) expect(hasAdminPermission('super_admin', permission)).toBe(true);
   });
 
@@ -46,6 +46,22 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('support','staff.read')).toBe(false);
     expect(hasAdminPermission('finance','staff.manage')).toBe(false);
     expect(hasAdminPermission('super_admin','staff.manage')).toBe(true);
+  });
+
+  it('keeps operations focused on operational records and denies audit or revenue access', () => {
+    expect(hasAdminPermission('operations','purchases.read')).toBe(true);
+    expect(hasAdminPermission('operations','withdrawals.read')).toBe(true);
+    expect(hasAdminPermission('operations','blockchain.read')).toBe(true);
+    expect(hasAdminPermission('operations','revenue.read')).toBe(false);
+    expect(hasAdminPermission('operations','audit.read')).toBe(false);
+    expect(hasAdminPermission('operations','withdrawals.manage')).toBe(false);
+  });
+
+  it('keeps the admin role read-only for operational data', () => {
+    expect(hasAdminPermission('admin','members.read')).toBe(true);
+    expect(hasAdminPermission('admin','withdrawals.read')).toBe(true);
+    expect(hasAdminPermission('admin','withdrawals.manage')).toBe(false);
+    expect(hasAdminPermission('admin','staff.read')).toBe(false);
   });
 
   it('restricts credential changes to the super admin', () => {
