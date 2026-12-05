@@ -14,7 +14,9 @@ const client = {
 };
 const rpc = {
   getChainId: vi.fn(),
-  getBlockNumber: vi.fn()
+  getBlockNumber: vi.fn(),
+  getBlock: vi.fn(),
+  getTransactionReceipt: vi.fn()
 };
 const connectMock = pool.connect as unknown as ReturnType<typeof vi.fn>;
 const queryMock = pool.query as unknown as ReturnType<typeof vi.fn>;
@@ -40,6 +42,8 @@ describe('independent admin operational monitor', () => {
     });
     rpc.getChainId.mockResolvedValue(56);
     rpc.getBlockNumber.mockResolvedValue(123n);
+    rpc.getBlock.mockResolvedValue({ hash: '0x' + 'a'.repeat(64) });
+    rpc.getTransactionReceipt.mockResolvedValue({ status: 'success', blockHash: '0x' + 'a'.repeat(64) });
     createClientMock.mockReturnValue(rpc);
   });
 
@@ -67,6 +71,38 @@ describe('independent admin operational monitor', () => {
     await runAdminOperationalChecks();
     const inserts = queryCalls.filter(call => call.sql.includes('insert into admin_alerts'));
     expect(inserts.map(call => call.args[0])).toContain('blockchain:primary-rpc-unavailable');
+  });
+
+  it('rechecks observed evidence and marks it canonical only after confirmation and receipt checks', async () => {
+    const evidence = { id: 'evidence-1', transaction_hash: '0x' + 'b'.repeat(64), block_number: '120', block_hash: '0x' + 'a'.repeat(64) };
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text = String(sql);
+      queryCalls.push({ sql: text, args });
+      if (text.includes('from withdrawal_requests')) return { rows: [{ count: 0 }] };
+      if (text.includes('from chain_settlement_evidence') && text.includes('canonicality_status in')) return { rows: [evidence] };
+      if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 0, disputed: 0, orphaned: 0 }] };
+      return { rows: [] };
+    });
+    await runAdminOperationalChecks();
+    expect(rpc.getBlock).toHaveBeenCalledWith({ blockNumber: 120n });
+    expect(rpc.getTransactionReceipt).toHaveBeenCalledWith({ hash: evidence.transaction_hash });
+    expect(queryCalls.some(call => call.sql.includes("canonicality_status='canonical'") && call.args[0] === evidence.id)).toBe(true);
+  });
+
+  it('marks evidence orphaned when the canonical block hash differs', async () => {
+    const evidence = { id: 'evidence-2', transaction_hash: '0x' + 'b'.repeat(64), block_number: '120', block_hash: '0x' + 'a'.repeat(64) };
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text = String(sql);
+      queryCalls.push({ sql: text, args });
+      if (text.includes('from withdrawal_requests')) return { rows: [{ count: 0 }] };
+      if (text.includes('from chain_settlement_evidence') && text.includes('canonicality_status in')) return { rows: [evidence] };
+      if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 0, disputed: 0, orphaned: 0 }] };
+      return { rows: [] };
+    });
+    rpc.getBlock.mockResolvedValue({ hash: '0x' + 'c'.repeat(64) });
+    await runAdminOperationalChecks();
+    expect(queryCalls.some(call => call.sql.includes("canonicality_status='orphaned'") && call.args[0] === evidence.id)).toBe(true);
+    expect(queryCalls.some(call => call.sql.includes('blockchain:evidence-orphaned:') && call.args[0] === 'blockchain:evidence-orphaned:'+evidence.id)).toBe(true);
   });
 
   it('skips a cycle when another API instance holds the advisory lock', async () => {
