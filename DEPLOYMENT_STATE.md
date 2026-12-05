@@ -1235,3 +1235,13 @@ The original package lifecycle/admin implementation was already merged into main
 - No production schema/data, staff/admin account/session, member/financial record, Render configuration, merge or deployment was changed by this work. Existing production deployment remains untouched; this note does not assert a fresh live Render SHA verification.
 - Do not merge, deploy or apply migrations yet. Required gates: independent security review, browser/device acceptance across desktop/tablet/mobile, verify Royal Workspace and service settings plus live deployment SHA, then obtain explicit operator approval for the rollout.
 - Staff invitations remain unimplemented until the one-time activation flow is reviewed and sender-domain verification is available.
+
+
+## 2026-12-05 — Admin control-centre CI and route audit checkpoint
+
+- Feature branch tip: `18557fe15eed9daa009ee98a79e313135962ba15`.
+- GitHub Actions run `47511631670`: frontend and backend jobs completed successfully.
+- Route-surface audit: admin API permission middleware uses explicit role allow-lists and denies unmapped routes; staff roles do not inherit Super Admin permissions.
+- Not yet implemented: member suspension/reactivation endpoint, staff creation/invitation workflow, and live RPC/network health checks. Current blockchain page is evidence-oriented/read-only.
+- Analytics caveat: ledger totals are currently all-time, not selected-period totals, because the ledger schema does not provide the previously assumed `created_at` field. Do not represent these totals as period-filtered.
+- Production remains untouched: no PR merge, Render deploy, production migration, configuration change, or member/financial record mutation performed by this feature work.
