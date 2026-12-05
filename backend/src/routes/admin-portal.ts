@@ -6,7 +6,7 @@ import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
 import { createPublicClient, http } from 'viem';
 import { env } from '../config.js';
-import { upsertAdminAlert, resolveAdminAlert } from '../services/admin-alerts.js';
+import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
@@ -14,12 +14,7 @@ router.post('/login',async(req,res,next)=>{try{
   const result=await adminLogin(email,password,req.ip??null,req.get('user-agent')??null);
   res.json(result);
 }catch(e){
-  if(e instanceof HttpError && e.status===401) void upsertAdminAlert({
-    dedupeKey:'security:admin-login-failure:'+String(req.ip??'unknown').replace(/[^a-zA-Z0-9:._-]/g,'').slice(0,80),
-    category:'security',severity:'warning',title:'Failed admin sign-in attempt',
-    message:'An admin sign-in attempt was rejected. Repeated attempts from the same source are grouped in this incident.',
-    source:'admin-authentication',metadata:{sourceFingerprint:String(req.ip??'unknown').replace(/[^a-zA-Z0-9:._-]/g,'').slice(0,80)}
-  }).catch(()=>{});
+  if(e instanceof HttpError && e.status===401) void recordAdminLoginFailure(req.ip??null).catch(()=>{});
   next(e)
 }});
 router.use(requireAdminPortal);
