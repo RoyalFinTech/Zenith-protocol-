@@ -93,13 +93,20 @@ router.get('/charts',async(req,res,next)=>{try{
   const requestedDays=Number(req.query.days??30);
   const days=[7,30,90,365].includes(requestedDays)?requestedDays:NaN;
   if(!Number.isInteger(days)) throw new HttpError(400,'Chart range must be 7, 30, 90, or 365 days');
-  const [daily,tiers,ledger,withdrawals]=await Promise.all([
+  const [daily,dailyRevenue,tiers,ledger,withdrawals]=await Promise.all([
     query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases where created_at>=now()-($1::int * interval '1 day') group by 1 order by 1`,[days]),
+    query(`select date_trunc('day',created_at)::date as day,
+      coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,
+      coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,
+      coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct
+      from platform_revenue_ledger
+      where created_at>=now()-($1::int * interval '1 day')
+      group by 1 order by 1`,[days]),
     query(`select p.code, p.tier, count(*)::int as purchases, coalesce(sum(pp.amount),0)::text as volume from package_purchases pp join program_packages p on p.id=pp.package_id where pp.status='confirmed' and pp.created_at>=now()-($1::int * interval '1 day') group by p.code,p.tier order by p.code,p.tier`,[days]),
     query(`select type,coalesce(sum(amount) filter(where status='completed'),0)::text as amount,count(*)::int as count from ledger_transactions group by type order by type`),
     query(`select status,count(*)::int as count,coalesce(sum(amount),0)::text as amount from withdrawal_requests where created_at>=now()-($1::int * interval '1 day') group by status order by status`,[days])
   ]);
-  res.json({periodDays:days,daily:daily.rows,tiers:tiers.rows,ledger:ledger.rows,withdrawals:withdrawals.rows});
+  res.json({periodDays:days,daily:daily.rows,dailyRevenue:dailyRevenue.rows,tiers:tiers.rows,ledger:ledger.rows,withdrawals:withdrawals.rows});
 }catch(e){next(e)}});
 
 router.get('/users',async(req,res,next)=>{try{
