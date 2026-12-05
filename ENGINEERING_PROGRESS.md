@@ -1927,3 +1927,14 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - No purchase, settlement, ledger, balance, withdrawal, wallet, member, PIN, session, or admin-user records were changed. Only monitoring/alert state is written by these checks.
 - PR #106 is open for an admin-portal frontend improvement that displays active blockchain alerts in the Blockchain monitor tab. Its CI and release are not yet complete.
 - Render `healthCheckPath` remains blank; the `/health` endpoint is implemented in the API but public HTTP smoke verification is still outstanding. No Render service settings were changed.
+
+
+## 2026-12-05 23:02 UTC — Admin blockchain alert visibility released
+
+- PR #106 merged to `main` as `dacfe5e7796c51aa9e68c4280a4896e8d732bf68`.
+- Both PR validation runs `47580002847` and `47580010328` passed backend and frontend jobs.
+- The admin portal Blockchain monitor tab now loads the authenticated, role-protected alerts feed and displays all unresolved blockchain alerts, including stale-primary-RPC and per-evidence-recheck failures, with severity, status, message, and last-seen time.
+- Render static admin portal service `srv-dc9faed9fdbs73849omg` deployed commit `dacfe5e7796c51aa9e68c4280a4896e8d732bf68`; deploy `dep-dca9fsu8bjmc7392dtkg` is **live** at 2026-12-05 23:02:19 UTC.
+- This is a display-only frontend change using the existing `GET /api/admin-portal/alerts` permission-checked API. No backend permissions or financial/member records were changed.
+- Main-branch CI run `47580197425` was still in progress at the time of this entry; continue checking it before treating the merge gate as fully closed.
+- Public browser retrieval of the admin portal and backend health endpoint is unavailable through the current verification path. Render reports the static site live, but do not claim a user-session browser acceptance test. Backend Render `healthCheckPath` remains blank and `/health` HTTP smoke verification remains outstanding.
