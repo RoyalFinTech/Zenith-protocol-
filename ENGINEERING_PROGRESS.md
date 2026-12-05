@@ -1830,3 +1830,16 @@ Remaining acceptance: sign in to the live admin portal and manually confirm the 
 
 
 Security follow-up tracked in GitHub issue [#88 — production npm audit findings](https://github.com/RoyalFinTech/Zenith-protocol-/issues/88). This is separate from the successful admin-alert deployment; do not apply force upgrades without package/advisory review.
+
+
+## 2026-12-05 — Dependency audit and safe remediation split
+
+The production build's original npm audit warning was investigated with full `npm audit --json` reports from GitHub Actions, separately for backend and frontend.
+
+- Original backend: 11 findings (3 moderate, 5 high, 3 critical); six were production dependencies.
+- Original frontend: 18 findings (14 high, 4 moderate); 16 were production dependencies.
+- Backend remediation is isolated in PR #90 (`security/backend-dependency-remediation`): nodemailer, viem and Vitest updated; lockfile refreshed. The full and production-only backend audits now report **zero vulnerabilities**. PR CI is pending at this checkpoint.
+- Frontend wallet dependency remediation is tracked in PR #89 (`security/dependency-remediation`): AppKit/Wagmi adapter 1.8.24, WalletConnect universal provider 2.26.1, viem 2.58.10 and Vite 6.4.6; lockfile synchronized. Frontend findings reduced to **nine high** vulnerabilities, all in Reown AppKit 1.x and its nested Zod 3.22.4 dependency. There are no remaining frontend critical or moderate findings.
+- AppKit 2.0.0 was tested as a potential upstream fix but not adopted because its adapter requires an exact Wagmi core peer version that cannot be resolved with the available stable dependency set. No force/legacy peer install was used. Keep AppKit 1.8.24 until Reown publishes a compatible patched package or a separately tested upgrade path is available.
+
+Full CI on the frontend/backend remediation branch passed (backend lint, provisioning safety, build, disposable PostgreSQL migrations, unit/integration tests; frontend build/login/trust UI tests). PR #90 is the backend-only release candidate and must pass its own PR checks before merge/deploy. PR #89 remains the frontend follow-up and must not be merged until the remaining AppKit/Zod findings have an accepted mitigation or an explicitly reviewed risk decision. No production database records or secrets were changed by dependency remediation.
