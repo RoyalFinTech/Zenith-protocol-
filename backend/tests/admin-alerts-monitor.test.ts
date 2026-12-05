@@ -174,6 +174,22 @@ describe('independent admin operational monitor', () => {
     expect(queryCalls.some(call => call.sql.includes('insert into admin_alerts') && call.args[0] === 'blockchain:evidence-orphaned:'+evidence.id)).toBe(true);
   });
 
+  it('marks evidence disputed when the receipt no longer confirms a successful settlement', async () => {
+    const evidence = { id: 'evidence-4', transaction_hash: '0x' + 'd'.repeat(64), block_number: '120', block_hash: '0x' + 'a'.repeat(64) };
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text = String(sql);
+      queryCalls.push({ sql: text, args });
+      if (text.includes('from withdrawal_requests')) return { rows: [{ count: 0 }] };
+      if (text.includes('select id,transaction_hash')) return { rows: [evidence] };
+      if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 0, disputed: 0, orphaned: 0 }] };
+      return { rows: [] };
+    });
+    rpc.getTransactionReceipt.mockResolvedValue({ status: 'reverted', blockHash: evidence.block_hash });
+    await runAdminOperationalChecks();
+    expect(queryCalls.some(call => call.sql.includes("canonicality_status='disputed'") && call.sql.includes('verified_at=null') && call.args[0] === evidence.id)).toBe(true);
+    expect(queryCalls.some(call => call.sql.includes('insert into admin_alerts') && call.args[0] === 'blockchain:evidence-disputed:'+evidence.id)).toBe(true);
+  });
+
   it('skips a cycle when another API instance holds the advisory lock', async () => {
     client.query.mockImplementation(async (sql: string) => {
       if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ locked: false }] };
