@@ -99,6 +99,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(login.status).toBe(200);
       const loginData = await login.json() as { token: string };
       const headers = { 'content-type': 'application/json', Authorization: `Bearer ${loginData.token}` };
+      const detail = await request(`/api/admin-portal/users/${userId}`, { headers });
+      expect(detail.status).toBe(200);
+      const detailData = await detail.json() as { member: { id: string; username: string }; summary: { purchase_count: number; membership_count: number }; ledger: unknown[] };
+      expect(detailData.member).toMatchObject({ id: userId, username: 'ci_member' });
+      expect(detailData.summary.membership_count).toBeGreaterThan(0);
+      expect(Array.isArray(detailData.ledger)).toBe(true);
       const suspended = await request(`/api/admin-portal/users/${userId}/access`, {
         method: 'PATCH', headers, body: JSON.stringify({ action: 'suspend', reason: 'CI suspension acceptance test' })
       });
