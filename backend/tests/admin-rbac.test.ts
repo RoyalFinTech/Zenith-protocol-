@@ -42,6 +42,7 @@ describe('admin role-based permissions', () => {
   it('reserves staff management endpoints for super admins', () => {
     expect(adminPermissionForRoute('GET','/staff')).toBe('staff.read');
     expect(adminPermissionForRoute('PATCH','/staff/abc')).toBe('staff.manage');
+    expect(adminPermissionForRoute('GET','/staff/audit')).toBe('staff.read');
     expect(hasAdminPermission('support','staff.read')).toBe(false);
     expect(hasAdminPermission('finance','staff.manage')).toBe(false);
     expect(hasAdminPermission('super_admin','staff.manage')).toBe(true);
