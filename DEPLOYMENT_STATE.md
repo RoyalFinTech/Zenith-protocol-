@@ -1199,3 +1199,11 @@ The original package lifecycle/admin implementation was already merged into main
 - GitHub Actions run #1759 (`47503861823`) for the RBAC code was still in progress at the time of this update. Do not merge or deploy until terminal CI is green, migration tests and security review pass, and runtime/browser QA is performed.
 - Staff creation/invitation, role changes, suspension/reactivation, staff session revocation, detailed member management and the staff UI remain unimplemented. No staff controls should be exposed yet.
 - Production stays on the previously verified main deployment. This feature branch is not deployed; no production migration or data change is authorized by this record.
+
+
+## 2026-12-05 — Staff lifecycle API remains feature-only
+
+- Added a feature-branch migration for the dedicated staff audit table and Super Admin-only staff lifecycle endpoints.
+- The staff API revokes affected sessions, prevents self-suspension, and protects the last active Super Admin.
+- No production Supabase migration, admin account change, financial/member record change, merge, or deployment has occurred.
+- CI run #1764 passed for commit `6824455`, including frontend and backend jobs, after updating two existing integration fixtures to use explicit Super Admin roles. Subsequent staff API/audit commits are under fresh CI verification; they are not yet cleared for merge.
