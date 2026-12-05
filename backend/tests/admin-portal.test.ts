@@ -20,6 +20,10 @@ describe('admin portal static application', () => {
     expect(html).toContain('/users/');
     expect(html).toContain('Daily accrued platform revenue');
     expect(html).toContain('/chain-health');
+    expect(html).toContain('In-app alerts & operations');
+    expect(html).toContain('/alerts?limit=150');
+    expect(html).toContain('Acknowledge');
+    expect(html).toContain('Resolve');
     expect(html).toContain('Blockchain settlement evidence');
   });
 
