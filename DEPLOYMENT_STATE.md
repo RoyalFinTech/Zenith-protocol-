@@ -1289,3 +1289,18 @@ PR #87 (`feat/admin-control-center` → `main`) contains the in-app admin alerts
 **Production schema:** Four additive migrations were applied successfully to the linked Zenith Supabase project, in order: RBAC roles, staff audit, member access controls, and admin in-app alerts. Verification shows one existing active Super Admin and all required columns/tables present; the alert table is empty. No member or financial records were changed.
 
 **Still pending:** merge PR #87, allow the API and admin static services to auto-deploy from `main`, monitor both Render deploys to `live`, and verify API health, admin login, alert inbox, read-only chain probe, and responsive portal behavior. Do not claim deployment complete until those checks pass.
+
+
+## 2026-12-05 — Admin alert centre live
+
+**Live commit:** `3a5aee65ffcffacc62d2b3a174322bd9061b516f` (PR #87 merged).
+
+- API Render deploy `dep-dca012rbc2fs73dun6v0`: **live**. Build succeeded; instance startup log confirms the API is listening on port 10000.
+- Admin static Render deploy `dep-dca012rbc2fs73dun7d0`: **live**.
+- Supabase production migrations applied before merge: `admin_role_based_access_control`, `admin_staff_audit`, `member_access_controls`, `admin_in_app_alerts`. Verification: one active Super Admin; required tables/columns present; alert table empty; no member/financial record mutations.
+
+In-app alerts are deployed for API 5xx failures, suspicious admin/authentication activity, BNB Smart Chain RPC and settlement-evidence anomalies, and overdue withdrawal review. Acknowledge/resolve actions are RBAC-protected and audited. Delivery is only within the admin portal; no email, SMS, browser push or member notification channel is used.
+
+**Follow-up security issue:** Render's install step reported 11 dependency vulnerabilities (3 moderate, 5 high, 3 critical). Detailed package/advisory mapping is still required; no automatic or force upgrade was performed. Audit backend lockfile and patch in a separate PR. Frontend bundler also warns that the largest emitted chunk is about 1.16 MB; optimize code splitting separately.
+
+Manual signed-in portal acceptance is still outstanding; deployment status and server startup are verified, but no credentialed browser interaction was performed in this deployment check.
