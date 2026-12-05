@@ -39,6 +39,14 @@ export async function resolveAdminAlert(dedupeKey:string) {
     where dedupe_key=$1 and status<>'resolved'`,[dedupeKey]);
 }
 
+function logChainMonitorSampleWriteFailure(status:'healthy'|'chain_mismatch'|'unavailable',error:unknown):void {
+  // Log only a bounded status and a database error code; never serialize the raw error,
+  // which may contain provider URLs, credentials, SQL parameters, or other secrets.
+  const rawCode=error&&typeof error==='object'&&'code' in error?(error as {code?:unknown}).code:undefined;
+  const code=typeof rawCode==='string'&&/^[A-Z0-9_]{1,32}$/.test(rawCode)?rawCode:undefined;
+  console.warn(JSON.stringify({level:'warn',event:'chain_monitor_sample_persist_failed',sampleStatus:status,...(code?{errorCode:code}:{})}));
+}
+
 let adminAlertMonitorStarted=false;
 
 /**
@@ -88,7 +96,7 @@ export async function runAdminOperationalChecks():Promise<boolean> {
       const chainStatus=chainId===env.chainId?'healthy':'chain_mismatch';
       await pool.query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status)
         values('configured_primary_bsc_rpc',$1,$2,$3,$4)`,
-        [chainId,blockNumber.toString(),rpcLatencyMs,chainStatus]).catch(()=>{});
+        [chainId,blockNumber.toString(),rpcLatencyMs,chainStatus]).catch(error=>logChainMonitorSampleWriteFailure(chainStatus,error));
       if(chainId!==env.chainId) {
         await upsertAdminAlert({
           dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
@@ -162,7 +170,7 @@ export async function runAdminOperationalChecks():Promise<boolean> {
       }
     } catch {
       await pool.query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status)
-        values('configured_primary_bsc_rpc',null,null,$1,'unavailable')`,[Date.now()-rpcStarted]).catch(()=>{});
+        values('configured_primary_bsc_rpc',null,null,$1,'unavailable')`,[Date.now()-rpcStarted]).catch(error=>logChainMonitorSampleWriteFailure('unavailable',error));
       await upsertAdminAlert({
         dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
         title:'Primary blockchain RPC unavailable',
