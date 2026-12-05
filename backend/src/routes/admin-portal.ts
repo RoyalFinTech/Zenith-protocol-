@@ -276,12 +276,13 @@ router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.co
  if(action==='assign'&&!/^[0-9a-f-]{36}$/i.test(assignedAdminId)) throw new HttpError(400,'Choose a valid staff account');
  if(note.length>500) throw new HttpError(400,'Resolution note must be 500 characters or fewer');
  await client.query('begin');
- const alert=(await client.query<{id:string;status:string;title:string}>(`select id,status,title from admin_alerts where id=$1 for update`,[id])).rows[0];
+ const alert=(await client.query<{id:string;status:string;title:string;assigned_to:string|null}>(`select id,status,title,assigned_to from admin_alerts where id=$1 for update`,[id])).rows[0];
  if(!alert) throw new HttpError(404,'Alert not found');
  if(action==='acknowledge'&&alert.status==='resolved') throw new HttpError(409,'Resolved alerts cannot be acknowledged');
  if(action==='resolve'&&alert.status==='resolved') throw new HttpError(409,'Alert is already resolved');
+ if((action==='assign'||action==='unassign')&&alert.status==='resolved') throw new HttpError(409,'Resolved alerts cannot be reassigned');
  if(action==='assign'){
-  const assignee=(await client.query<{id:string}>(`select id from admin_users where id=$1 and is_active=true`,[assignedAdminId])).rows[0];
+  const assignee=(await client.query<{id:string}>(`select id from admin_users where id=$1 and is_active=true for key share`,[assignedAdminId])).rows[0];
   if(!assignee) throw new HttpError(409,'Choose an active staff account');
   await client.query(`update admin_alerts set assigned_to=$2,assigned_at=now(),updated_at=now() where id=$1`,[id,assignedAdminId]);
  }else if(action==='unassign'){
@@ -293,7 +294,7 @@ router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.co
  }
  const auditAction=action==='assign'?'alert.assigned':action==='unassign'?'alert.unassigned':'alert.'+action;
  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata) values($1,$2,$3::jsonb)`,
-  [req.admin!.id,auditAction,JSON.stringify({alert_id:id,title:alert.title,note:note||null,assigned_admin_id:action==='assign'?assignedAdminId:null})]);
+  [req.admin!.id,auditAction,JSON.stringify({alert_id:id,title:alert.title,note:note||null,assigned_admin_id:action==='assign'?assignedAdminId:null,previous_assigned_admin_id:alert.assigned_to})]);
  await client.query('commit');
  res.json({id,status:action==='resolve'?'resolved':action==='acknowledge'?'acknowledged':alert.status,assignedTo:action==='assign'?assignedAdminId:action==='unassign'?null:undefined});
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
