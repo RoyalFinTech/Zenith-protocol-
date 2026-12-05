@@ -557,3 +557,13 @@ Next steps:
 - Next: inspect PR diff, run CI, review migration constraints/compatibility; then implement typed shadow-only ingestion and canonical block-hash reconciliation with independent RPC cross-checks. Add replay, duplicate log, same transaction distinct logs, race, provider disagreement and reorg tests. Never let shadow evidence mutate ledger, membership, balance or withdrawal state.
 - Render production blocker persists: workspace Royal Workspace, service `srv-dajmafdg1s2s73ba8k5g`, branch main, autoDeploy enabled, rootDir backend, no visible live build filters, healthCheckPath blank. Latest confirmed live SHA `f1174e604c910cf7a3ee9620efc90a5280bf7975`; WalletConnect local asset change remains not verified live. Operator must sync/apply `backend/**` and `frontend/**` build filters through existing Blueprint or Dashboard, then verify live service settings and deploy SHA. Do not create a duplicate service or manually trigger while autoDeploy is enabled.
 - Main post-merge CI is green. No production member/financial data changed.
+
+
+## 2026-12-05 continuation — Render filters applied; PR #85 merged
+
+- Operator completed the Render Build Filters step. Live service inspection confirms included `backend/**` and `frontend/**`, ignored paths empty, autoDeploy enabled on `main`, rootDir `backend`, and existing build/start commands preserved.
+- PR #85 passed CI run `47456797425` on both frontend and backend and was squash-merged to `main` as `3960573e9a364de5dc3fd4c5d0d6e4dc0d127405`. It adds the additive `chain_settlement_evidence` table, RLS/backend-only access controls, uniqueness constraints, integration checks and Phase 1 design note.
+- Render auto-started deploy `dep-dc9m5lm7bikc73907i4g` for the merge SHA; last observed status `build_in_progress`. Main push CI `47458760209` was also still running. Continue polling; do not claim live until the exact SHA is reported live.
+- CI migration validation used a disposable database. Production database migration rollout must be separately verified. The new table is not written by runtime and must remain shadow-only; no historical backfill, ledger mutation, member/balance/withdrawal change, indexer or reorg worker is active.
+- Next: verify post-merge CI and Render deploy; verify the production database migration using the approved Supabase workflow; check all three self-hosted wallet logos on production; then proceed with typed shadow ingestion, idempotency, independent RPC/block-hash cross-checks, provider disagreement/reorg tests and read-only reconciliation. Do not let shadow evidence mutate financial state.
+- `healthCheckPath` drift remains a separate issue. No production member or financial records changed.
