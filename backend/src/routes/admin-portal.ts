@@ -2,7 +2,7 @@ import {Router} from 'express';
 import {HttpError,parseLimit,getBearer} from '../utils/http.js';
 import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession} from '../services/admin-auth.js';
 import {requireAdminPortal} from '../middleware/admin-auth.js';
-import {query} from '../db.js';
+import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
@@ -19,6 +19,45 @@ router.patch('/credentials',async(req,res,next)=>{try{
   await changeAdminCredentials(req.admin!.id,currentPassword,newEmail,newPassword);
   res.status(204).end();
 }catch(e){next(e)}});
+
+
+router.get('/staff',async(_req,res,next)=>{try{
+  const r=await query(`select id,email,role,is_active,last_login_at,created_at,updated_at
+    from admin_users order by created_at asc`);
+  res.json({staff:r.rows});
+}catch(e){next(e)}});
+
+router.patch('/staff/:adminId',async(req,res,next)=>{const client=await pool.connect();try{
+  const targetId=String(req.params.adminId);
+  const role=req.body?.role==null?null:String(req.body.role);
+  const isActive=req.body?.isActive==null?null:req.body.isActive;
+  const allowedRoles=['admin','finance','support','compliance','operations'];
+  if(role!==null&&!allowedRoles.includes(role)) throw new HttpError(400,'Choose a valid non-root staff role');
+  if(isActive!==null&&typeof isActive!=='boolean') throw new HttpError(400,'isActive must be a boolean');
+  if(role===null&&isActive===null) throw new HttpError(400,'A role or active-status change is required');
+  await client.query('begin');
+  const target=(await client.query<{id:string;email:string;role:string;is_active:boolean}>(
+    `select id,email,role,is_active from admin_users where id=$1 for update`,[targetId])).rows[0];
+  if(!target) throw new HttpError(404,'Staff account not found');
+  if(target.id===req.admin!.id&&isActive===false) throw new HttpError(409,'You cannot suspend your own active session');
+  const nextRole=role??target.role;
+  const nextActive=isActive??target.is_active;
+  if(target.role==='super_admin'&&(nextRole!=='super_admin'||!nextActive)){
+    const roots=(await client.query<{count:number}>(`select count(*)::int as count from admin_users where role='super_admin' and is_active=true`)).rows[0]?.count??0;
+    if(roots<=1) throw new HttpError(409,'The last active Super Admin cannot be demoted or suspended');
+  }
+  await client.query(`update admin_users set role=$2,is_active=$3,updated_at=now() where id=$1`,[targetId,nextRole,nextActive]);
+  const changed=nextRole!==target.role||nextActive!==target.is_active;
+  if(changed) await client.query(`update admin_sessions set revoked_at=now() where admin_user_id=$1 and revoked_at is null`,[targetId]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,target_admin_user_id,action,metadata)
+    values($1,$2,'staff.account_updated',$3::jsonb)`,[req.admin!.id,targetId,JSON.stringify({
+      previous:{role:target.role,is_active:target.is_active},
+      next:{role:nextRole,is_active:nextActive},
+      sessions_revoked:changed
+    })]);
+  await client.query('commit');
+  res.json({staff:{id:target.id,email:target.email,role:nextRole,is_active:nextActive},sessionsRevoked:changed});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/overview',async(req,res,next)=>{try{
   const [users,purchases,revenue,liabilities,withdrawals,programs,activity]=await Promise.all([
