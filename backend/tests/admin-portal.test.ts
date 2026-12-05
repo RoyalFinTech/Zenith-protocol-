@@ -31,6 +31,7 @@ describe('admin portal static application', () => {
     expect(html).toContain('/alert-assignees');
     expect(adminRouteSource).toContain('assigned_to_email');
     expect(adminRouteSource).toContain('alert.assigned');
+    expect(adminRouteSource).toContain('Resolved alerts cannot be reassigned');
     expect(adminRouteSource).toContain('settlement evidence needs investigation');
     expect(adminRouteSource).toContain('withdrawal-queue-monitor');
     expect(html).toContain('Blockchain settlement evidence');
