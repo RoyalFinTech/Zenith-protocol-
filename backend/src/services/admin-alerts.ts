@@ -148,9 +148,7 @@ export async function runAdminOperationalChecks():Promise<boolean> {
             const confirmations=Number(blockNumber-evidenceBlock+1n);
             const canonicalBlock=await rpc.getBlock({blockNumber:evidenceBlock});
             if(!canonicalBlock) {
-              await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]);
-              await resolveAdminAlert('blockchain:evidence-check-failed:'+evidence.id);
-              continue;
+              throw Object.assign(new Error('Canonical block was not returned by the RPC provider'),{code:'BLOCK_NOT_FOUND'});
             }
             if(canonicalBlock.hash.toLowerCase()!==evidence.block_hash.toLowerCase()) {
               await pool.query(`update chain_settlement_evidence set canonicality_status='orphaned',
