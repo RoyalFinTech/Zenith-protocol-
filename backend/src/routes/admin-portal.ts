@@ -4,6 +4,8 @@ import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession
 import {requireAdminPortal} from '../middleware/admin-auth.js';
 import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
+import { createPublicClient, http } from 'viem';
+import { env } from '../config.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
@@ -162,6 +164,17 @@ router.get('/withdrawals',async(req,res,next)=>{try{
  res.json({withdrawals:r.rows});
 }catch(e){next(e)}});
 
+
+router.get('/chain-health',async(_req,res)=>{ 
+ const checkedAt=new Date().toISOString(),started=Date.now();
+ try{
+  const client=createPublicClient({transport:http(env.bscRpcUrl,{timeout:5000,retryCount:0})});
+  const [chainId,blockNumber,gasPrice]=await Promise.all([client.getChainId(),client.getBlockNumber(),client.getGasPrice()]);
+  res.json({status:chainId===env.chainId?'healthy':'chain_mismatch',expectedChainId:env.chainId,observedChainId:chainId,blockNumber:blockNumber.toString(),gasPriceWei:gasPrice.toString(),latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only'});
+ }catch{
+  res.json({status:'unavailable',expectedChainId:env.chainId,latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only',message:'The configured blockchain RPC did not respond successfully.'});
+ }
+});
 
 router.get('/chain-evidence',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
