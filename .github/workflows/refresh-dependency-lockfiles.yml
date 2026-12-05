@@ -1,0 +1,65 @@
+name: Refresh dependency lockfiles
+
+on:
+  push:
+    branches:
+      - security/dependency-remediation
+    paths:
+      - "backend/package.json"
+      - "backend/package-lock.json"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/refresh-dependency-lockfiles.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Refresh backend lockfile without force upgrades
+        working-directory: backend
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit fix --package-lock-only --no-fund
+      - name: Install backend exactly from refreshed lockfile
+        working-directory: backend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify backend
+        working-directory: backend
+        run: |
+          npm run lint
+          npm run check:admin-provision
+          npm test
+          npm audit --audit-level=moderate
+      - name: Refresh frontend lockfile to match package manifest
+        working-directory: frontend
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install frontend exactly from refreshed lockfile
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify frontend
+        working-directory: frontend
+        run: |
+          npm run build
+          npm run test:login
+          npm run test:trust-ui
+          npm audit --audit-level=moderate
+      - name: Commit refreshed lockfiles
+        run: |
+          if git diff --quiet -- backend/package-lock.json frontend/package-lock.json; then
+            echo "Lockfiles are already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/package-lock.json frontend/package-lock.json
+          git commit -m "chore(deps): refresh audited dependency lockfiles"
+          git push
