@@ -235,20 +235,6 @@ router.get('/alert-assignees',async(_req,res,next)=>{try{
 }catch(e){next(e)}});
  
 router.get('/alerts',async(req,res,next)=>{try{
- const overdue=(await query<{count:number}>(`select count(*)::int as count from withdrawal_requests
-   where status in ('pending','approved','processing') and created_at<now()-interval '24 hours'`)).rows[0]?.count??0;
- if(overdue>0) await upsertAdminAlert({dedupeKey:'operations:withdrawals-awaiting-review',category:'operations',severity:overdue>=10?'critical':'warning',
-   title:'Withdrawals awaiting admin review',message:overdue+' withdrawal request(s) have remained pending for more than 24 hours. Review the withdrawal queue and follow the approved review process.',
-   source:'withdrawal-queue-monitor',metadata:{overdueCount:overdue,ageThresholdHours:24}});
- else await resolveAdminAlert('operations:withdrawals-awaiting-review').catch(()=>{});
- const evidenceIssues=(await query<{count:number;disputed:number;orphaned:number}>(`select
-   count(*)::int as count,count(*) filter(where canonicality_status='disputed')::int as disputed,
-   count(*) filter(where canonicality_status='orphaned')::int as orphaned
-   from chain_settlement_evidence where canonicality_status in ('disputed','orphaned')`)).rows[0]??{count:0,disputed:0,orphaned:0};
- if(evidenceIssues.count>0) await upsertAdminAlert({dedupeKey:'blockchain:settlement-evidence-anomaly',category:'blockchain',severity:'critical',
-   title:'Blockchain settlement evidence needs investigation',message:evidenceIssues.count+' settlement evidence record(s) are marked disputed or orphaned. Investigate possible chain reorganisation or evidence inconsistency; do not treat this alert as an instruction to alter financial records.',
-   source:'chain-evidence-monitor',metadata:{disputed:evidenceIssues.disputed,orphaned:evidenceIssues.orphaned}});
- else await resolveAdminAlert('blockchain:settlement-evidence-anomaly').catch(()=>{});
  const limit=parseLimit(req.query.limit,100,300);
  const r=await query(`select a.id,a.category,a.severity,a.status,a.title,a.message,a.source,a.metadata,
    a.occurrence_count,a.first_seen_at,a.last_seen_at,a.acknowledged_at,a.resolved_at,a.resolution_note,
