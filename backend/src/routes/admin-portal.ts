@@ -192,7 +192,13 @@ router.get('/matrix',async(req,res,next)=>{try{
 
 router.get('/audit',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,200,500);
- const r=await query(`select a.id,a.action,a.entity_type,a.entity_id,a.metadata,a.created_at,u.username as actor from audit_logs a left join app_users u on u.id=a.actor_user_id order by a.created_at desc limit $1`,[limit]);
+ const r=await query(`select * from (
+   select a.id,a.action,'admin'::text as entity_type,a.metadata->>'member_id' as entity_id,a.metadata,a.created_at,staff.email as actor
+   from admin_audit_logs a left join admin_users staff on staff.id=a.actor_admin_user_id
+   union all
+   select a.id,a.action,a.entity_type,a.entity_id::text as entity_id,a.metadata,a.created_at,u.username as actor
+   from audit_logs a left join app_users u on u.id=a.actor_user_id
+ ) events order by created_at desc limit $1`,[limit]);
  res.json({logs:r.rows});
 }catch(e){next(e)}});
 
