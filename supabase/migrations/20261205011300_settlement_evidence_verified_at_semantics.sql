@@ -3,7 +3,8 @@
 -- must set verified_at explicitly after its own successful checks.
 
 alter table public.chain_settlement_evidence
-  alter column verified_at drop default;
+  alter column verified_at drop default,
+  alter column verified_at drop not null;
 
 comment on table public.chain_settlement_evidence is
   'Versioned, append-oriented chain receipt evidence for shadow verification. Runtime writes are observational only; evidence is not authoritative for financial accounting.';
