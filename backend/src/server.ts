@@ -17,7 +17,7 @@ import { healthcheck } from './db.js';
 import { HttpError } from './utils/http.js';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { renderReferralPreviewHtml } from './utils/referral-preview.js';
-import { recordApiFailure } from './services/admin-alerts.js';
+import { recordApiFailure, recordRateLimitedAuth } from './services/admin-alerts.js';
 
 const app=express();
 app.set('trust proxy', 1);
@@ -31,12 +31,12 @@ const pinRateLimiter = new RateLimiterMemory({ points: 5, duration: 60 });
 const adminLoginRateLimiter = new RateLimiterMemory({ points: 5, duration: 300 });
 const limitAdminLogin = (limiter: RateLimiterMemory) => async (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   try { await limiter.consume(req.ip ?? 'unknown'); next(); }
-  catch { next(new HttpError(429, 'Too many admin login attempts; please try again later')); }
+  catch { void recordRateLimitedAuth(req.originalUrl,req.ip??null).catch(()=>{}); next(new HttpError(429, 'Too many admin login attempts; please try again later')); }
 };
 
 const limitAuth = (limiter: RateLimiterMemory) => async (req: express.Request, _res: express.Response, next: express.NextFunction) => {
   try { await limiter.consume(req.ip ?? 'unknown'); next(); }
-  catch { next(new HttpError(429, 'Too many authentication attempts; please try again shortly')); }
+  catch { void recordRateLimitedAuth(req.originalUrl,req.ip??null).catch(()=>{}); next(new HttpError(429, 'Too many authentication attempts; please try again shortly')); }
 };
 app.disable('x-powered-by');
 app.use(helmet({
