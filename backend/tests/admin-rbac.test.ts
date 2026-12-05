@@ -36,6 +36,7 @@ describe('admin role-based permissions', () => {
     expect(adminPermissionForRoute('GET','/not-a-route')).toBeNull();
     expect(adminPermissionForRoute('GET','/chain-health')).toBe('blockchain.read');
     expect(adminPermissionForRoute('GET','/alerts')).toBe('alerts.read');
+    expect(adminPermissionForRoute('GET','/alert-assignees')).toBe('alerts.manage');
     expect(adminPermissionForRoute('PATCH','/alerts/alert-id')).toBe('alerts.manage');
     expect(adminPermissionForRoute('PATCH','/withdrawals/abc/status')).toBe('withdrawals.manage');
     expect(adminPermissionForRoute('POST','/withdrawals/abc/complete')).toBe('withdrawals.manage');
