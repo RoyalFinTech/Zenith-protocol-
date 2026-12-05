@@ -567,3 +567,14 @@ Next steps:
 - CI migration validation used a disposable database. Production database migration rollout must be separately verified. The new table is not written by runtime and must remain shadow-only; no historical backfill, ledger mutation, member/balance/withdrawal change, indexer or reorg worker is active.
 - Next: verify post-merge CI and Render deploy; verify the production database migration using the approved Supabase workflow; check all three self-hosted wallet logos on production; then proceed with typed shadow ingestion, idempotency, independent RPC/block-hash cross-checks, provider disagreement/reorg tests and read-only reconciliation. Do not let shadow evidence mutate financial state.
 - `healthCheckPath` drift remains a separate issue. No production member or financial records changed.
+
+
+## 2026-12-05 continuation — release live; production evidence table applied; shadow ingestion branch open
+
+- Render Build Filters were applied by the operator and verified through service settings: included `backend/**` and `frontend/**`, ignored paths empty. Auto-deploy is enabled on `main`; rootDir and build/start commands are unchanged.
+- PR #85 merged to main as `3960573e9a364de5dc3fd4c5d0d6e4dc0d127405`. Main CI run `47458760209` passed both frontend and backend. Render deploy `dep-dc9m5lm7bikc73907i4g` is live at that exact SHA.
+- Production Supabase project `fukvhfrqafudqwnnuimq` has the new `chain_settlement_evidence` table. Remote migration version is `20261205010644`; direct verification confirms RLS on, no anon/authenticated SELECT or INSERT privileges, two uniqueness constraints, and zero rows. No historical or financial records were changed.
+- Follow-up work is on `feat/phase1-shadow-settlement-ingestion`. It adds a typed writer for the exact matched BNB Chain USDT receipt/log, invoked after the existing settlement transaction commits. Failures are logged and isolated; no settlement or accounting behavior depends on the shadow write. Tests cover mapping and failure isolation.
+- This is not yet merged or deployed. The branch aligns the migration filename with the version recorded in production. CI must pass before merge.
+- Remaining Phase 1 gates: independent RPC receipt/block-hash cross-check; canonicality/reorg detection; safe retry/replay for failed evidence writes; read-only reconciliation report; monitoring and alerting. Never let shadow evidence mutate ledger, balances, membership or withdrawals.
+- Browser-level verification of the three local wallet logos remains outstanding; outbound DNS was unavailable from this execution environment. Render `healthCheckPath` remains blank while repo says `/health`; investigate separately. No production financial/member data changed.
