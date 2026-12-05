@@ -1707,3 +1707,14 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Next: resolve CI findings, then add Super Admin-only staff lifecycle APIs with transactional audit records and session revocation; test disabled-user/session behavior and migration behavior against zero/one/multiple admin fixtures; only after that add the staff UI. Browser/device QA remains outstanding.
 
 - Follow-up bootstrap alignment: the existing operator-gated `provision-admin.mjs` now explicitly creates the first provisioned administrator as `super_admin`. This preserves the explicit production provisioning guard and does not run automatically. The latest script-only commit did not yet have a separately returned workflow run when checked; its syntax/guard must be covered by the next terminal CI result.
+
+
+## 2026-12-05 — Admin staff lifecycle foundation
+
+- Added a dedicated `admin_audit_logs` table, separate from member `audit_logs`, recording the staff actor, target staff account, action, metadata, and timestamp. RLS is enabled and direct anon/authenticated access is revoked.
+- Added Super Admin-only staff listing and staff role/active-status update APIs. The only assignable staff roles through this API are Admin, Finance, Support, Compliance, and Operations; it does not permit creating or transferring the Super Admin role.
+- Staff role changes and suspension/reactivation revoke all active sessions for the target account.
+- Prevented self-suspension and prevented demotion/suspension of the last active Super Admin.
+- Every staff update is written to the separate staff audit table in the same database transaction as the change.
+- Added RBAC route tests for staff listing, staff updates, and staff audit reads.
+- The staff UI and invitation flow remain intentionally deferred until the backend lifecycle APIs pass CI and receive further security review. No production migration has been applied.
