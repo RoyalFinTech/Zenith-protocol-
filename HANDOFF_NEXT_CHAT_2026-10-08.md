@@ -548,3 +548,12 @@ Next steps:
 4. Resolve `healthCheckPath` drift separately after verifying `/health`.
 5. Design Phase 1 evidence storage/indexer in shadow mode, with block hash/log index/canonical reorg handling. Do not alter historical financial records or let the shadow indexer mutate accounting.
 6. Continue controlled first-admin provisioning, operator-controlled email sender verification, and financial/ledger integrity review.
+
+
+## 2026-12-05 continuation — CI green; Phase 1 evidence foundation opened
+
+- PR #84 merged to `main` as `a445fe9f484a44fb7288a5556553c26f732de863`. Post-merge workflow #1704 / run `47455605236` is now fully successful across frontend and backend, including production build, disposable database migrations, unit and integration tests.
+- Phase 1 work is on `feat/phase1-settlement-evidence-schema`, based on the Phase 0 merge. It adds migration `20261205010000_chain_settlement_evidence.sql` and design note `docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md`. The table is an additive, RLS-protected evidence store with chain/tx/block/log coordinates and token transfer details. It is not yet written by application code; no backfill, indexer, reorg watcher, financial mutation or contract deployment is included.
+- Next: inspect PR diff, run CI, review migration constraints/compatibility; then implement typed shadow-only ingestion and canonical block-hash reconciliation with independent RPC cross-checks. Add replay, duplicate log, same transaction distinct logs, race, provider disagreement and reorg tests. Never let shadow evidence mutate ledger, membership, balance or withdrawal state.
+- Render production blocker persists: workspace Royal Workspace, service `srv-dajmafdg1s2s73ba8k5g`, branch main, autoDeploy enabled, rootDir backend, no visible live build filters, healthCheckPath blank. Latest confirmed live SHA `f1174e604c910cf7a3ee9620efc90a5280bf7975`; WalletConnect local asset change remains not verified live. Operator must sync/apply `backend/**` and `frontend/**` build filters through existing Blueprint or Dashboard, then verify live service settings and deploy SHA. Do not create a duplicate service or manually trigger while autoDeploy is enabled.
+- Main post-merge CI is green. No production member/financial data changed.

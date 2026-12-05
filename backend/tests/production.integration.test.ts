@@ -686,4 +686,41 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const responses = await Promise.all(Array.from({ length: 11 }, () => request('/api/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: testAccount().address }) })));
     expect(responses.some(response => response.status === 429)).toBe(true);
   });
+  it('creates the shadow settlement evidence store with backend-only access and event uniqueness', async () => {
+    const columns = await database.pool.query<{column_name:string}>(
+      `select column_name from information_schema.columns
+       where table_schema='public' and table_name='chain_settlement_evidence'`
+    );
+    const names = new Set(columns.rows.map(row => row.column_name));
+    for (const required of [
+      'purchase_id','evidence_version','chain_id','transaction_hash','block_number',
+      'block_hash','transaction_index','log_index','token_contract','sender_address',
+      'receiver_address','raw_amount','token_decimals','receipt_status',
+      'observed_confirmations','provider_id','canonicality_status','verified_at'
+    ]) expect(names.has(required)).toBe(true);
+
+    const security = await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+      `select c.relrowsecurity as rls,
+              has_table_privilege('anon','public.chain_settlement_evidence','SELECT') as anon_select,
+              has_table_privilege('authenticated','public.chain_settlement_evidence','SELECT') as authenticated_select
+       from pg_class c
+       where c.oid='public.chain_settlement_evidence'::regclass`
+    );
+    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+
+    const constraints = await database.pool.query<{conname:string}>(
+      `select conname from pg_constraint
+       where conrelid='public.chain_settlement_evidence'::regclass`
+    );
+    const constraintNames = new Set(constraints.rows.map(row => row.conname));
+    expect(constraintNames.has('chain_settlement_evidence_one_per_purchase')).toBe(true);
+    expect(constraintNames.has('chain_settlement_evidence_unique_event')).toBe(true);
+
+    const policies = await database.pool.query<{count:number}>(
+      `select count(*)::int as count from pg_policies
+       where schemaname='public' and tablename='chain_settlement_evidence'`
+    );
+    expect(policies.rows[0]?.count).toBe(0);
+  });
+
 });

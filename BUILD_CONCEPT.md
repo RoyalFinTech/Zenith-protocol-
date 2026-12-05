@@ -439,3 +439,8 @@ The objective is progressive, evidence-based decentralization. Move only functio
 ## Phase 0 source inventory — 2026-12-05
 
 The initial source-based trust-boundary and payment-evidence inventory is maintained in [`docs/DECENTRALIZATION_INVENTORY_2026-12-05.md`](docs/DECENTRALIZATION_INVENTORY_2026-12-05.md). It confirms that BNB Chain USDT transfers are checked by the backend, while membership, matrix placement, reward allocation, balances, and withdrawals remain backend/database-controlled. It also records the missing structured evidence fields and reorg-reconciliation requirements to address before moving any financial rule on chain. This is a static source review, not a live-chain or independent security audit.
+
+
+## Phase 1 settlement evidence foundation — 2026-12-05
+
+The proposed additive database foundation for Phase 1 is documented in [`docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md`](docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md). It introduces a backend-only, RLS-protected evidence table for BNB Chain transaction, block and Transfer-log coordinates. This is schema groundwork only: the runtime settlement path remains unchanged, no historical evidence is backfilled, and no indexer or reorganisation watcher is active. Evidence ingestion must remain shadow-only until idempotency, independent RPC/canonical-block checks, reorg handling and reconciliation have passed review. No financial rules or production accounting are moved on chain by this phase.

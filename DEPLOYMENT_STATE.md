@@ -1142,3 +1142,13 @@ The original package lifecycle/admin implementation was already merged into main
 - Merge workflow #1696 / run `47455052606`: frontend job passed; backend job was still running its production build at record time. Verify terminal workflow conclusion before treating the merge CI gate as complete.
 - Separate `healthCheckPath` drift remains: live service blank, repo declares `/health`. Do not combine this change with build-filter sync.
 - Phase 0 source inventory is in `docs/DECENTRALIZATION_INVENTORY_2026-12-05.md`. Static inspection confirms backend verification of BNB Chain USDT transfer events but database/backend control of member, matrix, allocation, ledger and withdrawal logic. Full block/event evidence and reorg reconciliation remain design gaps; no contract deployment or financial migration is authorized by this documentation.
+
+
+## 2026-12-05 — CI green; Phase 1 evidence schema is pending review
+
+- Post-merge workflow #1704 / run `47455605236` for the Phase 0 merge completed successfully across frontend and backend. Backend lint, admin-provision guard, production bundle build, disposable migrations, unit tests and integration tests passed.
+- New PR work is on `feat/phase1-settlement-evidence-schema`, based on `a445fe9f484a44fb7288a5556553c26f732de863`. Its migration is additive and creates an RLS-protected `chain_settlement_evidence` table only; runtime does not write it, no historical rows are populated, and no financial/accounting behavior changes. Awaiting CI and review; not merged or deployed.
+- Production Render service remains `srv-dajmafdg1s2s73ba8k5g` in Royal Workspace. Live configuration: branch `main`, autoDeploy `yes`, rootDir `backend`, build command `npm ci && npm run build`, start command `npm start`, healthCheckPath blank; build filters are not visible/applied in service details.
+- Latest confirmed production deployment remains `f1174e604c910cf7a3ee9620efc90a5280bf7975` (`dep-dc9knfom7kps73aeg22g`). WalletConnect self-hosted logo change is not verified live. Do not claim production acceptance until the build filter is synced, a later main SHA is live, and the three wallet SVGs are verified.
+- The separate live `/health` configuration discrepancy remains unresolved. Do not change it as part of the build-filter task.
+- No production financial or member data was changed.
