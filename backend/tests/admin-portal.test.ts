@@ -25,6 +25,10 @@ describe('admin portal static application', () => {
     expect(html).toContain('/alerts?limit=150');
     expect(html).toContain('Acknowledge');
     expect(html).toContain('Resolve');
+    expect(html).toContain('Save assignment');
+    expect(html).toContain('/alert-assignees');
+    expect(adminRouteSource).toContain('assigned_to_email');
+    expect(adminRouteSource).toContain('alert.assigned');
     expect(adminRouteSource).toContain('settlement evidence needs investigation');
     expect(adminRouteSource).toContain('withdrawal-queue-monitor');
     expect(html).toContain('Blockchain settlement evidence');
