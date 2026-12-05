@@ -1,0 +1,83 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/db.js', () => ({ pool: { connect: vi.fn(), query: vi.fn() } }));
+vi.mock('../src/config.js', () => ({ env: { nodeEnv: 'test', chainId: 56, bscRpcUrl: 'https://bsc.example' } }));
+vi.mock('viem', () => ({ createPublicClient: vi.fn(), http: vi.fn(() => ({ transport: 'mock' })) }));
+
+import { pool } from '../src/db.js';
+import { createPublicClient, http } from 'viem';
+import { runAdminOperationalChecks } from '../src/services/admin-alerts.js';
+
+const client = {
+  query: vi.fn(),
+  release: vi.fn()
+};
+const rpc = {
+  getChainId: vi.fn(),
+  getBlockNumber: vi.fn()
+};
+const connectMock = pool.connect as unknown as ReturnType<typeof vi.fn>;
+const queryMock = pool.query as unknown as ReturnType<typeof vi.fn>;
+const createClientMock = createPublicClient as unknown as ReturnType<typeof vi.fn>;
+
+let queryCalls: Array<{ sql: string; args: unknown[] }> = [];
+
+describe('independent admin operational monitor', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryCalls = [];
+    client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ locked: true }] };
+      return { rows: [] };
+    });
+    connectMock.mockResolvedValue(client);
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text = String(sql);
+      queryCalls.push({ sql: text, args });
+      if (text.includes('from withdrawal_requests')) return { rows: [{ count: 12 }] };
+      if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 2, disputed: 1, orphaned: 1 }] };
+      return { rows: [] };
+    });
+    rpc.getChainId.mockResolvedValue(56);
+    rpc.getBlockNumber.mockResolvedValue(123n);
+    createClientMock.mockReturnValue(rpc);
+  });
+
+  it('records overdue withdrawals and disputed evidence without an admin session', async () => {
+    await expect(runAdminOperationalChecks()).resolves.toBe(true);
+    const inserts = queryCalls.filter(call => call.sql.includes('insert into admin_alerts'));
+    expect(inserts.map(call => call.args[0])).toEqual(expect.arrayContaining([
+      'operations:withdrawals-awaiting-review',
+      'blockchain:settlement-evidence-anomaly'
+    ]));
+    expect(client.query).toHaveBeenCalledWith('commit');
+    expect(client.release).toHaveBeenCalled();
+    expect(http).toHaveBeenCalledWith('https://bsc.example', { timeout: 5000, retryCount: 0 });
+  });
+
+  it('records a critical alert when the configured RPC reports the wrong chain', async () => {
+    rpc.getChainId.mockResolvedValue(97);
+    await runAdminOperationalChecks();
+    const inserts = queryCalls.filter(call => call.sql.includes('insert into admin_alerts'));
+    expect(inserts.map(call => call.args[0])).toContain('blockchain:primary-rpc-chain-mismatch');
+  });
+
+  it('records RPC unavailability when the read-only probe fails', async () => {
+    rpc.getChainId.mockRejectedValue(new Error('provider timeout'));
+    await runAdminOperationalChecks();
+    const inserts = queryCalls.filter(call => call.sql.includes('insert into admin_alerts'));
+    expect(inserts.map(call => call.args[0])).toContain('blockchain:primary-rpc-unavailable');
+  });
+
+  it('skips a cycle when another API instance holds the advisory lock', async () => {
+    client.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('pg_try_advisory_xact_lock')) return { rows: [{ locked: false }] };
+      return { rows: [] };
+    });
+    await expect(runAdminOperationalChecks()).resolves.toBe(false);
+    expect(queryMock).not.toHaveBeenCalled();
+    expect(createClientMock).not.toHaveBeenCalled();
+    expect(client.query).toHaveBeenCalledWith('rollback');
+    expect(client.release).toHaveBeenCalled();
+  });
+});
