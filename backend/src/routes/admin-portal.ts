@@ -299,6 +299,24 @@ router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.co
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
  
  
+router.get('/chain-monitor/history',async(req,res,next)=>{try{
+ const requestedDays=Number(req.query.days??1),days=[1,7,30].includes(requestedDays)?requestedDays:NaN;
+ if(!Number.isInteger(days)) throw new HttpError(400,'Monitor history range must be 1, 7, or 30 days');
+ const [samples,summary]=await Promise.all([
+  query(`select id,provider_id,chain_id,block_number::text as block_number,latency_ms,status,checked_at
+    from chain_monitor_samples where checked_at>=now()-($1::int*interval '1 day')
+    order by checked_at desc limit 500`,[days]),
+  query(`select count(*)::int as checks,
+    count(*) filter(where status='healthy')::int as healthy,
+    count(*) filter(where status='chain_mismatch')::int as mismatches,
+    count(*) filter(where status='unavailable')::int as unavailable,
+    coalesce(round(avg(latency_ms))::int,0) as average_latency_ms,
+    max(checked_at) as last_checked_at
+    from chain_monitor_samples where checked_at>=now()-($1::int*interval '1 day')`,[days])
+ ]);
+ res.json({periodDays:days,samples:samples.rows,summary:summary.rows[0]});
+}catch(e){next(e)}});
+ 
 router.get('/chain-evidence',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
  const r=await query(`select e.id,e.purchase_id,e.chain_id,e.transaction_hash,e.block_number,e.block_hash,e.transaction_index,e.log_index,e.token_contract,e.sender_address,e.receiver_address,e.raw_amount,e.token_decimals,e.receipt_status,e.observed_confirmations,e.provider_id,e.canonicality_status,e.observed_at,e.verified_at,e.last_checked_at
