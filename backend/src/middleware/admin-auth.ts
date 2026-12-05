@@ -39,7 +39,7 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if((method==='PATCH'&&/^\/withdrawals\/[^/]+\/status$/.test(p))||
      (method==='POST'&&/^\/withdrawals\/[^/]+\/complete$/.test(p))) return 'withdrawals.manage';
   if(method==='GET'&&p==='/matrix') return 'matrix.read';
-  if(method==='GET'&&(p==='/chain-evidence'||p==='/chain-health')) return 'blockchain.read';
+  if(method==='GET'&&(p==='/chain-evidence'||p==='/chain-health'||p==='/chain-monitor/history')) return 'blockchain.read';
   if(method==='GET'&&p==='/audit') return 'audit.read';
   if(method==='GET'&&p==='/alerts') return 'alerts.read';
   if(method==='GET'&&p==='/alert-assignees') return 'alerts.manage';
