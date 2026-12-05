@@ -1317,3 +1317,14 @@ The live admin alert centre remains deployed. A separate full dependency audit i
 - **Frontend PR #89:** compatible wallet/build dependency updates reduce frontend audit findings from 16 production findings to nine high Reown AppKit/Zod findings. AppKit 2.0.0 has an unresolved Wagmi peer conflict and was not force-installed. Awaiting separate review; do not deploy this frontend update until the remaining nine high findings are mitigated or an explicit risk acceptance is recorded.
 
 No dependency remediation has been merged or deployed as of this checkpoint. Production member and financial data remain unchanged.
+
+
+## 2026-12-05 — Backend dependency remediation live
+
+- PR #90 merged as `ab96a74a605e91e289f3af74d47bc903b0833e26`.
+- Render API deploy `dep-dca0kj0ae00c73dfj7o0`: **live**; startup log confirms API listening on port 10000.
+- Render admin static deploy `dep-dca0kj0ae00c73dfj860`: **live**.
+- Production API install output: **found 0 vulnerabilities**.
+- Full PR CI `47522234860` passed backend and frontend checks, including disposable PostgreSQL migrations, unit/integration tests, frontend build and login/trust UI tests.
+
+Frontend wallet dependency remediation is isolated in PR #91 and remains unmerged/undeployed because nine high Reown AppKit/Zod findings remain. Do not merge or deploy that frontend update until an upstream patched release or a reviewed mitigation/risk decision is available.
