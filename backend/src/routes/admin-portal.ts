@@ -151,7 +151,8 @@ router.get('/users/:userId',async(req,res,next)=>{try{
   canMatrix?query(`select pg.code as program_code,pg.name as program_name,mm.level,mm.position,mm.status,mm.created_at
     from matrix_memberships mm join programs pg on pg.id=mm.program_id
     where mm.user_id=$1 order by mm.created_at desc limit 20`,[userId]):Promise.resolve(null),
-  query(`select icon,title,description,status,occurred_at from activity_events
+  canFinancial?query(`select icon,title,description,status,occurred_at from activity_events
+    where user_id=$1 order by occurred_at desc limit 25`,[userId]):query(`select icon,title,status,occurred_at from activity_events
     where user_id=$1 order by occurred_at desc limit 25`,[userId]),
   canFinancial?query(`select id,created_at,amount,asset,status,destination_address,tx_hash,rejection_reason
     from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId]):Promise.resolve(null)
