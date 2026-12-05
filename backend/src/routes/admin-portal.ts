@@ -252,13 +252,16 @@ router.get('/alerts',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,300);
  const r=await query(`select a.id,a.category,a.severity,a.status,a.title,a.message,a.source,a.metadata,
    a.occurrence_count,a.first_seen_at,a.last_seen_at,a.acknowledged_at,a.resolved_at,a.resolution_note,
-   a.assigned_to,a.assigned_at,assignee.email as assigned_to_email,
+   case when $2::text in ('super_admin','admin','compliance','operations') then a.assigned_to else null end as assigned_to,
+   a.assigned_at,
+   case when $2::text in ('super_admin','admin','compliance','operations') then assignee.email
+     when a.assigned_to is not null then 'Assigned staff member' else null end as assigned_to_email,
    actor.email as acknowledged_by_email,resolver.email as resolved_by_email
    from admin_alerts a left join admin_users actor on actor.id=a.acknowledged_by
    left join admin_users resolver on resolver.id=a.resolved_by
    left join admin_users assignee on assignee.id=a.assigned_to
    order by case a.status when 'open' then 0 when 'acknowledged' then 1 else 2 end,
-     case a.severity when 'critical' then 0 when 'warning' then 1 else 2 end,a.last_seen_at desc limit $1`,[limit]);
+     case a.severity when 'critical' then 0 when 'warning' then 1 else 2 end,a.last_seen_at desc limit $1`,[limit,req.admin!.role]);
  const counts=(await query(`select count(*) filter(where status='open')::int as open,
    count(*) filter(where status='acknowledged')::int as acknowledged,
    count(*) filter(where status='resolved')::int as resolved,
