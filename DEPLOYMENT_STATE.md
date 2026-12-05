@@ -1216,3 +1216,11 @@ The original package lifecycle/admin implementation was already merged into main
 - An earlier staff CI run failed at TypeScript lint because of a malformed route regex. The regex was fixed and new CI runs were started for the corrected middleware, concurrency lock, and staff UI. Terminal success has not yet been confirmed.
 - This is feature-branch-only. Do not merge, deploy, or apply either admin migration until CI, migration/integration tests, security review, and browser/device QA are all green and rollout is explicitly approved.
 - Production remains unchanged: no production schema migration, staff/admin account modification, financial/member record modification, merge, or deployment has occurred.
+
+
+## 2026-12-05 — Admin RBAC/staff feature CI checkpoint
+
+- CI run `47506131089` passed both backend and frontend jobs for commit `bb0ae1279e322c1d141452069b740103065e9ec5`. The feature branch includes role-based API authorization, protected staff lifecycle endpoints, separate staff audit history, and the Super Admin-only staff management screen.
+- Commit `06770c4` adds further frontend assertions for the staff controls and role-aware navigation; its CI is pending and must pass before the branch's latest state is considered fully green.
+- Staff invitation creation remains deliberately gated pending a reviewed one-time token/password activation design and verified sender-domain configuration. No temporary passwords or unverified email sends are being used.
+- No production migration, staff/admin account mutation, member/financial record mutation, merge, or deployment has occurred.
