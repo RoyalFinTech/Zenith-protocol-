@@ -1307,3 +1307,13 @@ Manual signed-in portal acceptance is still outstanding; deployment status and s
 
 
 Security follow-up tracked in GitHub issue [#88 — production npm audit findings](https://github.com/RoyalFinTech/Zenith-protocol-/issues/88). This is separate from the successful admin-alert deployment; do not apply force upgrades without package/advisory review.
+
+
+## 2026-12-05 — Dependency security follow-up
+
+The live admin alert centre remains deployed. A separate full dependency audit identified backend and frontend production issues; details are tracked in GitHub issue #88.
+
+- **Backend PR #90:** targeted dependency upgrades and refreshed lockfile; backend npm audit now reports zero vulnerabilities. Awaiting its own PR CI before merge and API deployment.
+- **Frontend PR #89:** compatible wallet/build dependency updates reduce frontend audit findings from 16 production findings to nine high Reown AppKit/Zod findings. AppKit 2.0.0 has an unresolved Wagmi peer conflict and was not force-installed. Awaiting separate review; do not deploy this frontend update until the remaining nine high findings are mitigated or an explicit risk acceptance is recorded.
+
+No dependency remediation has been merged or deployed as of this checkpoint. Production member and financial data remain unchanged.
