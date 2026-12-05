@@ -27,6 +27,18 @@ router.get('/staff',async(_req,res,next)=>{try{
   res.json({staff:r.rows});
 }catch(e){next(e)}});
 
+
+router.get('/staff/audit',async(req,res,next)=>{try{
+  const limit=parseLimit(req.query.limit,200,500);
+  const r=await query(`select l.id,l.action,l.metadata,l.created_at,
+      actor.email as actor_email,target.email as target_email
+    from admin_audit_logs l
+    left join admin_users actor on actor.id=l.actor_admin_user_id
+    left join admin_users target on target.id=l.target_admin_user_id
+    order by l.created_at desc limit $1`,[limit]);
+  res.json({logs:r.rows});
+}catch(e){next(e)}});
+
 router.patch('/staff/:adminId',async(req,res,next)=>{const client=await pool.connect();try{
   const targetId=String(req.params.adminId);
   const role=req.body?.role==null?null:String(req.body.role);
