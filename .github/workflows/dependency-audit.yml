@@ -1,0 +1,100 @@
+name: Dependency security audit
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "backend/package.json"
+      - "backend/package-lock.json"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        workspace: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.workspace }}/package-lock.json
+      - name: Install exact locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Collect full dependency audit (including development dependencies)
+        id: full
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > /tmp/audit-full.json
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          node -e '
+            const fs=require("fs");
+            const a=JSON.parse(fs.readFileSync("/tmp/audit-full.json","utf8"));
+            const m=a.metadata?.vulnerabilities||{};
+            const out=[];
+            out.push("### "+process.env.WORKSPACE+" — full dependency tree");
+            out.push("Audit exit code: "+process.env.EXIT_CODE);
+            out.push("| Severity | Count |","|---|---:|");
+            for(const k of ["critical","high","moderate","low","info"]) out.push("| "+k+" | "+(m[k]||0)+" |");
+            out.push("");
+            for(const [name,v] of Object.entries(a.vulnerabilities||{})) {
+              out.push("#### "+name+" — "+v.severity);
+              out.push("- Direct: "+v.isDirect+"; installed: "+(v.range||"unknown"));
+              out.push("- Affected range: "+(v.range||"unknown"));
+              out.push("- Fix available: "+JSON.stringify(v.fixAvailable));
+              for(const adv of v.via||[]) {
+                if(typeof adv==="string") out.push("- Dependency path: "+adv);
+                else out.push("- Advisory: "+adv.title+" ("+(adv.url||"no URL")+") — range "+(adv.range||"unspecified"));
+              }
+              out.push("");
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,out.join("\n")+"\n");
+          ' 
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+          EXIT_CODE: ${{ steps.full.outputs.exit_code }}
+      - name: Collect production-only dependency audit
+        shell: bash
+        run: |
+          set +e
+          npm audit --omit=dev --json > /tmp/audit-production.json
+          code=$?
+          node -e '
+            const fs=require("fs");
+            const a=JSON.parse(fs.readFileSync("/tmp/audit-production.json","utf8"));
+            const m=a.metadata?.vulnerabilities||{};
+            const out=["### "+process.env.WORKSPACE+" — production dependencies only","Audit exit code: "+process.env.EXIT_CODE,"| Severity | Count |","|---|---:|"];
+            for(const k of ["critical","high","moderate","low","info"]) out.push("| "+k+" | "+(m[k]||0)+" |");
+            for(const [name,v] of Object.entries(a.vulnerabilities||{})) {
+              out.push("#### "+name+" — "+v.severity);
+              out.push("- Range: "+(v.range||"unknown")+"; fix: "+JSON.stringify(v.fixAvailable));
+              for(const adv of v.via||[]) if(typeof adv!=="string") out.push("- "+adv.title+" — "+(adv.url||"no URL")+" — "+(adv.range||"unspecified"));
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,out.join("\n")+"\n");
+          '
+        env:
+          WORKSPACE: ${{ matrix.workspace }}
+          EXIT_CODE: ${{ steps.full.outputs.exit_code }}
+      - name: Preserve machine-readable reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-${{ matrix.workspace }}
+          path: |
+            /tmp/audit-full.json
+            /tmp/audit-production.json
+          if-no-files-found: warn
+          retention-days: 14
