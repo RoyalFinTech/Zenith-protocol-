@@ -1189,3 +1189,13 @@ The original package lifecycle/admin implementation was already merged into main
 - Feature branch adds protected `GET /api/admin-portal/chain-evidence` and a Blockchain monitor UI section. It reads the production evidence table's verified schema but has not been deployed or exercised against the live admin API.
 - No production database schema/data, financial/member records, Render service configuration, or deployment was changed by this feature work.
 - Latest feature commit `c3ca87674d4ef9cf80b50772d576c2d545249ba0` has no returned GitHub workflow run or combined status result; CI is not confirmed. Do not merge or deploy until tests and authorization review pass.
+
+
+## 2026-12-05 — Admin RBAC foundation is feature-only; no production rollout
+
+- `feat/admin-control-center` now contains an additive role migration, server-side route authorization and RBAC unit tests. The branch is 14 commits ahead of `main` and 0 behind before this documentation-only commit.
+- Migration `20261205012000_admin_role_based_access_control.sql` has NOT been applied to production Supabase. Its one-admin promotion guard is designed to preserve the existing sole admin as Super Admin; if more than one admin exists at migration time it aborts and requires explicit operator role assignment. New admin rows default to `support`.
+- No production admin role, admin account, active session, member/financial record, database schema, Render setting or deployment was changed. The existing admin login is not expected to gain role metadata in production until the migration and corresponding backend release are intentionally rolled out together.
+- GitHub Actions run #1759 (`47503861823`) for the RBAC code was still in progress at the time of this update. Do not merge or deploy until terminal CI is green, migration tests and security review pass, and runtime/browser QA is performed.
+- Staff creation/invitation, role changes, suspension/reactivation, staff session revocation, detailed member management and the staff UI remain unimplemented. No staff controls should be exposed yet.
+- Production stays on the previously verified main deployment. This feature branch is not deployed; no production migration or data change is authorized by this record.
