@@ -312,7 +312,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const replacementPassword = randomBytes(24).toString('base64url');
     const passwordHash = await hashAdminPassword(adminPassword);
     const admin = await database.pool.query<{id:string}>(
-      `insert into admin_users(email,password_hash,is_active) values($1,$2,true) returning id`,
+      `insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`,
       [adminEmail,passwordHash]
     );
     const adminId = admin.rows[0]!.id;
@@ -391,7 +391,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminEmail = `ci-withdrawal-admin-${randomUUID()}@example.test`;
     const adminPassword = randomBytes(24).toString('base64url');
     const passwordHash = await hashAdminPassword(adminPassword);
-    const admin = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,is_active) values($1,$2,true) returning id`, [adminEmail,passwordHash]);
+    const admin = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`, [adminEmail,passwordHash]);
     const adminId = admin.rows[0]!.id;
     try {
       const withdrawal = await database.pool.query<{id:string}>(`
