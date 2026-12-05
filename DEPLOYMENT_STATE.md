@@ -1341,3 +1341,15 @@ Frontend wallet dependency remediation is isolated in PR #91 and remains unmerge
 **Not yet device-verified:** MetaMask, Trust Wallet, WalletConnect QR and additional BNB-compatible wallets must still be tested on actual devices/browsers. CI and Render live status do not prove the signature prompt appears in each wallet. Customer guidance: use the wallet's built-in dApp browser when available; for desktop use WalletConnect QR and approve on the phone. Never ask customers to share a PIN, seed phrase or private key.
 
 PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; the nine high Reown AppKit/Zod findings are not resolved by PR #92. The earlier backend dependency remediation remains live with zero findings in the backend install audit.
+
+
+## 2026-12-05 — Admin alert assignment and recurrence tracking deployed
+
+- PR #93 merged to `main` as `a7de28bb4daef1a055caa1d3a5e147c4d6d40f8d`. Final CI run `47536680629` passed backend lint, production build, all migrations on disposable PostgreSQL, unit tests and integration tests; frontend build and login/trust UI checks also passed.
+- Added alert assignment/unassignment to the admin inbox. Assignment targets must be active staff; every assignment change is written to `admin_audit_logs`; resolved alerts cannot be reassigned. Staff-directory access is restricted to roles with `alerts.manage`. Finance/support retain read-only alert access and see only a generic assigned-staff label, not staff email addresses.
+- Fixed the recurrence counter so the five-minute occurrence threshold uses `last_counted_at`, not `last_seen_at`. Routine 30-second dashboard polling can no longer reset the counter before it increments.
+- Production migration `20261205153102_admin_alert_assignment_and_occurrence_count` was applied to Zenith Supabase project `fukvhfrqafudqwnnuimq` before deployment. Verified columns `assigned_to`, `assigned_at`, `last_counted_at`, foreign key to `admin_users`, and index `idx_admin_alerts_assigned_to_status`. The existing alert row count remained 1; no row had a null `last_counted_at`. No member or financial records were changed.
+- Render API deploy `dep-dca2tge7bikc739cs4n0` is Live on the merged commit; admin static deploy `dep-dca2tge7bikc739cs4ig` is Live on the same commit. API build logs reported `found 0 vulnerabilities`; runtime logged `Zenit API listening on 0.0.0.0:10000`.
+- Alerts remain strictly in-app. No email, SMS, browser push or member-facing notification was introduced.
+- Remaining verification: perform an authenticated Super Admin browser test of assigning, unassigning, acknowledging and resolving an alert. Actual wallet acceptance on customer devices remains outstanding. Independent background monitoring is also not yet implemented: operational checks are still triggered by authenticated admin API activity, so this remains a follow-up before calling alert coverage complete.
+- PR #91 frontend dependency remediation remains open and undeployed because nine high-severity AppKit 1.x dependency findings remain unresolved. Do not merge it without a reproducible lockfile, passing CI and a reviewed security decision.
