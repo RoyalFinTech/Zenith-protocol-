@@ -7,6 +7,7 @@ import { createPublicClient, erc20Abi, getAddress, http, parseEventLogs, parseUn
 import { bsc } from 'viem/chains';
 import { comparePackageTiers, isUniqueConstraintViolation } from '../utils/financial.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
+import { recordShadowSettlementEvidence } from '../services/settlement-evidence.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -571,6 +572,25 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`
     );
     await client.query('commit');
+
+    // Shadow-only observation: the established settlement has committed already.
+    // A failed evidence write must never change the payment result or accounting.
+    await recordShadowSettlementEvidence(client, {
+      purchaseId,
+      chainId: env.chainId,
+      transactionHash: txHash,
+      blockNumber: receipt.blockNumber,
+      blockHash: receipt.blockHash,
+      transactionIndex: receipt.transactionIndex,
+      logIndex: matched.logIndex,
+      tokenContract: token,
+      senderAddress: req.auth!.walletAddress,
+      receiverAddress: receiver,
+      rawAmount: matched.args.value,
+      tokenDecimals: decimals,
+      observedConfirmations: confirmations
+    });
+
     if (notificationId) {
       void sendUserPushNotification(
         req.auth!.userId,
