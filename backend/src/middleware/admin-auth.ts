@@ -16,7 +16,7 @@ declare global {
 
 const ROLE_PERMISSIONS:Record<Exclude<AdminRole,'super_admin'>,ReadonlySet<AdminPermission>>={
   admin:new Set(['session.read','dashboard.read','members.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage']),
-  finance:new Set(['session.read','dashboard.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','withdrawals.manage','blockchain.read','audit.read','alerts.read']),
+  finance:new Set(['session.read','dashboard.read','purchases.read','revenue.read','withdrawals.read','withdrawals.manage','blockchain.read','audit.read','alerts.read']),
   support:new Set(['session.read','dashboard.read','members.read','purchases.read','alerts.read']),
   compliance:new Set(['session.read','dashboard.read','members.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage']),
   operations:new Set(['session.read','dashboard.read','purchases.read','withdrawals.read','matrix.read','blockchain.read','alerts.read','alerts.manage'])
