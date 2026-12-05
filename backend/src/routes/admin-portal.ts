@@ -101,9 +101,36 @@ router.get('/charts',async(req,res,next)=>{try{
 
 router.get('/users',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select u.id,u.username,u.display_name,u.email,u.role,u.wallet_address,u.created_at,count(distinct m.id)::int as memberships,coalesce(sum(l.amount) filter(where l.type='earned' and l.status='completed'),0)::text as earned from app_users u left join matrix_memberships m on m.user_id=u.id left join ledger_transactions l on l.user_id=u.id group by u.id order by u.created_at desc limit $1`,[limit]);
+ const r=await query(`select u.id,u.username,u.display_name,u.email,u.role,u.wallet_address,u.account_status,u.suspended_at,u.suspension_reason,u.created_at,count(distinct m.id)::int as memberships,coalesce(sum(l.amount) filter(where l.type='earned' and l.status='completed'),0)::text as earned from app_users u left join matrix_memberships m on m.user_id=u.id left join ledger_transactions l on l.user_id=u.id group by u.id order by u.created_at desc limit $1`,[limit]);
  res.json({users:r.rows});
 }catch(e){next(e)}});
+
+router.patch('/users/:userId/access',async(req,res,next)=>{const client=await pool.connect();try{
+ const userId=String(req.params.userId);
+ const action=String(req.body?.action??'').trim().toLowerCase();
+ const reason=String(req.body?.reason??'').trim();
+ if(!['suspend','reactivate'].includes(action)) throw new HttpError(400,'Choose suspend or reactivate');
+ if(action==='suspend'&&!reason) throw new HttpError(400,'A reason is required when suspending a member');
+ if(reason.length>500) throw new HttpError(400,'Reason must be 500 characters or fewer');
+ await client.query('begin');
+ const member=(await client.query<{id:string;username:string;account_status:string}>(
+  `select id,username,account_status from app_users where id=$1 for update`,[userId])).rows[0];
+ if(!member) throw new HttpError(404,'Member account not found');
+ const nextStatus=action==='suspend'?'suspended':'active';
+ if(member.account_status===nextStatus) throw new HttpError(409,`Member is already ${nextStatus}`);
+ if(nextStatus==='suspended'){
+  await client.query(`update app_users set account_status='suspended',suspended_at=now(),suspension_reason=$2,updated_at=now() where id=$1`,[userId,reason]);
+  const revoked=await client.query(`update user_sessions set revoked_at=now() where user_id=$1 and revoked_at is null`,[userId]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+   values($1,'member.suspended',$2::jsonb)`,[req.admin!.id,JSON.stringify({member_id:userId,username:member.username,reason,sessions_revoked:revoked.rowCount??0})]);
+ }else{
+  await client.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null,updated_at=now() where id=$1`,[userId]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+   values($1,'member.reactivated',$2::jsonb)`,[req.admin!.id,JSON.stringify({member_id:userId,username:member.username,previous_status:member.account_status})]);
+ }
+ await client.query('commit');
+ res.json({member:{id:member.id,username:member.username,account_status:nextStatus},sessionsRevoked:nextStatus==='suspended'});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/purchases',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
