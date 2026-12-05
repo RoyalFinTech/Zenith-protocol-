@@ -60,6 +60,50 @@ describe('independent admin operational monitor', () => {
     expect(http).toHaveBeenCalledWith('https://bsc.example', { timeout: 8000, retryCount: 0 });
   });
 
+  it('logs a sanitized warning and continues when a healthy RPC sample cannot be persisted', async () => {
+    const warning=vi.spyOn(console,'warn').mockImplementation(() => {});
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text=String(sql);
+      queryCalls.push({sql:text,args});
+      if(text.includes('insert into chain_monitor_samples')) throw Object.assign(new Error('postgres error with secret https://private.example/key'),{code:'08006'});
+      if(text.includes('from withdrawal_requests')) return {rows:[{count:0}]};
+      if(text.includes('from chain_settlement_evidence')) return {rows:[{count:0,disputed:0,orphaned:0}]};
+      if(text.includes('select id,transaction_hash')) return {rows:[]};
+      return {rows:[]};
+    });
+
+    await expect(runAdminOperationalChecks()).resolves.toBe(true);
+    expect(warning).toHaveBeenCalledTimes(1);
+    const payload=JSON.parse(String(warning.mock.calls[0][0]));
+    expect(payload).toEqual({level:'warn',event:'chain_monitor_sample_persist_failed',sampleStatus:'healthy',errorCode:'08006'});
+    expect(String(warning.mock.calls[0][0])).not.toContain('private.example');
+    expect(client.query).toHaveBeenCalledWith('commit');
+    warning.mockRestore();
+  });
+
+  it('logs a sanitized warning and preserves the unavailable-RPC alert when its sample cannot be persisted', async () => {
+    const warning=vi.spyOn(console,'warn').mockImplementation(() => {});
+    rpc.getChainId.mockRejectedValue(new Error('provider failure with secret https://private.example/key'));
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text=String(sql);
+      queryCalls.push({sql:text,args});
+      if(text.includes('insert into chain_monitor_samples')) throw Object.assign(new Error('database rejected sample'),{code:'23505'});
+      if(text.includes('from withdrawal_requests')) return {rows:[{count:0}]};
+      if(text.includes('from chain_settlement_evidence')) return {rows:[{count:0,disputed:0,orphaned:0}]};
+      if(text.includes('select id,transaction_hash')) return {rows:[]};
+      return {rows:[]};
+    });
+
+    await expect(runAdminOperationalChecks()).resolves.toBe(true);
+    expect(warning).toHaveBeenCalledTimes(1);
+    const payload=JSON.parse(String(warning.mock.calls[0][0]));
+    expect(payload).toEqual({level:'warn',event:'chain_monitor_sample_persist_failed',sampleStatus:'unavailable',errorCode:'23505'});
+    expect(String(warning.mock.calls[0][0])).not.toContain('private.example');
+    expect(queryCalls.some(call=>call.sql.includes('insert into admin_alerts')&&call.args[0]==='blockchain:primary-rpc-unavailable')).toBe(true);
+    expect(client.query).toHaveBeenCalledWith('commit');
+    warning.mockRestore();
+  });
+
   it('records a critical alert when the configured RPC reports the wrong chain', async () => {
     rpc.getChainId.mockResolvedValue(97);
     await runAdminOperationalChecks();
