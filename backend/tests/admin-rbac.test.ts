@@ -40,6 +40,15 @@ describe('admin role-based permissions', () => {
     expect(adminPermissionForRoute('GET','/withdrawals')).toBe('withdrawals.read');
   });
 
+  it('reserves member suspension and reactivation for Super Admin only', () => {
+    expect(adminPermissionForRoute('GET','/users')).toBe('members.read');
+    expect(adminPermissionForRoute('PATCH','/users/member-123/access')).toBe('members.manage');
+    expect(hasAdminPermission('super_admin','members.manage')).toBe(true);
+    expect(hasAdminPermission('admin','members.manage')).toBe(false);
+    expect(hasAdminPermission('support','members.manage')).toBe(false);
+    expect(hasAdminPermission('finance','members.manage')).toBe(false);
+  });
+
   it('reserves staff management endpoints for super admins', () => {
     expect(adminPermissionForRoute('GET','/staff')).toBe('staff.read');
     expect(adminPermissionForRoute('PATCH','/staff/abc')).toBe('staff.manage');
