@@ -23,7 +23,7 @@ const ROLE_PERMISSIONS:Record<Exclude<AdminRole,'super_admin'>,ReadonlySet<Admin
 };
 
 export function adminPermissionForRoute(method:string,path:string):AdminPermission|null {
-  const p=path.replace(/\\/+$/,'')||'/';
+  const p=path.replace(/\/+$/,'')||'/';
   if(method==='GET'&&p==='/me') return 'session.read';
   if(method==='POST'&&p==='/logout') return 'session.read';
   if(method==='PATCH'&&p==='/credentials') return 'security.manage';
@@ -32,8 +32,8 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if(method==='GET'&&p==='/purchases') return 'purchases.read';
   if(method==='GET'&&p==='/revenue') return 'revenue.read';
   if(method==='GET'&&p==='/withdrawals') return 'withdrawals.read';
-  if((method==='PATCH'&&/^\\/withdrawals\\/[^/]+\\/status$/.test(p))||
-     (method==='POST'&&/^\\/withdrawals\\/[^/]+\\/complete$/.test(p))) return 'withdrawals.manage';
+  if((method==='PATCH'&&/^\/withdrawals\/[^/]+\/status$/.test(p))||
+     (method==='POST'&&/^\/withdrawals\/[^/]+\/complete$/.test(p))) return 'withdrawals.manage';
   if(method==='GET'&&p==='/matrix') return 'matrix.read';
   if(method==='GET'&&p==='/chain-evidence') return 'blockchain.read';
   if(method==='GET'&&p==='/audit') return 'audit.read';
