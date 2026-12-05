@@ -285,7 +285,7 @@ router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.co
  if(action==='resolve'&&alert.status==='resolved') throw new HttpError(409,'Alert is already resolved');
  if((action==='assign'||action==='unassign')&&alert.status==='resolved') throw new HttpError(409,'Resolved alerts cannot be reassigned');
  if(action==='assign'){
-  const assignee=(await client.query<{id:string}>(`select id from admin_users where id=$1 and is_active=true for key share`,[assignedAdminId])).rows[0];
+  const assignee=(await client.query<{id:string}>(`select id from admin_users where id=$1 and is_active=true for update`,[assignedAdminId])).rows[0];
   if(!assignee) throw new HttpError(409,'Choose an active staff account');
   await client.query(`update admin_alerts set assigned_to=$2,assigned_at=now(),updated_at=now() where id=$1`,[id,assignedAdminId]);
  }else if(action==='unassign'){
