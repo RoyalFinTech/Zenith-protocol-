@@ -1377,3 +1377,14 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - The build retains a frontend large-chunk warning. PR #91's separate AppKit dependency findings remain unresolved and were not altered by this release.
 - No production member, wallet, PIN, session, admin, package or financial records, Render secrets, environment variables or unrelated service settings were changed.
 - Next: run health and authenticated history/permission tests from a network-capable, credentialed environment; perform signed-in admin UI acceptance; continue real-device wallet acceptance and separately plan always-on monitoring if approved.
+
+
+## 2026-12-05 22:47 UTC — Blockchain monitor stale-provider detection deployed
+
+- PR #104 merged to `main` as `6cd830d509b0d45aa5a8aad9e32ba251ed29e60a`. PR CI run `47578489476` passed backend and frontend; main-branch CI run `47578647478` also completed successfully.
+- Added a three-minute observation-window check for a BNB RPC that responds but does not advance its reported block height. It raises the dedicated critical alert `blockchain:primary-rpc-stale` and automatically resolves it when block height advances.
+- Regression tests cover stale detection and recovery. The check uses read-only RPC calls and telemetry; it does not alter settlement, purchase, ledger, balance or withdrawal records.
+- Render Royal Workspace API service `srv-dajmafdg1s2s73ba8k5g`: deploy `dep-dca97urbc2fs73e9o2d0`, exact SHA `6cd830d509b0d45aa5a8aad9e32ba251ed29e60a`, status **live** at 2026-12-05 22:47:15 UTC. Build succeeded and runtime log confirms `Zenit API listening on 0.0.0.0:10000`.
+- The Render service still has an empty `healthCheckPath`; no change was made. HTTP retrieval of `/health` remains unverified because the available request path could not access the public hostname. Do not treat Render deploy-live or process startup as endpoint smoke-test success.
+- A further evidence-monitoring gap was found and isolated in PR #105: per-record canonical block/receipt check failures had been swallowed. PR #105 adds sanitized critical alerts, preserves retry eligibility, and resolves the alert after a successful recheck. It remains open and must pass full CI before merge.
+- No production member, wallet, PIN, session, admin, package, ledger, withdrawal, balance or financial records were modified. No Render secrets, environment variables, service plan or unrelated settings were changed.
