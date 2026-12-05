@@ -687,11 +687,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(responses.some(response => response.status === 429)).toBe(true);
   });
   it('creates the shadow settlement evidence store with backend-only access and event uniqueness', async () => {
-    const columns = await database.pool.query<{column_name:string}>(
-      `select column_name from information_schema.columns
+    const columns = await database.pool.query<{column_name:string;is_nullable:string;column_default:string|null}>(
+      `select column_name, is_nullable, column_default from information_schema.columns
        where table_schema='public' and table_name='chain_settlement_evidence'`
     );
     const names = new Set(columns.rows.map(row => row.column_name));
+    const verifiedAt = columns.rows.find(row => row.column_name === 'verified_at');
+    expect(verifiedAt?.is_nullable).toBe('YES');
+    expect(verifiedAt?.column_default).toBeNull();
     for (const required of [
       'purchase_id','evidence_version','chain_id','transaction_hash','block_number',
       'block_hash','transaction_index','log_index','token_contract','sender_address',
