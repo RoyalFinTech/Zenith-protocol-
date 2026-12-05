@@ -116,6 +116,10 @@ describeProduction('production API against a real PostgreSQL test database', () 
         [adminId]
       );
       expect(audit.rows[0]).toMatchObject({ action: 'member.suspended', member_id: userId });
+      const auditTrail = await request('/api/admin-portal/audit', { headers });
+      expect(auditTrail.status).toBe(200);
+      const auditData = await auditTrail.json() as { logs: Array<{ action: string; entity_id: string | null }> };
+      expect(auditData.logs.some(entry => entry.action === 'member.suspended' && entry.entity_id === userId)).toBe(true);
       const reactivated = await request(`/api/admin-portal/users/${userId}/access`, {
         method: 'PATCH', headers, body: JSON.stringify({ action: 'reactivate' })
       });
