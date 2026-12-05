@@ -63,8 +63,8 @@ describe('admin portal static application', () => {
     expect(script).toContain('const canWithdrawals=["super_admin","admin","finance","compliance","operations"].includes(admin?.role)');
     expect(script).toContain('const revenuePanel=canRevenue?');
     expect(script).toContain('const canMemberFinancial=["super_admin","admin","compliance"].includes(admin?.role)');
-    expect(script).toContain('const canMemberPurchases=["super_admin","admin","support","finance","compliance","operations"].includes(admin?.role)');
-    expect(script).toContain('const canMemberMatrix=["super_admin","admin","compliance","operations"].includes(admin?.role)');
+    expect(script).toContain('canMemberPurchases=["super_admin","admin","support","finance","compliance","operations"].includes(admin?.role)');
+    expect(script).toContain('canMemberMatrix=["super_admin","admin","compliance","operations"].includes(admin?.role)');
     expect(script).toContain('const financialPanels=canMemberFinancial?');
     expect(script).not.toContain('money(x.earned),esc(x.account_status');
   });
