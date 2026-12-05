@@ -1651,3 +1651,13 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Migration uses the existing backend-only access model: RLS enabled and privileges revoked from `anon` and `authenticated`. CI must validate migration compatibility before merge; production migration status is not inferred from CI.
 - Render remains an independent release blocker: service `srv-dajmafdg1s2s73ba8k5g` still reports `autoDeploy=yes`, branch `main`, rootDir `backend`, blank healthCheckPath, and no visible applied buildFilter. Latest confirmed live SHA remains `f1174e604c910cf7a3ee9620efc90a5280bf7975`; PR #80 WalletConnect commit `07a3ffbc107c13b9073eb7b377240f95e639aa5c` is not verified live. Do not manually trigger a deploy while autoDeploy is enabled.
 - No production member, wallet, PIN, session, balance, ledger, withdrawal, referral, staff or admin records were changed.
+
+
+## 2026-12-05 — Render filter sync and Phase 1 schema merge
+
+- Operator applied Render Build Filters; direct service read confirms included `backend/**` and `frontend/**`, ignored paths empty. Existing rootDir/build/start commands unchanged; auto-deploy remains enabled on `main`.
+- PR #85 schema foundation merged to `main` as `3960573e9a364de5dc3fd4c5d0d6e4dc0d127405` after PR CI run `47456797425` passed frontend/backend. Added migration `20261205010000_chain_settlement_evidence.sql`, design note and integration assertions for columns, RLS, role privileges, constraints and no public policies.
+- Main push CI run `47458760209` was still running at last check. Render automatically began deploy `dep-dc9m5lm7bikc73907i4g` for the merge SHA; last status `build_in_progress`. Verify terminal CI and live deployment SHA before release acceptance.
+- The migration was validated in CI's disposable PostgreSQL database only. Production DB migration status is not yet verified. No app runtime writes to this evidence table; no backfill, indexer, canonicality watcher, reorg reconciliation or financial mutation has been introduced.
+- Next: finish CI/deploy verification; verify production schema rollout through the approved Supabase migration process; verify MetaMask, Trust Wallet and WalletConnect local SVGs on live site; then implement typed shadow-only evidence ingestion and independent canonical block/RPC reconciliation tests. Keep shadow evidence isolated from all financial/accounting state.
+- Separate healthCheckPath discrepancy remains unresolved. No production member or financial records changed.
