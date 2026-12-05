@@ -133,7 +133,6 @@ describeProduction('production API against a real PostgreSQL test database', () 
       token = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId:renewedId});
     } finally {
       await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
-      await database.pool.query(`delete from user_sessions where id=$1`, [sessionId]);
       await database.pool.query(`delete from admin_users where id=$1`, [adminId]);
     }
   });
