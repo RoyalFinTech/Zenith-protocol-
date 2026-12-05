@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/db.js', () => ({ pool: { connect: vi.fn(), query: vi.fn() } }));
-vi.mock('../src/config.js', () => ({ env: { nodeEnv: 'test', chainId: 56, bscRpcUrl: 'https://bsc.example' } }));
+vi.mock('../src/config.js', () => ({ env: { nodeEnv: 'test', chainId: 56, paymentConfirmations: 2, bscRpcUrl: 'https://bsc.example' } }));
 vi.mock('viem', () => ({ createPublicClient: vi.fn(), http: vi.fn(() => ({ transport: 'mock' })) }));
 
 import { pool } from '../src/db.js';
@@ -79,7 +79,7 @@ describe('independent admin operational monitor', () => {
       const text = String(sql);
       queryCalls.push({ sql: text, args });
       if (text.includes('from withdrawal_requests')) return { rows: [{ count: 0 }] };
-      if (text.includes('from chain_settlement_evidence') && text.includes('canonicality_status in')) return { rows: [evidence] };
+      if (text.includes('select id,transaction_hash')) return { rows: [evidence] };
       if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 0, disputed: 0, orphaned: 0 }] };
       return { rows: [] };
     });
@@ -95,14 +95,14 @@ describe('independent admin operational monitor', () => {
       const text = String(sql);
       queryCalls.push({ sql: text, args });
       if (text.includes('from withdrawal_requests')) return { rows: [{ count: 0 }] };
-      if (text.includes('from chain_settlement_evidence') && text.includes('canonicality_status in')) return { rows: [evidence] };
+      if (text.includes('select id,transaction_hash')) return { rows: [evidence] };
       if (text.includes('from chain_settlement_evidence')) return { rows: [{ count: 0, disputed: 0, orphaned: 0 }] };
       return { rows: [] };
     });
     rpc.getBlock.mockResolvedValue({ hash: '0x' + 'c'.repeat(64) });
     await runAdminOperationalChecks();
     expect(queryCalls.some(call => call.sql.includes("canonicality_status='orphaned'") && call.args[0] === evidence.id)).toBe(true);
-    expect(queryCalls.some(call => call.sql.includes('blockchain:evidence-orphaned:') && call.args[0] === 'blockchain:evidence-orphaned:'+evidence.id)).toBe(true);
+    expect(queryCalls.some(call => call.sql.includes('insert into admin_alerts') && call.args[0] === 'blockchain:evidence-orphaned:'+evidence.id)).toBe(true);
   });
 
   it('skips a cycle when another API instance holds the advisory lock', async () => {
