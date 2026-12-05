@@ -1132,3 +1132,13 @@ The original package lifecycle/admin implementation was already merged into main
 - Do not manually trigger a deploy while automatic deployment is enabled unless the operator explicitly chooses that route. Keep existing build/start commands and root directory unchanged for this narrow fix.
 - Live `healthCheckPath` remains blank while repository `render.yaml` declares `/health`; it remains a separate configuration-drift gate.
 - The public root, `/health`, and wallet SVG URLs could not be fetched from this environment. Browser visual QA, desktop QR/mobile wallet handoff, wallet+PIN dashboard acceptance, and physical-device push delivery remain unverified.
+
+
+## 2026-12-05 — PR #83 merged; Render settings still require confirmation
+
+- PR #83 merged to `main` as `26e5046646406920c624b6a13d943394761d36b5`; repository `render.yaml` now includes build-filter paths `backend/**` and `frontend/**`. Root directory and build/start commands are unchanged.
+- This repository change is not yet reflected in the live Render service details. Service `srv-dajmafdg1s2s73ba8k5g` still reports `autoDeploy=yes`, branch `main`, rootDir `backend`, blank `healthCheckPath`, and no visible buildFilter configuration. Confirm existing Blueprint linkage and sync the file, or apply the same two include paths in the Render Dashboard Build Filters. Do not claim the trigger fix is live until the service reports the filters.
+- Latest confirmed live deployment remains `f1174e604c910cf7a3ee9620efc90a5280bf7975`; WalletConnect logo commit `07a3ffbc107c13b9073eb7b377240f95e639aa5c` is still not confirmed live. Do not manually trigger a deploy while autoDeploy is enabled.
+- Merge workflow #1696 / run `47455052606`: frontend job passed; backend job was still running its production build at record time. Verify terminal workflow conclusion before treating the merge CI gate as complete.
+- Separate `healthCheckPath` drift remains: live service blank, repo declares `/health`. Do not combine this change with build-filter sync.
+- Phase 0 source inventory is in `docs/DECENTRALIZATION_INVENTORY_2026-12-05.md`. Static inspection confirms backend verification of BNB Chain USDT transfer events but database/backend control of member, matrix, allocation, ledger and withdrawal logic. Full block/event evidence and reorg reconciliation remain design gaps; no contract deployment or financial migration is authorized by this documentation.
