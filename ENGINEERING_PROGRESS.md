@@ -1683,3 +1683,12 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - `/charts` returns only the existing 30-day daily package totals plus ledger and withdrawal aggregates; it does not yet provide arbitrary date-range filters, time-series revenue analysis, or a chain-monitor API. Avoid presenting package volume, member earnings, liabilities, or withdrawal flows as company revenue.
 - Verification boundary: GitHub compare reports the branch 2 commits ahead of `main` and 0 behind. The workflow-run lookup returned no runs and combined commit status returned no statuses for the latest direct Contents-API commit; therefore CI and browser/runtime checks are **not verified**. No PR, merge, or deployment was performed.
 - Next: implement a database-backed admin role/permission model and staff lifecycle APIs with Super Admin-only staff management; then member detail/status controls, chain-evidence read-only monitoring, analytics range filters and regression tests. Reconcile all high-risk actions with append-only audit records. Preserve existing financial/member records and production auth.
+
+
+## 2026-12-05 — Read-only blockchain monitor added to feature branch
+
+- Added protected `GET /api/admin-portal/chain-evidence` to `backend/src/routes/admin-portal.ts`. It is behind the existing `requireAdminPortal` session middleware and selects only from the verified `public.chain_settlement_evidence` columns. It is read-only; no chain or settlement records are changed.
+- Added a Blockchain monitor section to the admin portal showing observed timestamp, purchase ID, chain ID, transaction hash, block, raw token amount/decimals, receipt status, observed confirmations, canonicality and verified timestamp.
+- Verified all selected column names against the live production information_schema output. The route returns `mode: 'read-only'` and does not expose a mutation control.
+- Latest feature commit: `c3ca87674d4ef9cf80b50772d576c2d545249ba0`. GitHub workflow lookup returned no push runs and combined commit status returned no statuses. Runtime tests and visual browser QA remain unverified.
+- Remaining critical work: staff roles/permissions and management APIs, member detail/status actions, date-range analytics, investigation workflows, and automated tests. Existing admin access remains broad until role enforcement is implemented; do not create staff accounts or expose staff-management controls yet.
