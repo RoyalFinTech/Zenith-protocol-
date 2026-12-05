@@ -39,6 +39,14 @@ describe('admin role-based permissions', () => {
     expect(adminPermissionForRoute('GET','/withdrawals')).toBe('withdrawals.read');
   });
 
+  it('reserves staff management endpoints for super admins', () => {
+    expect(adminPermissionForRoute('GET','/staff')).toBe('staff.read');
+    expect(adminPermissionForRoute('PATCH','/staff/abc')).toBe('staff.manage');
+    expect(hasAdminPermission('support','staff.read')).toBe(false);
+    expect(hasAdminPermission('finance','staff.manage')).toBe(false);
+    expect(hasAdminPermission('super_admin','staff.manage')).toBe(true);
+  });
+
   it('restricts credential changes to the super admin', () => {
     expect(adminPermissionForRoute('PATCH','/credentials')).toBe('security.manage');
     expect(hasAdminPermission('admin','security.manage')).toBe(false);
