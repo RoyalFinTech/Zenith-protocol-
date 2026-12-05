@@ -195,6 +195,7 @@ assert.match(adminPortal, /Only the Super Admin can manage staff accounts/, "Sta
 assert.match(adminPortal, /\/staff\/audit/, "Staff screen must load its dedicated audit history");
 assert.match(adminPortal, /data-staff-save/, "Staff screen must expose role changes");
 assert.match(adminPortal, /data-staff-toggle/, "Staff screen must expose account suspension controls");
+assert.match(adminPortal, /Their active sessions will be revoked/, "Staff suspension must require an explicit confirmation");
 assert.match(adminPortal, /r==="super_admin"\?" disabled":""/, "The root role must not be assignable from the staff UI");
 assert.match(adminPortal, /admin\?\.role==="finance"/, "Withdrawal mutation controls must be limited to finance and Super Admin");
 
