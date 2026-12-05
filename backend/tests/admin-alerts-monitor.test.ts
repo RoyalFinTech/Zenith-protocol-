@@ -190,6 +190,47 @@ describe('independent admin operational monitor', () => {
     expect(queryCalls.some(call => call.sql.includes('insert into admin_alerts') && call.args[0] === 'blockchain:evidence-disputed:'+evidence.id)).toBe(true);
   });
 
+  it('raises a sanitized critical alert when an individual evidence recheck fails', async () => {
+    const evidence = { id: 'evidence-failed-1', transaction_hash: '0x' + 'e'.repeat(64), block_number: '120', block_hash: '0x' + 'a'.repeat(64) };
+    const warning=vi.spyOn(console,'warn').mockImplementation(() => {});
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text=String(sql);
+      queryCalls.push({sql:text,args});
+      if(text.includes('from withdrawal_requests')) return {rows:[{count:0}]};
+      if(text.includes('select id,transaction_hash')) return {rows:[evidence]};
+      if(text.includes('from chain_settlement_evidence')) return {rows:[{count:0,disputed:0,orphaned:0}]};
+      return {rows:[]};
+    });
+    rpc.getBlock.mockRejectedValue(Object.assign(new Error('provider URL leaked https://private.example/token'),{code:'ETIMEDOUT'}));
+
+    await expect(runAdminOperationalChecks()).resolves.toBe(true);
+    const alert=queryCalls.find(call=>call.sql.includes('insert into admin_alerts')&&call.args[0]==='blockchain:evidence-check-failed:'+evidence.id);
+    expect(alert).toBeDefined();
+    expect(alert?.args[2]).toBe('critical');
+    expect(alert?.args[6]).toContain('canonical_block');
+    expect(warning).toHaveBeenCalled();
+    const warningText=String(warning.mock.calls[0][0]);
+    expect(warningText).toContain('chain_evidence_check_failed');
+    expect(warningText).toContain('ETIMEDOUT');
+    expect(warningText).not.toContain('private.example');
+    expect(queryCalls.some(call=>call.sql.includes('last_checked_at=now()')&&call.args[0]===evidence.id)).toBe(false);
+    warning.mockRestore();
+  });
+
+  it('resolves an evidence recheck failure alert after a later successful verification', async () => {
+    const evidence = { id: 'evidence-recovered-1', transaction_hash: '0x' + 'f'.repeat(64), block_number: '120', block_hash: '0x' + 'a'.repeat(64) };
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text=String(sql);
+      queryCalls.push({sql:text,args});
+      if(text.includes('from withdrawal_requests')) return {rows:[{count:0}]};
+      if(text.includes('select id,transaction_hash')) return {rows:[evidence]};
+      if(text.includes('from chain_settlement_evidence')) return {rows:[{count:0,disputed:0,orphaned:0}]};
+      return {rows:[]};
+    });
+    await runAdminOperationalChecks();
+    expect(queryCalls.some(call=>call.sql.includes("update admin_alerts set status='resolved'")&&call.args[0]==='blockchain:evidence-check-failed:'+evidence.id)).toBe(true);
+  });
+
   it('raises a stale-provider alert when the RPC responds without advancing block height', async () => {
     queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
       const text = String(sql);
