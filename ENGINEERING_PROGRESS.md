@@ -1850,3 +1850,21 @@ Full CI on the frontend/backend remediation branch passed (backend lint, provisi
 PR #90 merged to `main` as `ab96a74a605e91e289f3af74d47bc903b0833e26`. Render API deploy `dep-dca0kj0ae00c73dfj7o0` is **live**; startup logs confirm `Zenit API listening on 0.0.0.0:10000`. The admin static service also completed its automatic deploy `dep-dca0kj0ae00c73dfj860` to **live**. Render's production API `npm ci` output explicitly reports **found 0 vulnerabilities**. Full PR CI run `47522234860` passed backend and frontend jobs, including migrations on disposable PostgreSQL, unit/integration tests, production build and login/trust UI tests.
 
 The broader frontend remediation has been isolated into PR #91. Its compatible WalletConnect/viem/Vite/AppKit patch updates reduce the frontend audit to nine high findings in Reown AppKit 1.x / nested Zod 3.22.4; no critical or moderate findings remain. PR #91 is not merged or deployed. AppKit 2.0.0 was not adopted due to the unresolved Wagmi core peer mismatch. PR #89 was closed as superseded by #90 and #91.
+
+
+## 2026-12-05 — Wallet signature hand-off reliability fix deployed
+
+The client-reported issue is being treated as a possible gap between AppKit's connected-account signal and Wagmi's ready-to-sign connector, not as a reason to remove wallet ownership verification or PIN protection.
+
+- PR #92, [fix(wallet): improve mobile signing connector handoff](https://github.com/RoyalFinTech/Zenith-protocol-/pull/92), merged to `main` as `6686bbd55837bced8b38b653681a41c59d731880`.
+- Changed `waitForConnectorReady(address)` from a 6-second to a 20-second readiness window. AppKit may expose the connected address before the mobile injected/WalletConnect signing connector is hydrated; the longer bounded wait lets the connector settle before `signMessage` is called.
+- Added a regression assertion to the frontend login-wiring tests for the 20-second connector wait.
+- CI run `47528681815`: backend and frontend jobs both **passed**.
+- Render Royal Workspace API service `srv-dajmafdg1s2s73ba8k5g`, deploy `dep-dca1q88u01pc73blpfqg`: **live** at 2026-12-05 14:20:09 UTC on the exact merged commit. Build succeeded; startup log confirms `Zenit API listening on 0.0.0.0:10000`.
+- The commit did not trigger an automatic API build despite the service's auto-deploy setting; a controlled deploy was triggered after confirming no deployment existed for the merged commit. No service settings or environment variables were changed.
+
+Authentication invariants remain unchanged: BNB Smart Chain (chain ID 56), one-time server-issued wallet challenge, explicit EVM message signature, backend signature verification, then a separate PIN challenge for returning users. A connected address alone never creates a session; signature rejection/timeout cannot bypass PIN. No transaction, token approval, gas payment, production migration, member record, wallet record, session, PIN or financial record was changed by this fix.
+
+**Acceptance still required:** real MetaMask mobile/desktop, Trust Wallet app and dApp browser, WalletConnect desktop-to-phone QR, and another BNB-compatible injected wallet. In particular verify app-switch return, signature prompt delivery, PIN display, and dashboard access after the user privately enters their PIN. The longer wait improves a suspected connector-hydration race; it does not prove every wallet/provider combination works. Recommend wallet-native dApp browser as a customer workaround where available, while retaining the desktop QR path.
+
+The separate frontend dependency review in PR #91 remains a distinct outstanding security item; this wallet reliability patch did not upgrade the AppKit dependency tree or claim to resolve its remaining audit findings.
