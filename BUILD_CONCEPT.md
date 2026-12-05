@@ -434,3 +434,8 @@ The objective is progressive, evidence-based decentralization. Move only functio
 - ZENIT-owned smart contracts: no deployed contract verified in this repository handoff.
 - Contract address / independent audit: not established; do not advertise either.
 - Decentralization roadmap: documented as a future engineering objective, not a completed feature.
+
+
+## Phase 0 source inventory — 2026-12-05
+
+The initial source-based trust-boundary and payment-evidence inventory is maintained in [`docs/DECENTRALIZATION_INVENTORY_2026-12-05.md`](docs/DECENTRALIZATION_INVENTORY_2026-12-05.md). It confirms that BNB Chain USDT transfers are checked by the backend, while membership, matrix placement, reward allocation, balances, and withdrawals remain backend/database-controlled. It also records the missing structured evidence fields and reorg-reconciliation requirements to address before moving any financial rule on chain. This is a static source review, not a live-chain or independent security audit.
