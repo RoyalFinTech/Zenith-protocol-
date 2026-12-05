@@ -55,3 +55,14 @@ export async function recordAdminLoginFailure(ip:string|null) {
     source:'admin-authentication',metadata:{sourceFingerprint:fingerprint}
   });
 }
+
+export async function recordRateLimitedAuth(route:string,ip:string|null) {
+  const fingerprint=ip?createHash('sha256').update(ip).digest('hex').slice(0,16):'unknown';
+  const safeRoute=route.replace(/\?.*$/,'').replace(/[^a-zA-Z0-9_./:-]/g,'').slice(0,120)||'/api/auth';
+  await upsertAdminAlert({
+    dedupeKey:'security:auth-rate-limit:'+safeRoute+':'+fingerprint,category:'security',severity:'warning',
+    title:'Repeated authentication requests blocked',
+    message:'The API rate limiter blocked repeated authentication or registration requests. Review the authentication logs for this route.',
+    source:'authentication-rate-limiter',metadata:{route:safeRoute,sourceFingerprint:fingerprint}
+  });
+}
