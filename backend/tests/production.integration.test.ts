@@ -81,6 +81,55 @@ describeProduction('production API against a real PostgreSQL test database', () 
     });
   }
 
+  it('allows only an authenticated Super Admin to suspend and reactivate a member with audit and session revocation', async () => {
+    const adminId = randomUUID();
+    const adminEmail = `ci-super-${randomUUID().slice(0,8)}@example.test`;
+    const adminPassword = 'CI-Super-Admin-Passphrase-2026!';
+    const passwordHash = await hashAdminPassword(adminPassword);
+    try {
+      await database.pool.query(
+        `insert into admin_users(id,email,password_hash,role,is_active) values($1,$2,$3,'super_admin',true)`,
+        [adminId,adminEmail,passwordHash]
+      );
+      const login = await request('/api/admin-portal/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.88' },
+        body: JSON.stringify({ email: adminEmail, password: adminPassword })
+      });
+      expect(login.status).toBe(200);
+      const loginData = await login.json() as { token: string };
+      const headers = { 'content-type': 'application/json', Authorization: `Bearer ${loginData.token}` };
+      const suspended = await request(`/api/admin-portal/users/${userId}/access`, {
+        method: 'PATCH', headers, body: JSON.stringify({ action: 'suspend', reason: 'CI suspension acceptance test' })
+      });
+      expect(suspended.status).toBe(200);
+      const account = await database.pool.query<{account_status:string;suspended_at:Date|null;suspension_reason:string|null}>(
+        `select account_status,suspended_at,suspension_reason from app_users where id=$1`, [userId]
+      );
+      expect(account.rows[0]).toMatchObject({ account_status: 'suspended', suspension_reason: 'CI suspension acceptance test' });
+      const session = await database.pool.query<{revoked_at:Date|null}>(
+        `select revoked_at from user_sessions where user_id=$1 order by created_at desc limit 1`, [userId]
+      );
+      expect(session.rows[0]?.revoked_at).toBeTruthy();
+      const audit = await database.pool.query<{action:string;member_id:string}>(
+        `select action,metadata->>'member_id' as member_id from admin_audit_logs where actor_admin_user_id=$1 and action='member.suspended' order by created_at desc limit 1`,
+        [adminId]
+      );
+      expect(audit.rows[0]).toMatchObject({ action: 'member.suspended', member_id: userId });
+      const reactivated = await request(`/api/admin-portal/users/${userId}/access`, {
+        method: 'PATCH', headers, body: JSON.stringify({ action: 'reactivate' })
+      });
+      expect(reactivated.status).toBe(200);
+      const active = await database.pool.query<{account_status:string;suspended_at:Date|null}>(
+        `select account_status,suspended_at from app_users where id=$1`, [userId]
+      );
+      expect(active.rows[0]).toMatchObject({ account_status: 'active', suspended_at: null });
+    } finally {
+      await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
+      await database.pool.query(`delete from admin_users where id=$1`, [adminId]);
+    }
+  });
+
   it('blocks an existing member session immediately when the account is suspended', async () => {
     await database.pool.query(`update app_users set account_status='suspended' where id=$1`, [userId]);
     try {
