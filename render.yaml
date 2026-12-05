@@ -3,6 +3,10 @@ services:
     name: zenit-api
     runtime: node
     rootDir: backend
+    buildFilter:
+      paths:
+        - backend/**
+        - frontend/**
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /health
