@@ -1746,3 +1746,13 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - The latest successful run includes the staff lifecycle assertions: Super Admin-only directory access, rejection of root-role assignment, last-active-root protection, role-change session revocation and staff audit history. The frontend tests include role-aware navigation, staff controls, disabled root-role selector and confirmation before suspension.
 - The feature remains unmerged and undeployed. Both admin migrations remain unapplied to production. No production admin/staff account, session, member record, financial record, Render setting or live deployment was changed.
 - Remaining before a production rollout: complete independent security review of RBAC and staff lifecycle, perform browser/device QA of the admin portal at desktop/tablet/mobile sizes, verify live Render workspace/service settings and deployment SHA, and obtain explicit approval before creating a PR/merging/deploying or applying migrations. Staff invitations remain deferred pending a reviewed one-time activation design and verified sender domain.
+
+
+## 2026-12-05 — Analytics range regression resolved; RBAC route-surface audit
+
+- Feature branch tip verified: `18557fe15eed9daa009ee98a79e313135962ba15`.
+- GitHub Actions run `47511631670` completed successfully for the feature branch; frontend and backend jobs both passed.
+- Follow-up route-surface review confirms server-side role-to-permission checks are applied centrally to authenticated admin portal routes. Unmapped routes are denied by default. Super Admin retains all declared permissions; staff roles receive explicit allow-lists.
+- Important remaining functional gaps confirmed by route inventory: member directory is read-only (no member suspend/reactivate endpoint exists yet); staff directory and staff role updates exist, but staff creation/invitation is not implemented; blockchain monitoring is currently a read-only chain-evidence view, not live RPC/network health monitoring.
+- Analytics period selector supports 7/30/90/365 days for time-filtered purchase/withdrawal data. Ledger aggregation currently remains all-time because the ledger table does not expose the assumed `created_at` field; UI must label this clearly or a verified timestamp source must be designed before claiming period-filtered ledger trends.
+- No merge, deployment, production migration, or production data change. Next engineering gates: explicitly label all-time ledger series, add schema-backed member suspension/reactivation with reason and audit record, design safe staff invitation/activation, and define independently verified RPC monitoring. Run security and responsive browser QA before rollout.
