@@ -468,3 +468,49 @@ The outstanding acceptance test is the user's real desktop MetaMask QR → phone
 - The local vector marks are self-hosted replacement artwork, not official brand-pack downloads. Do not describe them as official assets.
 - No member, wallet, PIN, session, financial, ledger, withdrawal, referral ownership/reward, staff, or admin records were changed.
 - Outstanding QA remains: visual browser checks across desktop/tablet/mobile for all member pages; wallet QR/mobile handoff and wallet ownership signature → mandatory PIN → dashboard; real-device push receipt; healthCheckPath drift; secure first-admin setup without paid Render Shell; sender-domain verification; Vite chunk and dependency audit.
+
+
+---
+
+# 2026-12-05 continuation — WalletConnect CI repair and decentralized architecture direction
+
+## Verified repository checkpoint
+
+- Repository: `RoyalFinTech/Zenith-protocol-`; production branch: `main`; Render workspace: **Royal Workspace**.
+- PR #78 is merged and records the preceding dashboard/wallet-logo release.
+- PR #80 is open and unmerged. It adds the local WalletConnect SVG and regression assertion.
+- Initial PR #80 workflow #1673 failed only in frontend `test:trust-ui`: the test still expected the old CDN URL. Backend checks passed.
+- That stale test assertion was corrected in commit `5320cb84e9e46131eae62968bd5792f604310018`. Workflow #1674 (run ID `47452863751`) was queued at handoff update time; check its final status before proceeding.
+- PR #79 is a second open PR for the same WalletConnect CDN removal. Do not merge both. Select one after reviewing CI and the asset/test diff.
+- Do not claim the WalletConnect change is live until the selected PR is merged and the exact Render deployment SHA is confirmed.
+
+## Decentralization direction from the operator
+
+The operator wants ZENIT to progress from a blockchain-connected hybrid application toward a genuinely verifiable, progressively decentralized ecosystem. This is a long-term engineering objective, not authorization to deploy a contract or change production financial behavior immediately.
+
+Current system truth:
+- BNB Smart Chain, chain ID 56, is integrated.
+- The backend verifies relevant USDT transfer events for package settlement.
+- Supabase/backend continue to own member identity, wallet-signature/PIN session authorization, matrix placement, accounting/ledger state, withdrawal review, notifications and staff operations.
+- No deployed ZENIT-owned smart contract, verified contract address or independent contract audit has been established in this checkpoint.
+
+Required direction:
+1. Start with a documented inventory of on-chain/off-chain responsibilities, financial invariants, trust assumptions and threat model.
+2. Improve transaction evidence and reconciliation: chain ID, tx hash, block/log identity, token contract, exact amount, confirmation/finality policy, idempotency and reorg handling.
+3. Build any Solidity contract as an isolated testnet proof of concept first; choose the final toolchain after a reproducible prototype.
+4. Require unit/integration/fuzz/invariant testing, independent audit, verified source, multisignature administration, emergency controls and a controlled migration plan before mainnet use.
+5. Progressively decentralize only those deterministic operations that benefit from on-chain enforcement. Keep PINs, credentials, personal/member information and session secrets off-chain.
+6. Do not claim full decentralization, a ZENIT smart-contract deployment or an audit until each is independently verified.
+
+## Immediate continuation checklist
+
+- Check GitHub workflow #1674 for commit `5320cb84e9e46131eae62968bd5792f604310018`; resolve any failure before merge.
+- Consolidate duplicate PR #79/#80 without merging both.
+- Verify deployed local wallet SVG assets after merge and deployment.
+- Continue desktop/tablet/mobile visual and interaction QA.
+- Complete real desktop QR and mobile wallet authentication: wallet ownership signature → mandatory four-digit PIN → dashboard. Biometrics/passkeys remain non-mandatory/frozen per the current authentication handoff.
+- Test actual phone push permission and delivery.
+- Continue Render health-check drift, secure first-admin bootstrap, sender-domain verification using only an operator-controlled domain, measured bundle splitting and dependency audit.
+- Begin decentralization Phase 0 only after the wallet-logo release gate is resolved; no production contract deployment or financial migration without explicit approval.
+
+No production member, wallet, PIN, session, financial, ledger, referral, staff or admin records were changed by this documentation and test correction work.
