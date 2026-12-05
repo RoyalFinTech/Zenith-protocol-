@@ -235,6 +235,12 @@ router.get('/chain-health',async(_req,res)=>{
 
 
 router.get('/alerts',async(req,res,next)=>{try{
+ const overdue=(await query<{count:number}>(`select count(*)::int as count from withdrawal_requests
+   where status in ('pending','approved','processing') and created_at<now()-interval '24 hours'`)).rows[0]?.count??0;
+ if(overdue>0) await upsertAdminAlert({dedupeKey:'operations:withdrawals-awaiting-review',category:'operations',severity:overdue>=10?'critical':'warning',
+   title:'Withdrawals awaiting admin review',message:overdue+' withdrawal request(s) have remained pending for more than 24 hours. Review the withdrawal queue and follow the approved review process.',
+   source:'withdrawal-queue-monitor',metadata:{overdueCount:overdue,ageThresholdHours:24}});
+ else await resolveAdminAlert('operations:withdrawals-awaiting-review').catch(()=>{});
  const limit=parseLimit(req.query.limit,100,300);
  const r=await query(`select a.id,a.category,a.severity,a.status,a.title,a.message,a.source,a.metadata,
    a.occurrence_count,a.first_seen_at,a.last_seen_at,a.acknowledged_at,a.resolved_at,a.resolution_note,
