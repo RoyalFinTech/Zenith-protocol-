@@ -41,6 +41,7 @@ jobs:
       - name: Refresh frontend lockfile to match package manifest
         working-directory: frontend
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit fix --package-lock-only --no-fund
       - name: Install frontend exactly from refreshed lockfile
         working-directory: frontend
         run: npm ci --ignore-scripts --no-audit --no-fund
