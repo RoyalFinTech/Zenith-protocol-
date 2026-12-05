@@ -1588,3 +1588,37 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - The local vector marks are self-hosted replacement artwork, not official brand-pack downloads. Do not describe them as official assets.
 - No member, wallet, PIN, session, financial, ledger, withdrawal, referral ownership/reward, staff, or admin records were changed.
 - Outstanding QA remains: visual browser checks across desktop/tablet/mobile for all member pages; wallet QR/mobile handoff and wallet ownership signature → mandatory PIN → dashboard; real-device push receipt; healthCheckPath drift; secure first-admin setup without paid Render Shell; sender-domain verification; Vite chunk and dependency audit.
+
+
+---
+
+## 2026-12-05 — WalletConnect local asset CI repair and decentralization roadmap
+
+### WalletConnect logo PR status
+
+- PR #80, `fix(wallet): self-host WalletConnect logo`, was squash-merged into `main` as `07a3ffbc107c13b9073eb7b377240f95e639aa5c`.
+- The PR adds `frontend/public/wallet-icons/walletconnect.svg`, changes the Wallet page to use `/wallet-icons/walletconnect.svg`, and adds local-asset regression coverage. It does not change wallet connection/authentication behavior.
+- Initial PR head `befb72665750ede7484a2cf9c8c0dd7696c21349` ran GitHub Actions workflow #1673 (run ID `47451460909`). Backend checks passed; frontend build and login checks passed; frontend `test:trust-ui` failed because an older assertion still required the removed WalletConnect CDN URL.
+- Corrected the stale assertion in `frontend/tests/trust-ui.test.mjs` to require the local WalletConnect asset. Fix commit: `5320cb84e9e46131eae62968bd5792f604310018`.
+- GitHub Actions workflow #1674 (run ID `47452863751`) completed successfully for the fix commit: frontend build, login tests and trust/UI tests passed; backend lint, build, migration checks, unit tests and integration tests passed. PR #80 was merged only after both jobs were green.
+- PR #79 was closed as a duplicate after PR #80 passed CI and merged. The closing comment records PR #80 as the retained implementation.
+- Render service `srv-dajmafdg1s2s73ba8k5g` in Royal Workspace has `autoDeploy=yes` on `main`, but the latest deployment page still showed live SHA `f1174e604c910cf7a3ee9620efc90a5280bf7975` (`dep-dc9knfom7kps73aeg22g`) after the merge. The new merge SHA `07a3ffbc107c13b9073eb7b377240f95e639aa5c` was not yet observed as live. Do not manually trigger a deploy while auto-deploy is enabled; recheck Render and confirm the exact live SHA first. Public asset HTTP and browser visual checks remain outstanding.
+
+### Decentralization architecture direction
+
+- Operator direction: progressively develop ZENIT into a genuinely verifiable and more decentralized blockchain ecosystem, rather than relying only on Web3 branding.
+- Current accurate description: hybrid Web3 application connected to BNB Smart Chain (chain ID 56). Relevant USDT transfers are verified on-chain; the backend and Supabase still own important authentication, PIN, program, matrix, ledger, withdrawal-review, notification and staff functions.
+- Current repository review has not verified a deployed ZENIT-owned Solidity/Vyper/Move contract, contract address or independent smart-contract audit. Do not claim a fully on-chain or fully decentralized application.
+- `BUILD_CONCEPT.md` now records a staged roadmap: (0) architecture inventory/threat model; (1) reorg-aware, idempotent chain evidence and reconciliation; (2) isolated Solidity proof of concept; (3) independent audit, testnet, multisig and controlled migration; (4) progressive decentralization and carefully scoped governance.
+- Keep PINs, credentials, personal/member information and session secrets off-chain. Do not route production funds through a new contract until explicit approval, testnet validation, independent audit and a documented migration/reconciliation plan are complete.
+- This roadmap change is documentation only. No contract was deployed, no production settings were changed and no production member, wallet, PIN, financial, ledger or withdrawal records were modified.
+
+### Next engineering sequence
+
+1. Recheck Render auto-deploy for main commit `07a3ffbc107c13b9073eb7b377240f95e639aa5c`; do not manually trigger while auto-deploy remains enabled.
+2. Verify production deployment SHA and all three local wallet asset URLs, then perform a browser visual check.
+4. Continue desktop/tablet/mobile browser QA; then test returning-wallet ownership signature → mandatory PIN → dashboard on desktop QR and mobile wallet handoff.
+5. Perform physical-device push permission and delivery acceptance; do not infer phone receipt from server-side send success.
+6. Continue existing infrastructure gates: Render `healthCheckPath` drift, safe first-admin provisioning, operator-controlled sender domain, measured Vite chunk review and dependency audit.
+7. Implement the decentralization Phase 0 inventory/threat model before writing production smart contracts.
+
