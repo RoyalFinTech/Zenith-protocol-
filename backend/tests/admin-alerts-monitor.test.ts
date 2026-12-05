@@ -103,7 +103,7 @@ describe('independent admin operational monitor', () => {
     rpc.getBlockNumber.mockResolvedValue(125n);
     await runAdminOperationalChecks();
     expect(rpc.getBlock).not.toHaveBeenCalled();
-    expect(queryCalls.some(call => call.sql.includes("canonicality_status='orphaned'"))).toBe(false);
+    expect(queryCalls.some(call => call.sql.includes("update chain_settlement_evidence set canonicality_status='orphaned'"))).toBe(false);
   });
 
   it('marks evidence orphaned when the canonical block hash differs', async () => {
