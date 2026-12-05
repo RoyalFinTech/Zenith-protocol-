@@ -74,6 +74,18 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('operations','alerts.manage')).toBe(true);
   });
 
+  it('does not let general dashboard access imply sensitive financial access', () => {
+    for (const role of ['support','operations'] as const) {
+      expect(hasAdminPermission(role,'dashboard.read')).toBe(true);
+      expect(hasAdminPermission(role,'purchases.read')).toBe(true);
+      expect(hasAdminPermission(role,'revenue.read')).toBe(false);
+    }
+    expect(hasAdminPermission('support','withdrawals.read')).toBe(false);
+    expect(hasAdminPermission('operations','withdrawals.read')).toBe(true);
+    expect(hasAdminPermission('finance','revenue.read')).toBe(true);
+    expect(hasAdminPermission('compliance','revenue.read')).toBe(true);
+  });
+
   it('keeps the admin role read-only for operational data', () => {
     expect(hasAdminPermission('admin','members.read')).toBe(true);
     expect(hasAdminPermission('admin','withdrawals.read')).toBe(true);
