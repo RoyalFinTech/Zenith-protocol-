@@ -128,6 +128,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
         `select account_status,suspended_at from app_users where id=$1`, [userId]
       );
       expect(active.rows[0]).toMatchObject({ account_status: 'active', suspended_at: null });
+      const renewedId = randomUUID();
+      await database.pool.query(`insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`, [renewedId,userId,testAccount().address]);
+      token = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId:renewedId});
     } finally {
       await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
       await database.pool.query(`delete from user_sessions where id=$1`, [sessionId]);
