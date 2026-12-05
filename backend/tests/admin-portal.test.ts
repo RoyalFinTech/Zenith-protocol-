@@ -55,6 +55,8 @@ describe('admin portal static application', () => {
     expect(adminRouteSource).toContain("canFinancial?query(");
     expect(adminRouteSource).toContain("canPurchases?query(");
     expect(adminRouteSource).toContain("canMatrix?query(");
+    expect(adminRouteSource).toContain("canFinancial?query(`select icon,title,description,status,occurred_at from activity_events");
+    expect(adminRouteSource).toContain("query(`select icon,title,status,occurred_at from activity_events");
     expect(adminRouteSource).toContain("...(ledger?{ledger:ledger.rows}:{})");
     expect(adminRouteSource).not.toContain("as earned from app_users u left join matrix_memberships");
     expect(adminRouteSource).toContain("...(revenue?{revenue:revenue.rows[0]}:{})");
