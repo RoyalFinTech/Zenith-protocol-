@@ -699,14 +699,28 @@ describeProduction('production API against a real PostgreSQL test database', () 
       'observed_confirmations','provider_id','canonicality_status','verified_at'
     ]) expect(names.has(required)).toBe(true);
 
-    const security = await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+    const security = await database.pool.query<{
+      rls:boolean;
+      anon_select:boolean;
+      authenticated_select:boolean;
+      anon_insert:boolean;
+      authenticated_insert:boolean;
+    }>(
       `select c.relrowsecurity as rls,
               has_table_privilege('anon','public.chain_settlement_evidence','SELECT') as anon_select,
-              has_table_privilege('authenticated','public.chain_settlement_evidence','SELECT') as authenticated_select
+              has_table_privilege('authenticated','public.chain_settlement_evidence','SELECT') as authenticated_select,
+              has_table_privilege('anon','public.chain_settlement_evidence','INSERT') as anon_insert,
+              has_table_privilege('authenticated','public.chain_settlement_evidence','INSERT') as authenticated_insert
        from pg_class c
        where c.oid='public.chain_settlement_evidence'::regclass`
     );
-    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+    expect(security.rows[0]).toEqual({
+      rls:true,
+      anon_select:false,
+      authenticated_select:false,
+      anon_insert:false,
+      authenticated_insert:false
+    });
 
     const constraints = await database.pool.query<{conname:string}>(
       `select conname from pg_constraint
