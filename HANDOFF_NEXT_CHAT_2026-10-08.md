@@ -531,3 +531,20 @@ Next steps:
 4. Complete real-device push notification receipt acceptance.
 5. Resolve the separate Render `healthCheckPath` drift only after verifying `/health` behavior.
 6. Continue sender-domain verification, safe first-admin provisioning, dependency/chunk audit and Phase 0 decentralization inventory/threat model.
+
+
+## 2026-12-05 continuation — Render filter PR merged; decentralization Phase 0 inventory started
+
+- PR #83 merged to `main` as `26e5046646406920c624b6a13d943394761d36b5`. Repository `render.yaml` now includes `backend/**` and `frontend/**` build-filter paths; existing rootDir `backend`, build command and start command remain unchanged.
+- Merge workflow #1696 / run `47455052606`: frontend job passed; backend lint and admin-provision checks passed, but backend production bundle build was still running at the time of the last check. Confirm full workflow success before declaring all checks green.
+- Render's live service details still show autoDeploy enabled, rootDir `backend`, blank `healthCheckPath`, and no buildFilter fields. The Blueprint/dashboard sync has not been confirmed. Apply/sync the build-filter paths through the existing Render configuration, then verify the service settings. Do not create a duplicate service or manually trigger deploy while autoDeploy is enabled.
+- Latest confirmed live SHA remains `f1174e604c910cf7a3ee9620efc90a5280bf7975`; PR #80 WalletConnect change at `07a3ffbc107c13b9073eb7b377240f95e639aa5c` is not verified live. Check Render after filter sync and confirm exact deployed SHA and the three wallet assets.
+- New static source inventory: `docs/DECENTRALIZATION_INVENTORY_2026-12-05.md`. It maps current backend/database trust boundaries, documents BNB Chain USDT receipt/event checks, and identifies missing structured settlement evidence and reorg reconciliation as Phase 1 priorities. No ZENIT-owned deployed smart contract or independent audit was verified. No financial behavior or production records were changed.
+
+Next steps:
+1. Finish checking workflow #1696; if backend build/tests pass, record the successful terminal result.
+2. Sync Render build filters and verify live service settings; then verify WalletConnect release deploy SHA and asset URLs.
+3. Continue browser/device QA for returning-wallet signature → mandatory PIN → dashboard, responsive layouts, and real phone push delivery.
+4. Resolve `healthCheckPath` drift separately after verifying `/health`.
+5. Design Phase 1 evidence storage/indexer in shadow mode, with block hash/log index/canonical reorg handling. Do not alter historical financial records or let the shadow indexer mutate accounting.
+6. Continue controlled first-admin provisioning, operator-controlled email sender verification, and financial/ledger integrity review.
