@@ -1224,3 +1224,14 @@ The original package lifecycle/admin implementation was already merged into main
 - Commit `06770c4` adds further frontend assertions for the staff controls and role-aware navigation; its CI is pending and must pass before the branch's latest state is considered fully green.
 - Staff invitation creation remains deliberately gated pending a reviewed one-time token/password activation design and verified sender-domain configuration. No temporary passwords or unverified email sends are being used.
 - No production migration, staff/admin account mutation, member/financial record mutation, merge, or deployment has occurred.
+
+
+## 2026-12-05 — Admin control-centre feature CI passed; rollout not authorized
+
+- Feature branch `feat/admin-control-center` tip verified as `f34d089628ef388f0b46c05ce0a99408d7f663f5`.
+- GitHub Actions run `47509334947` completed successfully for this exact SHA: backend and frontend jobs both passed, including the disposable migration/integration workflow.
+- CI test isolation fix changed only test request IPs in `backend/tests/production.integration.test.ts`; production rate-limit settings were not changed.
+- Admin RBAC, staff lifecycle endpoints, separate staff audit migration, staff UI, read-only blockchain monitor and analytics additions remain feature-branch-only. Neither admin migration has been applied to production.
+- No production schema/data, staff/admin account/session, member/financial record, Render configuration, merge or deployment was changed by this work. Existing production deployment remains untouched; this note does not assert a fresh live Render SHA verification.
+- Do not merge, deploy or apply migrations yet. Required gates: independent security review, browser/device acceptance across desktop/tablet/mobile, verify Royal Workspace and service settings plus live deployment SHA, then obtain explicit operator approval for the rollout.
+- Staff invitations remain unimplemented until the one-time activation flow is reviewed and sender-domain verification is available.
