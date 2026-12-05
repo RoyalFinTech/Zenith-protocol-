@@ -78,6 +78,16 @@ router.get('/withdrawals',async(req,res,next)=>{try{
  res.json({withdrawals:r.rows});
 }catch(e){next(e)}});
 
+
+router.get('/chain-evidence',async(req,res,next)=>{try{
+ const limit=parseLimit(req.query.limit,100,500);
+ const r=await query(`select e.id,e.purchase_id,e.chain_id,e.transaction_hash,e.block_number,e.block_hash,e.transaction_index,e.log_index,e.token_contract,e.sender_address,e.receiver_address,e.raw_amount,e.token_decimals,e.receipt_status,e.observed_confirmations,e.provider_id,e.canonicality_status,e.observed_at,e.verified_at,e.last_checked_at
+ from chain_settlement_evidence e
+ order by e.observed_at desc
+ limit $1`,[limit]);
+ res.json({evidence:r.rows,mode:'read-only'});
+}catch(e){next(e)}});
+
 router.get('/matrix',async(req,res,next)=>{try{
  const r=await query(`select p.code as program_code,p.name as program_name,n.level,n.position,n.status,n.user_id,n.referrer_user_id,n.activated_at,u.username from matrix_nodes n join programs p on p.id=n.program_id left join app_users u on u.id=n.user_id order by p.sort_order,n.position`);
  res.json({nodes:r.rows});
