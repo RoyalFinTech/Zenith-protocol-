@@ -497,7 +497,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const authorization={authorization:`Bearer ${(await login.json()).token as string}`};
       const seven=await request('/api/admin-portal/charts?days=7',{headers:authorization});
       expect(seven.status).toBe(200);
-      expect((await seven.json()).periodDays).toBe(7);
+      const sevenData=await seven.json() as {periodDays:number;dailyRevenue:unknown[]};
+      expect(sevenData.periodDays).toBe(7);
+      expect(Array.isArray(sevenData.dailyRevenue)).toBe(true);
       const year=await request('/api/admin-portal/charts?days=365',{headers:authorization});
       expect(year.status).toBe(200);
       expect((await year.json()).periodDays).toBe(365);
