@@ -1280,3 +1280,12 @@ The original package lifecycle/admin implementation was already merged into main
 The in-app admin alert centre is implemented on `feat/admin-control-center`, pending final CI and production rollout. It covers API server failures, rejected admin sign-ins, BNB Smart Chain RPC availability/chain mismatch, and withdrawals awaiting review for more than 24 hours. Staff can acknowledge and resolve incidents inside the admin portal. Alerts are deduplicated and role-protected; no external notification channels are involved.
 
 **Production schema gate:** The linked Zenith Supabase project currently has one admin account, but does not yet contain the admin RBAC role column, staff audit table, member account-status columns, or alert table. The four additive migrations listed in `ENGINEERING_PROGRESS.md` must be applied in order after final CI is green and before the dependent backend/static portal release. The production Render API and static admin services are configured to deploy from `main`; the feature branch is not live. No merge, deploy, production migration, or financial/member record change has occurred for this alert-centre work.
+
+
+## 2026-12-05 — Alert centre release gate
+
+PR #87 (`feat/admin-control-center` → `main`) contains the in-app admin alerts and operations centre. Latest code commit before this documentation update: `51c0728c208d5c3019174824ed6bf785d72085a4`. CI run `47518357438` passed backend lint/build, disposable database migrations, unit/integration tests, and frontend build/login/trust UI checks.
+
+**Production schema:** Four additive migrations were applied successfully to the linked Zenith Supabase project, in order: RBAC roles, staff audit, member access controls, and admin in-app alerts. Verification shows one existing active Super Admin and all required columns/tables present; the alert table is empty. No member or financial records were changed.
+
+**Still pending:** merge PR #87, allow the API and admin static services to auto-deploy from `main`, monitor both Render deploys to `live`, and verify API health, admin login, alert inbox, read-only chain probe, and responsive portal behavior. Do not claim deployment complete until those checks pass.
