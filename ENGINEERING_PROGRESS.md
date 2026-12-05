@@ -1727,3 +1727,12 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Staff lifecycle changes now take a transaction-scoped PostgreSQL advisory lock before checking the last-active-Super-Admin invariant, serializing concurrent staff updates.
 - CI exposed an invalidly escaped staff route regex in the middleware. It has been corrected; the follow-up workflow run includes that correction and the UI. CI is still pending at this documentation point; do not treat the new staff UI/API as approved until all checks pass.
 - No production migration, staff account change, financial/member record change, merge, or deployment has occurred. Browser/device QA and a reviewed staff-invitation process remain outstanding.
+
+
+## 2026-12-05 — Admin RBAC and staff portal CI verified
+
+- CI run `47506131089` completed successfully for commit `bb0ae1279e322c1d141452069b740103065e9ec5`; backend and frontend jobs both passed, including lint, production bundle build, migration/integration test workflow, and role-permission tests.
+- Staff management API and Super Admin-only staff UI are now covered by automated build checks. Additional frontend assertions for staff controls and role-aware navigation were added afterward in commit `06770c4`; that commit's own CI result is pending and must be checked before calling the latest branch fully green.
+- Reviewed staff role enforcement: the backend denies unknown routes by default; staff APIs require `staff.read`/`staff.manage`; only Super Admin has those permissions. The UI hides disallowed navigation but is not treated as the security boundary.
+- Staff invitations/account creation are intentionally not implemented yet. The current email sender-domain verification gate remains unresolved, and no insecure temporary-password or plaintext invite flow will be introduced. A dedicated invitation design and migration must be reviewed and tested before adding it.
+- Production remains unchanged: no production migration, staff/account/financial/member data changes, merge, or deployment.
