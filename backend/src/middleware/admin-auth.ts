@@ -6,7 +6,7 @@ export type AdminRole='super_admin'|'admin'|'finance'|'support'|'compliance'|'op
 export type AdminPermission=
   |'session.read'|'dashboard.read'|'members.read'|'purchases.read'|'revenue.read'
   |'withdrawals.read'|'withdrawals.manage'|'matrix.read'|'blockchain.read'
-  |'audit.read'|'security.manage';
+  |'audit.read'|'security.manage'|'staff.read'|'staff.manage';
 
 declare global {
   namespace Express {
@@ -27,6 +27,8 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if(method==='GET'&&p==='/me') return 'session.read';
   if(method==='POST'&&p==='/logout') return 'session.read';
   if(method==='PATCH'&&p==='/credentials') return 'security.manage';
+  if(method==='GET'&&p==='/staff') return 'staff.read';
+  if(method==='PATCH'&&/^\\/staff\\/[^/]+$/.test(p)) return 'staff.manage';
   if(method==='GET'&&(p==='/overview'||p==='/charts')) return 'dashboard.read';
   if(method==='GET'&&p==='/users') return 'members.read';
   if(method==='GET'&&p==='/purchases') return 'purchases.read';
