@@ -46,6 +46,18 @@ describe('admin portal static application', () => {
     expect(alertsRoute).not.toContain('from chain_settlement_evidence');
   });
 
+  it('limits dashboard and chart payloads to the signed-in staff permissions', () => {
+    expect(adminRouteSource).toContain("hasAdminPermission(role,'revenue.read')");
+    expect(adminRouteSource).toContain("hasAdminPermission(role,'withdrawals.read')");
+    expect(adminRouteSource).toContain("hasAdminPermission(role,'matrix.read')");
+    expect(adminRouteSource).toContain("hasAdminPermission(role,'audit.read')");
+    expect(adminRouteSource).toContain("...(revenue?{revenue:revenue.rows[0]}:{})");
+    expect(adminRouteSource).toContain("...(dailyRevenue?{dailyRevenue:dailyRevenue.rows}:{})");
+    expect(script).toContain('const canRevenue=["super_admin","admin","finance","compliance"].includes(admin?.role)');
+    expect(script).toContain('const canWithdrawals=["super_admin","admin","finance","compliance","operations"].includes(admin?.role)');
+    expect(script).toContain('const revenuePanel=canRevenue?');
+  });
+
   it('keeps the portal responsive and Super Admin actions role-gated in the UI', () => {
     expect(html).toContain('@media(max-width:900px)');
     expect(html).toContain('admin?.role==="super_admin"');

@@ -1,7 +1,7 @@
 import {Router} from 'express';
 import {HttpError,parseLimit,getBearer} from '../utils/http.js';
 import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession} from '../services/admin-auth.js';
-import {requireAdminPortal} from '../middleware/admin-auth.js';
+import {requireAdminPortal,hasAdminPermission} from '../middleware/admin-auth.js';
 import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
 import { createPublicClient, http } from 'viem';
@@ -81,38 +81,42 @@ router.patch('/staff/:adminId',async(req,res,next)=>{const client=await pool.con
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/overview',async(req,res,next)=>{try{
+  const role=req.admin!.role;
+  const canMembers=hasAdminPermission(role,'members.read'),canRevenue=hasAdminPermission(role,'revenue.read');
+  const canWithdrawals=hasAdminPermission(role,'withdrawals.read'),canMatrix=hasAdminPermission(role,'matrix.read');
+  const canAudit=hasAdminPermission(role,'audit.read');
   const [users,purchases,revenue,liabilities,withdrawals,programs,activity]=await Promise.all([
-    query(`select count(*)::int as total,count(*) filter(where role='Member')::int as members,count(*) filter(where created_at>=now()-interval '30 days')::int as new_30d from app_users`),
+    canMembers?query(`select count(*)::int as total,count(*) filter(where role='Member')::int as members,count(*) filter(where created_at>=now()-interval '30 days')::int as new_30d from app_users`):Promise.resolve(null),
     query(`select count(*)::int as total,count(*) filter(where status='confirmed')::int as confirmed,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases`),
-    query(`select coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct from platform_revenue_ledger`),
-    query(`select coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned,coalesce(sum(amount) filter(where type='withdrawal' and status in ('pending','approved','processing','completed')),0)::text as withdrawals from ledger_transactions`),
-    query(`select count(*) filter(where status in ('pending','approved','processing'))::int as pending,count(*) filter(where status='completed')::int as completed,coalesce(sum(amount) filter(where status in ('pending','approved','processing')),0)::text as pending_amount from withdrawal_requests`),
-    query(`select p.code,p.name,p.levels,p.capacity,count(n.id) filter(where n.status='active')::int as active,count(n.id) filter(where n.status='available')::int as available from programs p left join matrix_nodes n on n.program_id=p.id group by p.id order by p.sort_order`),
-    query(`select id,action,entity_type,created_at,metadata from audit_logs order by created_at desc limit 25`)
+    canRevenue?query(`select coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct from platform_revenue_ledger`):Promise.resolve(null),
+    canRevenue?query(`select coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned,coalesce(sum(amount) filter(where type='withdrawal' and status in ('pending','approved','processing','completed')),0)::text as withdrawals from ledger_transactions`):Promise.resolve(null),
+    canWithdrawals?query(`select count(*) filter(where status in ('pending','approved','processing'))::int as pending,count(*) filter(where status='completed')::int as completed,coalesce(sum(amount) filter(where status in ('pending','approved','processing')),0)::text as pending_amount from withdrawal_requests`):Promise.resolve(null),
+    canMatrix?query(`select p.code,p.name,p.levels,p.capacity,count(n.id) filter(where n.status='active')::int as active,count(n.id) filter(where n.status='available')::int as available from programs p left join matrix_nodes n on n.program_id=p.id group by p.id order by p.sort_order`):Promise.resolve(null),
+    canAudit?query(`select id,action,entity_type,created_at,metadata from audit_logs order by created_at desc limit 25`):Promise.resolve(null)
   ]);
-  res.json({users:users.rows[0],purchases:purchases.rows[0],revenue:revenue.rows[0],liabilities:liabilities.rows[0],withdrawals:withdrawals.rows[0],programs:programs.rows,activity:activity.rows});
+  res.json({
+    ...(users?{users:users.rows[0]}:{}),purchases:purchases.rows[0],
+    ...(revenue?{revenue:revenue.rows[0]}:{}),...(liabilities?{liabilities:liabilities.rows[0]}:{}),
+    ...(withdrawals?{withdrawals:withdrawals.rows[0]}:{}),...(programs?{programs:programs.rows}:{}),
+    ...(activity?{activity:activity.rows}:{})
+  });
 }catch(e){next(e)}});
-
+ 
 router.get('/charts',async(req,res,next)=>{try{
-  const requestedDays=Number(req.query.days??30);
-  const days=[7,30,90,365].includes(requestedDays)?requestedDays:NaN;
+  const requestedDays=Number(req.query.days??30),days=[7,30,90,365].includes(requestedDays)?requestedDays:NaN;
   if(!Number.isInteger(days)) throw new HttpError(400,'Chart range must be 7, 30, 90, or 365 days');
+  const role=req.admin!.role,canPurchases=hasAdminPermission(role,'purchases.read');
+  const canRevenue=hasAdminPermission(role,'revenue.read'),canWithdrawals=hasAdminPermission(role,'withdrawals.read');
   const [daily,dailyRevenue,tiers,ledger,withdrawals]=await Promise.all([
-    query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases where created_at>=now()-($1::int * interval '1 day') group by 1 order by 1`,[days]),
-    query(`select date_trunc('day',created_at)::date as day,
-      coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,
-      coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,
-      coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct
-      from platform_revenue_ledger
-      where created_at>=now()-($1::int * interval '1 day')
-      group by 1 order by 1`,[days]),
-    query(`select p.code, p.tier, count(*)::int as purchases, coalesce(sum(pp.amount),0)::text as volume from package_purchases pp join program_packages p on p.id=pp.package_id where pp.status='confirmed' and pp.created_at>=now()-($1::int * interval '1 day') group by p.code,p.tier order by p.code,p.tier`,[days]),
-    query(`select type,coalesce(sum(amount) filter(where status='completed'),0)::text as amount,count(*)::int as count from ledger_transactions group by type order by type`),
-    query(`select status,count(*)::int as count,coalesce(sum(amount),0)::text as amount from withdrawal_requests where created_at>=now()-($1::int * interval '1 day') group by status order by status`,[days])
+    canPurchases?query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases where created_at>=now()-($1::int * interval '1 day') group by 1 order by 1`,[days]):Promise.resolve(null),
+    canRevenue?query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct from platform_revenue_ledger where created_at>=now()-($1::int * interval '1 day') group by 1 order by 1`,[days]):Promise.resolve(null),
+    canPurchases?query(`select p.code,p.tier,count(*)::int as purchases,coalesce(sum(pp.amount),0)::text as volume from package_purchases pp join program_packages p on p.id=pp.package_id where pp.status='confirmed' and pp.created_at>=now()-($1::int * interval '1 day') group by p.code,p.tier order by p.code,p.tier`,[days]):Promise.resolve(null),
+    canRevenue?query(`select type,coalesce(sum(amount) filter(where status='completed'),0)::text as amount,count(*)::int as count from ledger_transactions group by type order by type`):Promise.resolve(null),
+    canWithdrawals?query(`select status,count(*)::int as count,coalesce(sum(amount),0)::text as amount from withdrawal_requests where created_at>=now()-($1::int * interval '1 day') group by status order by status`,[days]):Promise.resolve(null)
   ]);
-  res.json({periodDays:days,daily:daily.rows,dailyRevenue:dailyRevenue.rows,tiers:tiers.rows,ledger:ledger.rows,withdrawals:withdrawals.rows});
+  res.json({periodDays:days,...(daily?{daily:daily.rows}:{}),...(dailyRevenue?{dailyRevenue:dailyRevenue.rows}:{}),...(tiers?{tiers:tiers.rows}:{}),...(ledger?{ledger:ledger.rows}:{}),...(withdrawals?{withdrawals:withdrawals.rows}:{})});
 }catch(e){next(e)}});
-
+ 
 router.get('/users',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
  const r=await query(`select u.id,u.username,u.display_name,u.email,u.role,u.wallet_address,u.account_status,u.suspended_at,u.suspension_reason,u.created_at,count(distinct m.id)::int as memberships,coalesce(sum(l.amount) filter(where l.type='earned' and l.status='completed'),0)::text as earned from app_users u left join matrix_memberships m on m.user_id=u.id left join ledger_transactions l on l.user_id=u.id group by u.id order by u.created_at desc limit $1`,[limit]);
