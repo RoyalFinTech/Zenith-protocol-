@@ -2,15 +2,21 @@ import {Router} from 'express';
 import {HttpError,parseLimit,getBearer} from '../utils/http.js';
 import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession} from '../services/admin-auth.js';
 import {requireAdminPortal} from '../middleware/admin-auth.js';
-import {query} from '../db.js';
+import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
+import { createPublicClient, http } from 'viem';
+import { env } from '../config.js';
+import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
   if(!email||!password) throw new HttpError(400,'Email and password are required');
   const result=await adminLogin(email,password,req.ip??null,req.get('user-agent')??null);
   res.json(result);
-}catch(e){next(e)}});
+}catch(e){
+  if(e instanceof HttpError && e.status===401) void recordAdminLoginFailure(req.ip??null).catch(()=>{});
+  next(e)
+}});
 router.use(requireAdminPortal);
 router.get('/me',async(req,res,next)=>{try{res.json({admin:req.admin})}catch(e){next(e)}});
 router.post('/logout',async(req,res,next)=>{try{const token=getBearer(req);if(!token)throw new HttpError(401,'Admin authentication required');const claims=await (await import('../services/admin-jwt.js')).verifyAdminSession(token);await revokeAdminSession(claims.sessionId,req.admin!.id);res.status(204).end()}catch(e){next(e)}});
@@ -19,6 +25,60 @@ router.patch('/credentials',async(req,res,next)=>{try{
   await changeAdminCredentials(req.admin!.id,currentPassword,newEmail,newPassword);
   res.status(204).end();
 }catch(e){next(e)}});
+
+
+router.get('/staff',async(_req,res,next)=>{try{
+  const r=await query(`select id,email,role,is_active,last_login_at,created_at,updated_at
+    from admin_users order by created_at asc`);
+  res.json({staff:r.rows});
+}catch(e){next(e)}});
+
+
+router.get('/staff/audit',async(req,res,next)=>{try{
+  const limit=parseLimit(req.query.limit,200,500);
+  const r=await query(`select l.id,l.action,l.metadata,l.created_at,
+      actor.email as actor_email,target.email as target_email,member.username as target_member_username
+    from admin_audit_logs l
+    left join admin_users actor on actor.id=l.actor_admin_user_id
+    left join admin_users target on target.id=l.target_admin_user_id
+    left join app_users member on member.id::text=l.metadata->>'member_id'
+    order by l.created_at desc limit $1`,[limit]);
+  res.json({logs:r.rows});
+}catch(e){next(e)}});
+
+router.patch('/staff/:adminId',async(req,res,next)=>{const client=await pool.connect();try{
+  const targetId=String(req.params.adminId);
+  const role=req.body?.role==null?null:String(req.body.role);
+  const isActive=req.body?.isActive==null?null:req.body.isActive;
+  const allowedRoles=['admin','finance','support','compliance','operations'];
+  if(role!==null&&!allowedRoles.includes(role)) throw new HttpError(400,'Choose a valid non-root staff role');
+  if(isActive!==null&&typeof isActive!=='boolean') throw new HttpError(400,'isActive must be a boolean');
+  if(role===null&&isActive===null) throw new HttpError(400,'A role or active-status change is required');
+  await client.query('begin');
+  // Serialize staff lifecycle changes so concurrent requests cannot demote/suspend the final active Super Admin.
+  await client.query('select pg_advisory_xact_lock(73421, 1)');
+  const target=(await client.query<{id:string;email:string;role:string;is_active:boolean}>(
+    `select id,email,role,is_active from admin_users where id=$1 for update`,[targetId])).rows[0];
+  if(!target) throw new HttpError(404,'Staff account not found');
+  if(target.id===req.admin!.id&&isActive===false) throw new HttpError(409,'You cannot suspend your own active session');
+  const nextRole=role??target.role;
+  const nextActive=isActive??target.is_active;
+  if(target.role==='super_admin'&&(nextRole!=='super_admin'||!nextActive)){
+    const roots=(await client.query<{count:number}>(`select count(*)::int as count from admin_users where role='super_admin' and is_active=true`)).rows[0]?.count??0;
+    if(roots<=1) throw new HttpError(409,'The last active Super Admin cannot be demoted or suspended');
+  }
+  await client.query(`update admin_users set role=$2,is_active=$3,updated_at=now() where id=$1`,[targetId,nextRole,nextActive]);
+  const changed=nextRole!==target.role||nextActive!==target.is_active;
+  if(changed) await client.query(`update admin_sessions set revoked_at=now() where admin_user_id=$1 and revoked_at is null`,[targetId]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,target_admin_user_id,action,metadata)
+    values($1,$2,'staff.account_updated',$3::jsonb)`,[req.admin!.id,targetId,JSON.stringify({
+      previous:{role:target.role,is_active:target.is_active},
+      next:{role:nextRole,is_active:nextActive},
+      sessions_revoked:changed
+    })]);
+  await client.query('commit');
+  res.json({staff:{id:target.id,email:target.email,role:nextRole,is_active:nextActive},sessionsRevoked:changed});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/overview',async(req,res,next)=>{try{
   const [users,purchases,revenue,liabilities,withdrawals,programs,activity]=await Promise.all([
@@ -34,20 +94,90 @@ router.get('/overview',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 
 router.get('/charts',async(req,res,next)=>{try{
-  const [daily,tiers,ledger,withdrawals]=await Promise.all([
-    query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases where created_at>=now()-interval '30 days' group by 1 order by 1`),
-    query(`select p.code, p.tier, count(*)::int as purchases, coalesce(sum(pp.amount),0)::text as volume from package_purchases pp join program_packages p on p.id=pp.package_id where pp.status='confirmed' group by p.code,p.tier order by p.code,p.tier`),
+  const requestedDays=Number(req.query.days??30);
+  const days=[7,30,90,365].includes(requestedDays)?requestedDays:NaN;
+  if(!Number.isInteger(days)) throw new HttpError(400,'Chart range must be 7, 30, 90, or 365 days');
+  const [daily,dailyRevenue,tiers,ledger,withdrawals]=await Promise.all([
+    query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases where created_at>=now()-($1::int * interval '1 day') group by 1 order by 1`,[days]),
+    query(`select date_trunc('day',created_at)::date as day,
+      coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,
+      coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,
+      coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct
+      from platform_revenue_ledger
+      where created_at>=now()-($1::int * interval '1 day')
+      group by 1 order by 1`,[days]),
+    query(`select p.code, p.tier, count(*)::int as purchases, coalesce(sum(pp.amount),0)::text as volume from package_purchases pp join program_packages p on p.id=pp.package_id where pp.status='confirmed' and pp.created_at>=now()-($1::int * interval '1 day') group by p.code,p.tier order by p.code,p.tier`,[days]),
     query(`select type,coalesce(sum(amount) filter(where status='completed'),0)::text as amount,count(*)::int as count from ledger_transactions group by type order by type`),
-    query(`select status,count(*)::int as count,coalesce(sum(amount),0)::text as amount from withdrawal_requests group by status order by status`)
+    query(`select status,count(*)::int as count,coalesce(sum(amount),0)::text as amount from withdrawal_requests where created_at>=now()-($1::int * interval '1 day') group by status order by status`,[days])
   ]);
-  res.json({daily:daily.rows,tiers:tiers.rows,ledger:ledger.rows,withdrawals:withdrawals.rows});
+  res.json({periodDays:days,daily:daily.rows,dailyRevenue:dailyRevenue.rows,tiers:tiers.rows,ledger:ledger.rows,withdrawals:withdrawals.rows});
 }catch(e){next(e)}});
 
 router.get('/users',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select u.id,u.username,u.display_name,u.email,u.role,u.wallet_address,u.created_at,count(distinct m.id)::int as memberships,coalesce(sum(l.amount) filter(where l.type='earned' and l.status='completed'),0)::text as earned from app_users u left join matrix_memberships m on m.user_id=u.id left join ledger_transactions l on l.user_id=u.id group by u.id order by u.created_at desc limit $1`,[limit]);
+ const r=await query(`select u.id,u.username,u.display_name,u.email,u.role,u.wallet_address,u.account_status,u.suspended_at,u.suspension_reason,u.created_at,count(distinct m.id)::int as memberships,coalesce(sum(l.amount) filter(where l.type='earned' and l.status='completed'),0)::text as earned from app_users u left join matrix_memberships m on m.user_id=u.id left join ledger_transactions l on l.user_id=u.id group by u.id order by u.created_at desc limit $1`,[limit]);
  res.json({users:r.rows});
 }catch(e){next(e)}});
+
+router.get('/users/:userId',async(req,res,next)=>{try{
+ const userId=String(req.params.userId);
+ if(!/^[0-9a-f-]{36}$/i.test(userId)) throw new HttpError(400,'Invalid member ID');
+ const member=(await query(`select id,username,display_name,email,wallet_address,account_status,suspended_at,suspension_reason,created_at
+   from app_users where id=$1`,[userId])).rows[0];
+ if(!member) throw new HttpError(404,'Member account not found');
+ const [summary,ledger,purchases,matrix,activity,withdrawals]=await Promise.all([
+  query(`select
+    coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned_completed,
+    coalesce(sum(amount) filter(where type='withdrawal' and status='completed'),0)::text as withdrawals_completed,
+    coalesce(sum(amount) filter(where type='deposit' and status='completed'),0)::text as deposits_completed,
+    (select count(*)::int from package_purchases where user_id=$1) as purchase_count,
+    (select count(*)::int from matrix_memberships where user_id=$1) as membership_count,
+    (select coalesce(sum(amount),0)::text from withdrawal_requests where user_id=$1 and status in ('pending','approved','processing')) as pending_withdrawal_amount
+    from ledger_transactions where user_id=$1`,[userId]),
+  query(`select id,occurred_at,type,amount,asset,status,reference,tx_hash,description
+    from ledger_transactions where user_id=$1 order by occurred_at desc limit 25`,[userId]),
+  query(`select pp.id,pp.created_at,pp.confirmed_at,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,
+    pg.code as program_code,p.name as package_name,p.tier
+    from package_purchases pp join program_packages p on p.id=pp.package_id
+    join programs pg on pg.id=p.program_id where pp.user_id=$1
+    order by pp.created_at desc limit 20`,[userId]),
+  query(`select pg.code as program_code,pg.name as program_name,mm.level,mm.position,mm.status,mm.created_at
+    from matrix_memberships mm join programs pg on pg.id=mm.program_id
+    where mm.user_id=$1 order by mm.created_at desc limit 20`,[userId]),
+  query(`select icon,title,description,status,occurred_at from activity_events
+    where user_id=$1 order by occurred_at desc limit 25`,[userId]),
+  query(`select id,created_at,amount,asset,status,destination_address,tx_hash,rejection_reason
+    from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId])
+ ]);
+ res.json({member,summary:summary.rows[0],ledger:ledger.rows,purchases:purchases.rows,matrix:matrix.rows,activity:activity.rows,withdrawals:withdrawals.rows});
+}catch(e){next(e)}});
+
+router.patch('/users/:userId/access',async(req,res,next)=>{const client=await pool.connect();try{
+ const userId=String(req.params.userId);
+ const action=String(req.body?.action??'').trim().toLowerCase();
+ const reason=String(req.body?.reason??'').trim();
+ if(!['suspend','reactivate'].includes(action)) throw new HttpError(400,'Choose suspend or reactivate');
+ if(action==='suspend'&&!reason) throw new HttpError(400,'A reason is required when suspending a member');
+ if(reason.length>500) throw new HttpError(400,'Reason must be 500 characters or fewer');
+ await client.query('begin');
+ const member=(await client.query<{id:string;username:string;account_status:string}>(
+  `select id,username,account_status from app_users where id=$1 for update`,[userId])).rows[0];
+ if(!member) throw new HttpError(404,'Member account not found');
+ const nextStatus=action==='suspend'?'suspended':'active';
+ if(member.account_status===nextStatus) throw new HttpError(409,`Member is already ${nextStatus}`);
+ if(nextStatus==='suspended'){
+  await client.query(`update app_users set account_status='suspended',suspended_at=now(),suspension_reason=$2,updated_at=now() where id=$1`,[userId,reason]);
+  const revoked=await client.query(`update user_sessions set revoked_at=now() where user_id=$1 and revoked_at is null`,[userId]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+   values($1,'member.suspended',$2::jsonb)`,[req.admin!.id,JSON.stringify({member_id:userId,username:member.username,reason,sessions_revoked:revoked.rowCount??0})]);
+ }else{
+  await client.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null,updated_at=now() where id=$1`,[userId]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+   values($1,'member.reactivated',$2::jsonb)`,[req.admin!.id,JSON.stringify({member_id:userId,username:member.username,previous_status:member.account_status})]);
+ }
+ await client.query('commit');
+ res.json({member:{id:member.id,username:member.username,account_status:nextStatus},sessionsRevoked:nextStatus==='suspended'});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/purchases',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
@@ -78,6 +208,86 @@ router.get('/withdrawals',async(req,res,next)=>{try{
  res.json({withdrawals:r.rows});
 }catch(e){next(e)}});
 
+
+router.get('/chain-health',async(_req,res)=>{
+ const checkedAt=new Date().toISOString(),started=Date.now();
+ try{
+  const client=createPublicClient({transport:http(env.bscRpcUrl,{timeout:5000,retryCount:0})});
+  const [chainId,blockNumber,gasPrice]=await Promise.all([client.getChainId(),client.getBlockNumber(),client.getGasPrice()]);
+  if(chainId!==env.chainId){
+   await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
+    title:'Blockchain RPC chain mismatch',message:'The configured RPC responded with a chain ID different from the production BNB Smart Chain setting. Verify provider configuration before relying on chain observations.',
+    source:'chain-health-probe',metadata:{expectedChainId:env.chainId,observedChainId:chainId}});
+  }else { await resolveAdminAlert('blockchain:primary-rpc-unavailable').catch(()=>{}); await resolveAdminAlert('blockchain:primary-rpc-chain-mismatch').catch(()=>{}); }
+  res.json({status:chainId===env.chainId?'healthy':'chain_mismatch',expectedChainId:env.chainId,observedChainId:chainId,blockNumber:blockNumber.toString(),gasPriceWei:gasPrice.toString(),latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only'});
+ }catch{
+  await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
+   title:'Primary blockchain RPC unavailable',message:'The configured BNB Smart Chain RPC did not respond to the read-only health probe. Check provider availability and API configuration.',
+   source:'chain-health-probe',metadata:{expectedChainId:env.chainId}}).catch(()=>{});
+  res.json({status:'unavailable',expectedChainId:env.chainId,latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only',message:'The configured blockchain RPC did not respond successfully.'});
+ }
+});
+
+
+router.get('/alerts',async(req,res,next)=>{try{
+ const overdue=(await query<{count:number}>(`select count(*)::int as count from withdrawal_requests
+   where status in ('pending','approved','processing') and created_at<now()-interval '24 hours'`)).rows[0]?.count??0;
+ if(overdue>0) await upsertAdminAlert({dedupeKey:'operations:withdrawals-awaiting-review',category:'operations',severity:overdue>=10?'critical':'warning',
+   title:'Withdrawals awaiting admin review',message:overdue+' withdrawal request(s) have remained pending for more than 24 hours. Review the withdrawal queue and follow the approved review process.',
+   source:'withdrawal-queue-monitor',metadata:{overdueCount:overdue,ageThresholdHours:24}});
+ else await resolveAdminAlert('operations:withdrawals-awaiting-review').catch(()=>{});
+ const evidenceIssues=(await query<{count:number;disputed:number;orphaned:number}>(`select
+   count(*)::int as count,count(*) filter(where canonicality_status='disputed')::int as disputed,
+   count(*) filter(where canonicality_status='orphaned')::int as orphaned
+   from chain_settlement_evidence where canonicality_status in ('disputed','orphaned')`)).rows[0]??{count:0,disputed:0,orphaned:0};
+ if(evidenceIssues.count>0) await upsertAdminAlert({dedupeKey:'blockchain:settlement-evidence-anomaly',category:'blockchain',severity:'critical',
+   title:'Blockchain settlement evidence needs investigation',message:evidenceIssues.count+' settlement evidence record(s) are marked disputed or orphaned. Investigate possible chain reorganisation or evidence inconsistency; do not treat this alert as an instruction to alter financial records.',
+   source:'chain-evidence-monitor',metadata:{disputed:evidenceIssues.disputed,orphaned:evidenceIssues.orphaned}});
+ else await resolveAdminAlert('blockchain:settlement-evidence-anomaly').catch(()=>{});
+ const limit=parseLimit(req.query.limit,100,300);
+ const r=await query(`select a.id,a.category,a.severity,a.status,a.title,a.message,a.source,a.metadata,
+   a.occurrence_count,a.first_seen_at,a.last_seen_at,a.acknowledged_at,a.resolved_at,a.resolution_note,
+   actor.email as acknowledged_by_email,resolver.email as resolved_by_email
+   from admin_alerts a left join admin_users actor on actor.id=a.acknowledged_by
+   left join admin_users resolver on resolver.id=a.resolved_by
+   order by case a.status when 'open' then 0 when 'acknowledged' then 1 else 2 end,
+     case a.severity when 'critical' then 0 when 'warning' then 1 else 2 end,a.last_seen_at desc limit $1`,[limit]);
+ const counts=(await query(`select count(*) filter(where status='open')::int as open,
+   count(*) filter(where status='acknowledged')::int as acknowledged,
+   count(*) filter(where status='resolved')::int as resolved,
+   count(*) filter(where status<>'resolved' and severity='critical')::int as critical
+   from admin_alerts`)).rows[0];
+ res.json({alerts:r.rows,counts});
+}catch(e){next(e)}});
+
+router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.connect();try{
+ const id=String(req.params.alertId),action=String(req.body?.action??'').trim().toLowerCase();
+ const note=String(req.body?.note??'').trim();
+ if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid alert ID');
+ if(!['acknowledge','resolve'].includes(action)) throw new HttpError(400,'Choose acknowledge or resolve');
+ if(note.length>500) throw new HttpError(400,'Resolution note must be 500 characters or fewer');
+ await client.query('begin');
+ const alert=(await client.query<{id:string;status:string;title:string}>(`select id,status,title from admin_alerts where id=$1 for update`,[id])).rows[0];
+ if(!alert) throw new HttpError(404,'Alert not found');
+ if(action==='acknowledge'&&alert.status==='resolved') throw new HttpError(409,'Resolved alerts cannot be acknowledged');
+ if(action==='resolve'&&alert.status==='resolved') throw new HttpError(409,'Alert is already resolved');
+ if(action==='acknowledge') await client.query(`update admin_alerts set status='acknowledged',acknowledged_by=$2,acknowledged_at=now(),updated_at=now() where id=$1`,[id,req.admin!.id]);
+ else await client.query(`update admin_alerts set status='resolved',resolved_by=$2,resolved_at=now(),resolution_note=$3,updated_at=now() where id=$1`,[id,req.admin!.id,note||'Resolved by admin']);
+ await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata) values($1,$2,$3::jsonb)`,
+  [req.admin!.id,'alert.'+action,JSON.stringify({alert_id:id,title:alert.title,note:note||null})]);
+ await client.query('commit');
+ res.json({id,status:action==='resolve'?'resolved':'acknowledged'});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
+
+router.get('/chain-evidence',async(req,res,next)=>{try{
+ const limit=parseLimit(req.query.limit,100,500);
+ const r=await query(`select e.id,e.purchase_id,e.chain_id,e.transaction_hash,e.block_number,e.block_hash,e.transaction_index,e.log_index,e.token_contract,e.sender_address,e.receiver_address,e.raw_amount,e.token_decimals,e.receipt_status,e.observed_confirmations,e.provider_id,e.canonicality_status,e.observed_at,e.verified_at,e.last_checked_at
+ from chain_settlement_evidence e
+ order by e.observed_at desc
+ limit $1`,[limit]);
+ res.json({evidence:r.rows,mode:'read-only'});
+}catch(e){next(e)}});
+
 router.get('/matrix',async(req,res,next)=>{try{
  const r=await query(`select p.code as program_code,p.name as program_name,n.level,n.position,n.status,n.user_id,n.referrer_user_id,n.activated_at,u.username from matrix_nodes n join programs p on p.id=n.program_id left join app_users u on u.id=n.user_id order by p.sort_order,n.position`);
  res.json({nodes:r.rows});
@@ -85,7 +295,13 @@ router.get('/matrix',async(req,res,next)=>{try{
 
 router.get('/audit',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,200,500);
- const r=await query(`select a.id,a.action,a.entity_type,a.entity_id,a.metadata,a.created_at,u.username as actor from audit_logs a left join app_users u on u.id=a.actor_user_id order by a.created_at desc limit $1`,[limit]);
+ const r=await query(`select * from (
+   select a.id,a.action,'admin'::text as entity_type,a.metadata->>'member_id' as entity_id,a.metadata,a.created_at,staff.email as actor
+   from admin_audit_logs a left join admin_users staff on staff.id=a.actor_admin_user_id
+   union all
+   select a.id,a.action,a.entity_type,a.entity_id::text as entity_id,a.metadata,a.created_at,u.username as actor
+   from audit_logs a left join app_users u on u.id=a.actor_user_id
+ ) events order by created_at desc limit $1`,[limit]);
  res.json({logs:r.rows});
 }catch(e){next(e)}});
 

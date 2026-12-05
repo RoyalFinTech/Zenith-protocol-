@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { v4 as uuid } from 'uuid';
 import { pool, query } from '../db.js';
 import { env } from '../config.js';
@@ -25,7 +25,7 @@ export async function adminLogin(email:string,password:string,ip:string|null,use
   const client=await pool.connect();
   try{
     await client.query('begin');
-    const admin=(await client.query<{id:string;email:string;password_hash:string;failed_attempts:number;locked_until:Date|null;is_active:boolean}>(`select id,email,password_hash,failed_attempts,locked_until,is_active from admin_users where lower(email)=lower($1) for update`,[normalized])).rows[0];
+    const admin=(await client.query<{id:string;email:string;password_hash:string;failed_attempts:number;locked_until:Date|null;is_active:boolean;role:string}>(`select id,email,password_hash,failed_attempts,locked_until,is_active,role from admin_users where lower(email)=lower($1) for update`,[normalized])).rows[0];
     if(!admin||!admin.is_active) throw new HttpError(401,'Invalid admin email or password');
     if(admin.locked_until&&new Date(admin.locked_until).getTime()>Date.now()) throw new HttpError(429,'Admin access is temporarily locked. Try again later.');
     const valid=await verifyHash(password,admin.password_hash);
@@ -40,14 +40,14 @@ export async function adminLogin(email:string,password:string,ip:string|null,use
     await client.query(`insert into admin_sessions(id,admin_user_id,expires_at,ip_address,user_agent) values($1,$2,now()+make_interval(mins => $3),$4,$5)`,[sessionId,admin.id,env.sessionTtlMinutes,ip,userAgent]);
     await client.query('commit');
     const token=await issueAdminSession({adminId:admin.id,email:admin.email,sessionId});
-    return {token,admin:{id:admin.id,email:admin.email}};
+    return {token,admin:{id:admin.id,email:admin.email,role:admin.role}};
   }catch(e){await client.query('rollback').catch(()=>{});throw e}
   finally{client.release()}
 }
 export async function requireAdminSession(token:string){
   let claims;
   try{claims=await verifyAdminSession(token);}catch{throw new HttpError(401,'Invalid or expired admin session');}
-  const row=(await query<{id:string;email:string;is_active:boolean}>(`select a.id,a.email,a.is_active from admin_users a join admin_sessions s on s.admin_user_id=a.id where s.id=$1 and a.id=$2 and a.is_active=true and s.revoked_at is null and s.expires_at>now()`,[claims.sessionId,claims.adminId])).rows[0];
+  const row=(await query<{id:string;email:string;is_active:boolean;role:string}>(`select a.id,a.email,a.is_active,a.role from admin_users a join admin_sessions s on s.admin_user_id=a.id where s.id=$1 and a.id=$2 and a.is_active=true and s.revoked_at is null and s.expires_at>now()`,[claims.sessionId,claims.adminId])).rows[0];
   if(!row) throw new HttpError(401,'Admin session expired or revoked');
   return row;
 }

@@ -189,6 +189,16 @@ assert.doesNotMatch(adminPortal, /service_role|DATABASE_URL|SUPABASE_SERVICE_ROL
 const adminScripts = [...adminPortal.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(match => match[1]);
 assert.equal(adminScripts.length, 1, "Dedicated admin portal must have one application script");
 assert.doesNotThrow(() => new Function(adminScripts[0]), "Admin portal script must parse");
+assert.match(adminPortal, /data-tab="staff"/, "Admin portal must expose the staff-management tab");
+assert.match(adminPortal, /function applyRoleVisibility\(\)/, "Admin navigation must be filtered by the authenticated role");
+assert.match(adminPortal, /Only the Super Admin can manage staff accounts/, "Staff screen must guard non-root roles");
+assert.match(adminPortal, /\/staff\/audit/, "Staff screen must load its dedicated audit history");
+assert.match(adminPortal, /data-staff-save/, "Staff screen must expose role changes");
+assert.match(adminPortal, /data-staff-toggle/, "Staff screen must expose account suspension controls");
+assert.match(adminPortal, /Their active sessions will be revoked/, "Staff suspension must require an explicit confirmation");
+assert.match(adminPortal, /r==="super_admin"\?" disabled":""/, "The root role must not be assignable from the staff UI");
+assert.match(adminPortal, /admin\?\.role==="finance"/, "Withdrawal mutation controls must be limited to finance and Super Admin");
+
 
 
 assert.match(html, /function drawMatrix\(\)/, "Matrix page must render its backend node records into the SVG");
@@ -197,7 +207,7 @@ assert.match(html, /aria-label="YOU, matrix root"/, "Matrix diagram must show th
 assert.match(html, /const positions=new Map\(rows\.map\(n=>\[String\(n\.id\),Number\(n\.position\)\]\)\)/, "Matrix edges must resolve actual backend parent-node IDs");
 
 
-assert.match(adminPortal, /Confirmed package volume · last 30 days/);
+assert.ok(adminPortal.includes("Confirmed package volume · last '+chartDays+' days"), "Analytics heading must reflect the selected reporting period");
 assert.match(adminPortal, /Package mix/);
 assert.match(adminPortal, /Unallocated direct/);
 assert.match(adminPortal, /Confirm new password/);

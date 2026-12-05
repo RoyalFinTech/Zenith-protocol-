@@ -1672,3 +1672,144 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - The follow-up branch renames the migration file to the production-recorded timestamp to keep future CLI migration history aligned. It also documents a known gap: no automatic retry on evidence-write failure, no historical backfill, no independent RPC verification, canonicality watcher, reorg handling or read-only reconciliation report yet.
 - Next gates: inspect and pass CI for the shadow writer; merge only if frontend/backend suites pass; then design independent RPC canonical block hash checks, provider disagreement/reorg states and a read-only reconciliation/replay process. Do not mutate accounting from shadow evidence.
 - Wallet icon browser-level verification is still outstanding because outbound DNS was unavailable from this execution environment. Render healthCheckPath discrepancy also remains separate. No production financial/member data changed.
+
+
+## 2026-12-05 — Admin control-centre upgrade started (feature branch only)
+
+- Verified `feat/admin-control-center` initially pointed to the same SHA as `main` (`2ff5284ff290b3793f1385719ec0470218ed3397`). No admin-upgrade implementation was present before this continuation.
+- Two feature-branch-only commits now update `admin-portal/index.html`: `d1cdef0cb0ad61338ec482bca2cae51c95dfe724` (Zenith Protocol Admin login branding, Admin email label, responsive hamburger navigation) and `79960e365602a130b99472ff96348f98050d346a` (additional ledger-category and withdrawal-pipeline analytics panels).
+- New charts consume existing `/charts` API response fields `ledger` and `withdrawals`. They distinguish completed member-ledger flows from company/admin revenue; confirmed package volume remains separately labelled. No synthetic data was introduced.
+- Source audit found the current portal middleware authenticates active admin sessions but returns only admin ID/email. There is no staff role/permission model in `admin_users` or the portal request context, and the portal has no staff-management, member-suspension, or dedicated chain-evidence endpoints. Do not add sensitive buttons until server-side role enforcement, schema migration, validation, and audit logging exist.
+- `/charts` returns only the existing 30-day daily package totals plus ledger and withdrawal aggregates; it does not yet provide arbitrary date-range filters, time-series revenue analysis, or a chain-monitor API. Avoid presenting package volume, member earnings, liabilities, or withdrawal flows as company revenue.
+- Verification boundary: GitHub compare reports the branch 2 commits ahead of `main` and 0 behind. The workflow-run lookup returned no runs and combined commit status returned no statuses for the latest direct Contents-API commit; therefore CI and browser/runtime checks are **not verified**. No PR, merge, or deployment was performed.
+- Next: implement a database-backed admin role/permission model and staff lifecycle APIs with Super Admin-only staff management; then member detail/status controls, chain-evidence read-only monitoring, analytics range filters and regression tests. Reconcile all high-risk actions with append-only audit records. Preserve existing financial/member records and production auth.
+
+
+## 2026-12-05 — Read-only blockchain monitor added to feature branch
+
+- Added protected `GET /api/admin-portal/chain-evidence` to `backend/src/routes/admin-portal.ts`. It is behind the existing `requireAdminPortal` session middleware and selects only from the verified `public.chain_settlement_evidence` columns. It is read-only; no chain or settlement records are changed.
+- Added a Blockchain monitor section to the admin portal showing observed timestamp, purchase ID, chain ID, transaction hash, block, raw token amount/decimals, receipt status, observed confirmations, canonicality and verified timestamp.
+- Verified all selected column names against the live production information_schema output. The route returns `mode: 'read-only'` and does not expose a mutation control.
+- Latest feature commit: `c3ca87674d4ef9cf80b50772d576c2d545249ba0`. GitHub workflow lookup returned no push runs and combined commit status returned no statuses. Runtime tests and visual browser QA remain unverified.
+- Remaining critical work: staff roles/permissions and management APIs, member detail/status actions, date-range analytics, investigation workflows, and automated tests. Existing admin access remains broad until role enforcement is implemented; do not create staff accounts or expose staff-management controls yet.
+
+
+## 2026-12-05 — Admin RBAC foundation added to feature branch (CI running)
+
+- Continued from `feat/admin-control-center`; branch is based on main commit `2ff5284ff290b3793f1385719ec0470218ed3397`, currently 14 commits ahead and 0 behind.
+- Added additive migration `20261205012000_admin_role_based_access_control.sql`. It adds `admin_users.role` with six constrained values: `super_admin`, `admin`, `finance`, `support`, `compliance`, and `operations`. New accounts default to least-privilege `support`.
+- Migration promotes the existing admin only when exactly one admin row exists. If multiple admin rows exist it raises an exception instead of guessing which account should be Super Admin. This migration is committed to the feature branch only; it has NOT been applied to production.
+- Admin login and session lookup now return the database-backed role. The admin router middleware applies a default-deny route-to-permission map server-side. Withdrawal status and completion routes require `withdrawals.manage`; credential changes require `security.manage`; unknown routes are denied.
+- Initial role matrix: Super Admin has all current permissions; Admin is read-only across operational areas; Finance can read finance/evidence and perform withdrawal transitions; Support can read member and purchase records; Compliance has broad read-only audit access; Operations can read operational, matrix and blockchain views. This is a foundation only; staff lifecycle APIs and UI are not yet implemented.
+- Added unit coverage for Super Admin, Support, Finance, Compliance, unknown-route denial, withdrawal mutation protection and credential-change restrictions.
+- GitHub Actions run #1759 (`47503861823`) was observed in progress for commit `a526e60bf8e73f8b14afae08f4b83bb2203c0c8f`; backend and frontend jobs had started, but no terminal conclusion was available at the time of this note. Do not call CI green until it completes.
+- Production Supabase schema/data, admin account/session, member/financial records, Render configuration and deployments were not changed. No staff account was created.
+- Next: resolve CI findings, then add Super Admin-only staff lifecycle APIs with transactional audit records and session revocation; test disabled-user/session behavior and migration behavior against zero/one/multiple admin fixtures; only after that add the staff UI. Browser/device QA remains outstanding.
+
+- Follow-up bootstrap alignment: the existing operator-gated `provision-admin.mjs` now explicitly creates the first provisioned administrator as `super_admin`. This preserves the explicit production provisioning guard and does not run automatically. The latest script-only commit did not yet have a separately returned workflow run when checked; its syntax/guard must be covered by the next terminal CI result.
+
+
+## 2026-12-05 — Admin staff lifecycle foundation
+
+- Added a dedicated `admin_audit_logs` table, separate from member `audit_logs`, recording the staff actor, target staff account, action, metadata, and timestamp. RLS is enabled and direct anon/authenticated access is revoked.
+- Added Super Admin-only staff listing and staff role/active-status update APIs. The only assignable staff roles through this API are Admin, Finance, Support, Compliance, and Operations; it does not permit creating or transferring the Super Admin role.
+- Staff role changes and suspension/reactivation revoke all active sessions for the target account.
+- Prevented self-suspension and prevented demotion/suspension of the last active Super Admin.
+- Every staff update is written to the separate staff audit table in the same database transaction as the change.
+- Added RBAC route tests for staff listing, staff updates, and staff audit reads.
+- The staff UI and invitation flow remain intentionally deferred until the backend lifecycle APIs pass CI and receive further security review. No production migration has been applied.
+
+
+## 2026-12-05 — Staff management UI and concurrency hardening
+
+- Added a responsive Staff management screen to the feature-branch admin portal, visible only when the authenticated `/me` session identifies the user as `super_admin`. The backend remains authoritative and denies staff routes to all other roles.
+- The screen lists staff accounts, allows changing non-root roles and suspending/reactivating accounts, and displays the separate staff audit history. The Super Admin role is visible but disabled in the role selector; the API independently rejects attempts to assign it.
+- Staff lifecycle changes now take a transaction-scoped PostgreSQL advisory lock before checking the last-active-Super-Admin invariant, serializing concurrent staff updates.
+- CI exposed an invalidly escaped staff route regex in the middleware. It has been corrected; the follow-up workflow run includes that correction and the UI. CI is still pending at this documentation point; do not treat the new staff UI/API as approved until all checks pass.
+- No production migration, staff account change, financial/member record change, merge, or deployment has occurred. Browser/device QA and a reviewed staff-invitation process remain outstanding.
+
+
+## 2026-12-05 — Admin RBAC and staff portal CI verified
+
+- CI run `47506131089` completed successfully for commit `bb0ae1279e322c1d141452069b740103065e9ec5`; backend and frontend jobs both passed, including lint, production bundle build, migration/integration test workflow, and role-permission tests.
+- Staff management API and Super Admin-only staff UI are now covered by automated build checks. Additional frontend assertions for staff controls and role-aware navigation were added afterward in commit `06770c4`; that commit's own CI result is pending and must be checked before calling the latest branch fully green.
+- Reviewed staff role enforcement: the backend denies unknown routes by default; staff APIs require `staff.read`/`staff.manage`; only Super Admin has those permissions. The UI hides disallowed navigation but is not treated as the security boundary.
+- Staff invitations/account creation are intentionally not implemented yet. The current email sender-domain verification gate remains unresolved, and no insecure temporary-password or plaintext invite flow will be introduced. A dedicated invitation design and migration must be reviewed and tested before adding it.
+- Production remains unchanged: no production migration, staff/account/financial/member data changes, merge, or deployment.
+
+
+## 2026-12-05 — Admin staff controls and integration-test isolation verified
+
+- Latest feature branch tip at this checkpoint: `f34d089628ef388f0b46c05ce0a99408d7f663f5`.
+- GitHub Actions run `47509334947` completed successfully for that exact commit. Both backend and frontend jobs passed. The backend workflow includes lint, admin-provision guard checks, production bundle build, disposable database migrations, unit tests and integration tests.
+- The preceding integration run exposed shared in-memory admin-login rate-limit state between test scenarios. Fixed only the integration test fixtures: each scenario now supplies its own test client IP via `X-Forwarded-For`, while requests within the lockout scenario continue to share one IP. Production rate-limit configuration and behavior were not changed.
+- The latest successful run includes the staff lifecycle assertions: Super Admin-only directory access, rejection of root-role assignment, last-active-root protection, role-change session revocation and staff audit history. The frontend tests include role-aware navigation, staff controls, disabled root-role selector and confirmation before suspension.
+- The feature remains unmerged and undeployed. Both admin migrations remain unapplied to production. No production admin/staff account, session, member record, financial record, Render setting or live deployment was changed.
+- Remaining before a production rollout: complete independent security review of RBAC and staff lifecycle, perform browser/device QA of the admin portal at desktop/tablet/mobile sizes, verify live Render workspace/service settings and deployment SHA, and obtain explicit approval before creating a PR/merging/deploying or applying migrations. Staff invitations remain deferred pending a reviewed one-time activation design and verified sender domain.
+
+
+## 2026-12-05 — Analytics range regression resolved; RBAC route-surface audit
+
+- Feature branch tip verified: `18557fe15eed9daa009ee98a79e313135962ba15`.
+- GitHub Actions run `47511631670` completed successfully for the feature branch; frontend and backend jobs both passed.
+- Follow-up route-surface review confirms server-side role-to-permission checks are applied centrally to authenticated admin portal routes. Unmapped routes are denied by default. Super Admin retains all declared permissions; staff roles receive explicit allow-lists.
+- Important remaining functional gaps confirmed by route inventory: member directory is read-only (no member suspend/reactivate endpoint exists yet); staff directory and staff role updates exist, but staff creation/invitation is not implemented; blockchain monitoring is currently a read-only chain-evidence view, not live RPC/network health monitoring.
+- Analytics period selector supports 7/30/90/365 days for time-filtered purchase/withdrawal data. Ledger aggregation currently remains all-time because the ledger table does not expose the assumed `created_at` field; UI must label this clearly or a verified timestamp source must be designed before claiming period-filtered ledger trends.
+- No merge, deployment, production migration, or production data change. Next engineering gates: explicitly label all-time ledger series, add schema-backed member suspension/reactivation with reason and audit record, design safe staff invitation/activation, and define independently verified RPC monitoring. Run security and responsive browser QA before rollout.
+
+
+
+## 2026-12-05 — Member access controls and live blockchain health added (feature branch only)
+
+- Feature branch code checkpoint: `36994517b3d34e7dc6cfc05b51a086982375ba11`.
+- Added additive migration `20261205014000_member_access_controls.sql`. Existing members default to `active`; it adds account status, suspension timestamp/reason and a supporting index. It does not rewrite member balances, purchases, matrix placements, ledger entries or withdrawals.
+- Added a Super Admin-only `PATCH /api/admin-portal/users/:userId/access` endpoint. Suspension requires a reason, revokes active member sessions in the same transaction, and writes an admin audit event. Reactivation clears the suspension metadata but does not revive old sessions.
+- Member status is enforced at the authentication boundary: existing API sessions are denied when the member is suspended, and wallet verification, PIN verification and PIN setup refuse suspended accounts. The Members screen displays status and exposes Suspend/Reactivate only to Super Admin.
+- Member access events are visible in both the staff audit history and the main platform audit endpoint. RBAC unit tests cover the Super Admin-only permission; integration coverage exercises suspension, session revocation, audit visibility and reactivation.
+- Added protected read-only `GET /api/admin-portal/chain-health` using the configured BNB Smart Chain RPC. The monitor reports expected/observed chain ID, latest block, gas price, latency and probe time. It performs read-only RPC calls and does not submit transactions or mutate settlement evidence.
+- Analytics range selector and existing package/withdrawal charts remain in place; ledger totals are explicitly labelled all-time. Blockchain settlement evidence remains observational, not a finality guarantee.
+- Latest CI run `47515406226` for the code checkpoint is still running at this documentation point. Backend lint and admin-provision guard passed; frontend build/login/trust UI checks passed. The complete backend bundle build, migrations and test suites have not yet reached a terminal result. Do not call the latest branch green until a run for the final branch tip completes successfully.
+- Production remains unchanged: the new member-access migration has not been applied to production; no PR merge, Render deployment, production admin/member/financial record mutation or configuration change was made.
+- Remaining gates: finish and verify CI; independently review the member suspension transaction and RPC monitor; perform browser/device QA at desktop, tablet and mobile sizes; confirm Render Royal Workspace service/deployment state before any rollout. Staff creation/invitations remain deferred until a reviewed one-time activation design and verified sender domain are available.
+
+
+
+## 2026-12-05 — Member detail, revenue trend and admin portal QA verified
+
+- Latest code checkpoint: `c900688f14b44cbe12147ef196f5459189a9c7fb`.
+- GitHub Actions run `47515936986` passed for this exact branch tip. Backend and frontend jobs both completed successfully, including TypeScript lint, full production bundle build, disposable PostgreSQL migration application, unit tests, integration tests, frontend build, login/trust UI checks, and the admin portal static-script syntax test.
+- Added protected read-only `GET /api/admin-portal/users/:userId` behind `members.read`. It returns the member profile, ledger summary, recent ledger transactions, package purchases, matrix memberships, activity events and withdrawal history. The UI exposes a View details action for staff with member-read permission. Ledger totals are not presented as a live wallet balance.
+- Added a period-filtered accrued platform admin revenue trend to `GET /charts` and the Overview dashboard. It uses the verified `platform_revenue_ledger.created_at` field and selected 7/30/90/365-day period. Accrued admin revenue is separated from unallocated matrix/direct amounts; member-ledger flows remain all-time and separately labelled.
+- Added an admin portal static-script syntax test and UI contract assertions for member detail, member access controls, revenue chart, responsive navigation and read-only blockchain monitoring.
+- CI integration tests verify member detail reads, Super Admin-only suspension/reactivation, session revocation, audit visibility, reactivation, and the existing Super Admin staff lifecycle safeguards.
+- The current feature branch remains unmerged and undeployed. Migration `20261205014000_member_access_controls.sql` has only been applied in CI's disposable PostgreSQL database; it has NOT been applied to production. No production admin/member/financial records, Render settings or deployments were changed.
+- Remaining rollout gates: independent security review, live browser/device QA at desktop/tablet/mobile sizes, verify Royal Workspace service settings and current production deployment SHA, then obtain explicit approval before opening/merging a release PR or applying migrations. Staff creation/invitations remain deferred until a reviewed one-time activation flow and verified sender domain are available.
+
+
+## 2026-12-05 — In-app admin alerts and operations centre (feature branch)
+
+Implemented on `feat/admin-control-center` (work in progress; do not deploy until the final code CI run is green and production schema prerequisites are applied):
+- Added a staff-only `admin_alerts` table with severity, category, open/acknowledged/resolved lifecycle, deduplication key, occurrence count, first/last seen timestamps, acknowledgement/resolution actors, and operational metadata. RLS is enabled and anon/authenticated table access is revoked.
+- Added protected `GET /api/admin-portal/alerts` and `PATCH /api/admin-portal/alerts/:alertId` endpoints. RBAC distinguishes alert reading from acknowledgement/resolution; all alert lifecycle changes create staff audit entries.
+- API 5xx responses create grouped critical API incidents without storing exception messages, credentials, tokens, request bodies, or member balances. Failed admin sign-ins create warning incidents using a hashed source fingerprint.
+- Read-only BNB Smart Chain RPC health probes create critical alerts for provider unavailability or chain-ID mismatch, and automatically resolve those alerts after a successful matching-chain probe.
+- The alert inbox derives an operations alert when withdrawals remain pending/approved/processing for more than 24 hours. Repeated event updates are grouped in five-minute windows to avoid alert flooding.
+- Admin portal adds an in-app alert badge and inbox with acknowledgement/resolution actions. The browser refreshes alert counts and probes chain health while an authorised staff session is open. No email, SMS, web push, or member-facing notification delivery is used.
+- Automated RBAC and static portal tests were extended. A first CI run caught a malformed route regex and another caught an operations-role expectation mismatch; both were corrected. Final full CI is still pending.
+
+Production schema audit against Supabase project `fukvhfrqafudqwnnuimq` found exactly one admin account and confirmed that `admin_users.role`, `admin_audit_logs`, `app_users.account_status`, and `admin_alerts` are not yet present. Required additive migrations are `20261205012000_admin_role_based_access_control.sql`, `20261205013000_admin_staff_audit.sql`, `20261205014000_member_access_controls.sql`, and `20261205015000_admin_in_app_alerts.sql`. Apply them in order only after final CI passes and before merging/deploying the dependent code. No production migration or member/financial data mutation has been performed in this checkpoint.
+
+
+## 2026-12-05 — Final in-app alert centre verification and production schema application
+
+Latest code head before this documentation update: `51c0728c208d5c3019174824ed6bf785d72085a4`. PR #87 is open against `main`. GitHub Actions run `47518357438` completed successfully: backend lint, admin-provision safety check, full production build, all migrations on disposable PostgreSQL, unit tests and integration tests passed; frontend build and login/trust UI checks passed.
+
+Final alert coverage on the branch:
+- API 5xx incidents, with route paths normalized and no exception bodies, tokens, credentials, or member identifiers persisted.
+- Failed admin sign-ins and repeated auth/registration/PIN rate-limit events, using hashed source fingerprints rather than raw IP addresses.
+- BNB Smart Chain RPC unavailable and chain-ID mismatch incidents; successful matching-chain probes automatically resolve these alerts.
+- Disputed/orphaned chain settlement evidence incidents; the monitor reports evidence already marked anomalous and does not claim to independently verify chain canonicality.
+- Withdrawals still pending/approved/processing after 24 hours, with a critical severity when 10 or more are overdue.
+- Internal admin inbox with open/acknowledged/resolved states, severity, occurrence grouping, staff acknowledgement/resolution and audit history. Badge polling and chain health probes run while an authorised admin session is active. No email, SMS, browser push or member-facing delivery is used.
+
+Production schema was applied additively to the linked Zenith Supabase project after CI passed, in this order: `admin_role_based_access_control`, `admin_staff_audit`, `member_access_controls`, `admin_in_app_alerts`. Post-migration verification confirmed one existing admin user, one active Super Admin, and presence of `admin_users.role`, `admin_audit_logs`, `app_users.account_status`, and `admin_alerts`. The new alert table contains zero rows. No member or financial records were modified. The code has not yet been merged or deployed; PR #87 and Render release verification remain outstanding.

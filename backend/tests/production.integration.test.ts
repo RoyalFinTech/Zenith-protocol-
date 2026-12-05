@@ -81,6 +81,81 @@ describeProduction('production API against a real PostgreSQL test database', () 
     });
   }
 
+  it('allows only an authenticated Super Admin to suspend and reactivate a member with audit and session revocation', async () => {
+    const adminId = randomUUID();
+    const adminEmail = `ci-super-${randomUUID().slice(0,8)}@example.test`;
+    const adminPassword = 'CI-Super-Admin-Passphrase-2026!';
+    const passwordHash = await hashAdminPassword(adminPassword);
+    try {
+      await database.pool.query(
+        `insert into admin_users(id,email,password_hash,role,is_active) values($1,$2,$3,'super_admin',true)`,
+        [adminId,adminEmail,passwordHash]
+      );
+      const login = await request('/api/admin-portal/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.88' },
+        body: JSON.stringify({ email: adminEmail, password: adminPassword })
+      });
+      expect(login.status).toBe(200);
+      const loginData = await login.json() as { token: string };
+      const headers = { 'content-type': 'application/json', Authorization: `Bearer ${loginData.token}` };
+      const detail = await request(`/api/admin-portal/users/${userId}`, { headers });
+      expect(detail.status).toBe(200);
+      const detailData = await detail.json() as { member: { id: string; username: string }; summary: { purchase_count: number; membership_count: number }; ledger: unknown[] };
+      expect(detailData.member).toMatchObject({ id: userId, username: 'ci_member' });
+      expect(detailData.summary.membership_count).toBeGreaterThan(0);
+      expect(Array.isArray(detailData.ledger)).toBe(true);
+      const suspended = await request(`/api/admin-portal/users/${userId}/access`, {
+        method: 'PATCH', headers, body: JSON.stringify({ action: 'suspend', reason: 'CI suspension acceptance test' })
+      });
+      expect(suspended.status).toBe(200);
+      const account = await database.pool.query<{account_status:string;suspended_at:Date|null;suspension_reason:string|null}>(
+        `select account_status,suspended_at,suspension_reason from app_users where id=$1`, [userId]
+      );
+      expect(account.rows[0]).toMatchObject({ account_status: 'suspended', suspension_reason: 'CI suspension acceptance test' });
+      const session = await database.pool.query<{revoked_at:Date|null}>(
+        `select revoked_at from user_sessions where user_id=$1 order by created_at desc limit 1`, [userId]
+      );
+      expect(session.rows[0]?.revoked_at).toBeTruthy();
+      const audit = await database.pool.query<{action:string;member_id:string}>(
+        `select action,metadata->>'member_id' as member_id from admin_audit_logs where actor_admin_user_id=$1 and action='member.suspended' order by created_at desc limit 1`,
+        [adminId]
+      );
+      expect(audit.rows[0]).toMatchObject({ action: 'member.suspended', member_id: userId });
+      const auditTrail = await request('/api/admin-portal/audit', { headers });
+      expect(auditTrail.status).toBe(200);
+      const auditData = await auditTrail.json() as { logs: Array<{ action: string; entity_id: string | null }> };
+      expect(auditData.logs.some(entry => entry.action === 'member.suspended' && entry.entity_id === userId)).toBe(true);
+      const reactivated = await request(`/api/admin-portal/users/${userId}/access`, {
+        method: 'PATCH', headers, body: JSON.stringify({ action: 'reactivate' })
+      });
+      expect(reactivated.status).toBe(200);
+      const active = await database.pool.query<{account_status:string;suspended_at:Date|null}>(
+        `select account_status,suspended_at from app_users where id=$1`, [userId]
+      );
+      expect(active.rows[0]).toMatchObject({ account_status: 'active', suspended_at: null });
+      const renewedId = randomUUID();
+      await database.pool.query(`insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`, [renewedId,userId,testAccount().address]);
+      token = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId:renewedId});
+    } finally {
+      await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
+      await database.pool.query(`delete from admin_users where id=$1`, [adminId]);
+    }
+  });
+
+  it('blocks an existing member session immediately when the account is suspended', async () => {
+    const sessionId = randomUUID();
+    await database.pool.query(`insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`, [sessionId,userId,testAccount().address]);
+    const freshToken = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId});
+    await database.pool.query(`update app_users set account_status='suspended' where id=$1`, [userId]);
+    try {
+      const response = await request('/api/me', { headers: { Authorization: `Bearer ${freshToken}` } });
+      expect(response.status).toBe(401);
+    } finally {
+      await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
+    }
+  });
+
   it('returns 410 for all temporarily disabled WebAuthn authentication routes', async () => {
     const login = await request('/api/auth/webauthn/login/options', { method: 'POST' });
     const enrollment = await request('/api/auth/webauthn/register/options', {
@@ -312,7 +387,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const replacementPassword = randomBytes(24).toString('base64url');
     const passwordHash = await hashAdminPassword(adminPassword);
     const admin = await database.pool.query<{id:string}>(
-      `insert into admin_users(email,password_hash,is_active) values($1,$2,true) returning id`,
+      `insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`,
       [adminEmail,passwordHash]
     );
     const adminId = admin.rows[0]!.id;
@@ -320,14 +395,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
     try {
       const wrong = await request('/api/admin-portal/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.31' },
         body: JSON.stringify({ email: adminEmail, password: 'definitely-wrong-password' })
       });
       expect(wrong.status).toBe(401);
 
       const login = await request('/api/admin-portal/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.31' },
         body: JSON.stringify({ email: adminEmail, password: adminPassword })
       });
       expect(login.status).toBe(200);
@@ -353,7 +428,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
 
       const relogin = await request('/api/admin-portal/login', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.31' },
         body: JSON.stringify({ email: adminEmail, password: replacementPassword })
       });
       expect(relogin.status).toBe(200);
@@ -369,6 +444,75 @@ describeProduction('production API against a real PostgreSQL test database', () 
       await expect(adminLogin(adminEmail, replacementPassword, '127.0.0.1', 'vitest')).rejects.toMatchObject({ status: 429 });
     } finally {
       await database.pool.query('delete from admin_users where id=$1', [adminId]);
+    }
+  });
+
+  it('enforces Super Admin staff lifecycle permissions, revokes changed staff sessions, and audits updates', async () => {
+    const rootEmail = `ci-staff-root-${randomUUID()}@example.test`;
+    const staffEmail = `ci-staff-user-${randomUUID()}@example.test`;
+    const rootPassword = randomBytes(24).toString('base64url');
+    const staffPassword = randomBytes(24).toString('base64url');
+    const [rootHash,staffHash] = await Promise.all([hashAdminPassword(rootPassword),hashAdminPassword(staffPassword)]);
+    const root = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`,[rootEmail,rootHash]);
+    const staff = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'support',true) returning id`,[staffEmail,staffHash]);
+    const rootId=root.rows[0]!.id;
+    const staffId=staff.rows[0]!.id;
+    try {
+      const rootLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.32'},body:JSON.stringify({email:rootEmail,password:rootPassword})});
+      expect(rootLogin.status).toBe(200);
+      const rootToken=(await rootLogin.json()).token as string;
+      const staffLogin=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.32'},body:JSON.stringify({email:staffEmail,password:staffPassword})});
+      expect(staffLogin.status).toBe(200);
+      const staffToken=(await staffLogin.json()).token as string;
+
+      const directory=await request('/api/admin-portal/staff',{headers:{authorization:`Bearer ${rootToken}`}});
+      expect(directory.status).toBe(200);
+      expect((await directory.json()).staff.some((x:{id:string})=>x.id===staffId)).toBe(true);
+
+      const denied=await request('/api/admin-portal/staff',{headers:{authorization:`Bearer ${staffToken}`}});
+      expect(denied.status).toBe(403);
+
+      const rootAssignment=await request(`/api/admin-portal/staff/${staffId}`,{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${rootToken}`},body:JSON.stringify({role:'super_admin'})});
+      expect(rootAssignment.status).toBe(400);
+      const lastRootDemotion=await request(`/api/admin-portal/staff/${rootId}`,{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${rootToken}`},body:JSON.stringify({role:'support'})});
+      expect(lastRootDemotion.status).toBe(409);
+
+      const update=await request(`/api/admin-portal/staff/${staffId}`,{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${rootToken}`},body:JSON.stringify({role:'finance'})});
+      expect(update.status).toBe(200);
+      expect((await update.json()).staff.role).toBe('finance');
+
+      const revoked=await request('/api/admin-portal/me',{headers:{authorization:`Bearer ${staffToken}`}});
+      expect(revoked.status).toBe(401);
+
+      const audit=await request('/api/admin-portal/staff/audit',{headers:{authorization:`Bearer ${rootToken}`}});
+      expect(audit.status).toBe(200);
+      expect((await audit.json()).logs.some((x:{target_email:string;action:string})=>x.target_email===staffEmail&&x.action==='staff.account_updated')).toBe(true);
+    } finally {
+      await database.pool.query('delete from admin_users where id=any($1::uuid[])',[[rootId,staffId]]);
+    }
+  });
+
+  it('serves bounded admin analytics chart periods and rejects unsupported ranges', async () => {
+    const email=`ci-chart-admin-${randomUUID()}@example.test`;
+    const password=randomBytes(24).toString('base64url');
+    const hash=await hashAdminPassword(password);
+    const inserted=await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`,[email,hash]);
+    try {
+      const login=await request('/api/admin-portal/login',{method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.34'},body:JSON.stringify({email,password})});
+      expect(login.status).toBe(200);
+      const authorization={authorization:`Bearer ${(await login.json()).token as string}`};
+      const seven=await request('/api/admin-portal/charts?days=7',{headers:authorization});
+      expect(seven.status).toBe(200);
+      const sevenData=await seven.json() as {periodDays:number;dailyRevenue:unknown[]};
+      expect(sevenData.periodDays).toBe(7);
+      expect(Array.isArray(sevenData.dailyRevenue)).toBe(true);
+      const year=await request('/api/admin-portal/charts?days=365',{headers:authorization});
+      expect(year.status).toBe(200);
+      expect((await year.json()).periodDays).toBe(365);
+      const invalid=await request('/api/admin-portal/charts?days=14',{headers:authorization});
+      expect(invalid.status).toBe(400);
+    } finally {
+      await database.pool.query('delete from admin_users where id=$1',[inserted.rows[0]!.id]);
     }
   });
 
@@ -391,7 +535,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminEmail = `ci-withdrawal-admin-${randomUUID()}@example.test`;
     const adminPassword = randomBytes(24).toString('base64url');
     const passwordHash = await hashAdminPassword(adminPassword);
-    const admin = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,is_active) values($1,$2,true) returning id`, [adminEmail,passwordHash]);
+    const admin = await database.pool.query<{id:string}>(`insert into admin_users(email,password_hash,role,is_active) values($1,$2,'super_admin',true) returning id`, [adminEmail,passwordHash]);
     const adminId = admin.rows[0]!.id;
     try {
       const withdrawal = await database.pool.query<{id:string}>(`
@@ -407,7 +551,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
         values($1,'withdrawal',0.75,'USDT','pending',$2,'CI reserved withdrawal')
       `, [userId,`withdrawal:${reservedWithdrawal.rows[0]!.id}`]);
       const login = await request('/api/admin-portal/login', {
-        method:'POST', headers:{'content-type':'application/json'},
+        method:'POST', headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.33'},
         body:JSON.stringify({email:adminEmail,password:adminPassword})
       });
       expect(login.status).toBe(200);

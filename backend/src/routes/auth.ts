@@ -158,7 +158,8 @@ router.post('/verify', async (req, res, next) => {
     const valid = await verifyMessage({ address, message: record.message, signature: signature as `0x${string}` });
     if (!valid) throw new HttpError(401, 'Wallet signature verification failed');
 
-    let user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
+    let user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null; account_status:string }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash,u.account_status from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
+    if (user && user.account_status !== 'active') throw new HttpError(403, 'This account is suspended. Contact Zenith Protocol support.');
     let registration: { id:string; username:string; email:string; display_name:string; whatsapp_number:string|null; whatsapp_updates_enabled:boolean; pin_hash:string|null } | undefined;
     if (walletHandoffToken) {
       const handoffHash = createHash('sha256').update(walletHandoffToken).digest('hex');
@@ -180,10 +181,10 @@ router.post('/verify', async (req, res, next) => {
       const username = registration!.username;
       const email = registration?.email ?? null;
       const displayName = registration?.display_name ?? `Member ${address.slice(0,6)}…${address.slice(-4)}`;
-      user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null }>(`insert into app_users (wallet_address,username,email,display_name,whatsapp_number,whatsapp_updates_enabled,pin_hash,role,referral_code) values ($1,$2,$3,$4,$5,$6,$7,'Member',$8) returning id,role,username,email,display_name,pin_hash`, [address,username,email,displayName,registration?.whatsapp_number ?? null,registration?.whatsapp_updates_enabled ?? false,registration?.pin_hash ?? null,randomReferralCode()])).rows[0]!;
+      user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null; account_status:string }>(`insert into app_users (wallet_address,username,email,display_name,whatsapp_number,whatsapp_updates_enabled,pin_hash,role,referral_code) values ($1,$2,$3,$4,$5,$6,$7,'Member',$8) returning id,role,username,email,display_name,pin_hash,account_status`, [address,username,email,displayName,registration?.whatsapp_number ?? null,registration?.whatsapp_updates_enabled ?? false,registration?.pin_hash ?? null,randomReferralCode()])).rows[0]!;
     } else if (registration) {
       try {
-        user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null }>(`update app_users set username=$1,email=$2,display_name=$3,whatsapp_number=$4,whatsapp_updates_enabled=$5,updated_at=now() where id=$6 returning id,role,username,email,display_name,pin_hash`, [registration.username,registration.email,registration.display_name,registration.whatsapp_number,registration.whatsapp_updates_enabled,user.id])).rows[0]!;
+        user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null; account_status:string }>(`update app_users set username=$1,email=$2,display_name=$3,whatsapp_number=$4,whatsapp_updates_enabled=$5,updated_at=now() where id=$6 returning id,role,username,email,display_name,pin_hash,account_status`, [registration.username,registration.email,registration.display_name,registration.whatsapp_number,registration.whatsapp_updates_enabled,user.id])).rows[0]!;
       } catch (error:any) {
         if (error?.code === '23505') throw new HttpError(409, 'That username, email address, or WhatsApp number is already in use');
         throw error;
@@ -233,8 +234,9 @@ router.post('/pin/verify', async (req,res,next)=>{
   try{
     const challengeId=String(req.body?.challengeId??''); const pin=String(req.body?.pin??'');
     if(!/^[0-9a-fA-F-]{36}$/.test(challengeId)||!PIN_PATTERN.test(pin)) throw new HttpError(400,'Enter your 4-digit PIN');
-    const row=(await query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null}>(`select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash from pin_challenges c join app_users u on u.id=c.user_id where c.id=$1 and c.used_at is null`,[challengeId])).rows[0];
+    const row=(await query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null;account_status:string}>(`select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash,u.account_status from pin_challenges c join app_users u on u.id=c.user_id where c.id=$1 and c.used_at is null`,[challengeId])).rows[0];
     if(!row) throw new HttpError(400,'PIN challenge is invalid or expired');
+    if(row.account_status!=='active') throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
     if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'PIN challenge expired; reconnect your wallet');
     if(!row.pin_hash) throw new HttpError(409,'PIN setup is required for this account');
     const locked=(await query<{pin_locked_until:Date|null}>(`select pin_locked_until from app_users where id=$1`,[row.user_id])).rows[0]?.pin_locked_until;
@@ -245,8 +247,9 @@ router.post('/pin/verify', async (req,res,next)=>{
     const challenge=(await client.query<{id:string;user_id:string;wallet_address:string;expires_at:Date;used_at:Date|null}>(`select id,user_id,wallet_address,expires_at,used_at from pin_challenges where id=$1 for update`,[row.id])).rows[0];
     if(!challenge||challenge.used_at) throw new HttpError(409,'PIN challenge has already been used');
     if(new Date(challenge.expires_at).getTime()<Date.now()) throw new HttpError(400,'PIN challenge expired; reconnect your wallet');
-    const user=(await client.query<{role:string;username:string;email:string|null;display_name:string}>(`select role,username,email,display_name from app_users where id=$1 for update`,[row.user_id])).rows[0];
+    const user=(await client.query<{role:string;username:string;email:string|null;display_name:string;account_status:string}>(`select role,username,email,display_name,account_status from app_users where id=$1 for update`,[row.user_id])).rows[0];
     if(!user) throw new HttpError(404,'User not found');
+    if(user.account_status!=='active') throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
     const consumed=(await client.query(`update pin_challenges set used_at=now() where id=$1 and used_at is null returning id`,[row.id])).rows[0];
     if(!consumed) throw new HttpError(409,'PIN challenge has already been used');
     await client.query(`update app_users set pin_failed_attempts=0,pin_locked_until=null where id=$1`,[row.user_id]);
@@ -265,8 +268,8 @@ router.post('/pin/setup', async (req,res,next)=>{
     const challengeId=String(req.body?.challengeId??''); const pin=String(req.body?.pin??'');
     if(!/^[0-9a-fA-F-]{36}$/.test(challengeId)||!PIN_PATTERN.test(pin)) throw new HttpError(400,'Enter a 4-digit PIN');
     await client.query('begin');
-    const row=(await client.query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null}>(
-      `select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash
+    const row=(await client.query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null;account_status:string}>(
+      `select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash,u.account_status
        from pin_challenges c
        join app_users u on u.id=c.user_id
        where c.id=$1 and c.used_at is null
@@ -274,6 +277,7 @@ router.post('/pin/setup', async (req,res,next)=>{
       [challengeId]
     )).rows[0];
     if(!row) throw new HttpError(400,'PIN setup challenge is invalid or already used');
+    if(row.account_status!=='active') throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
     if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'PIN setup challenge expired; reconnect your wallet');
     if(row.pin_hash) throw new HttpError(409,'A PIN is already configured. Verify your current PIN instead.');
     const pinHash=await hashPin(pin);
