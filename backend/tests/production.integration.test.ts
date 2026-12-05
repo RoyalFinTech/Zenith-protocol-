@@ -397,6 +397,11 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const denied=await request('/api/admin-portal/staff',{headers:{authorization:`Bearer ${staffToken}`}});
       expect(denied.status).toBe(403);
 
+      const rootAssignment=await request(`/api/admin-portal/staff/${staffId}`,{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${rootToken}`},body:JSON.stringify({role:'super_admin'})});
+      expect(rootAssignment.status).toBe(400);
+      const lastRootDemotion=await request(`/api/admin-portal/staff/${rootId}`,{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${rootToken}`},body:JSON.stringify({role:'support'})});
+      expect(lastRootDemotion.status).toBe(409);
+
       const update=await request(`/api/admin-portal/staff/${staffId}`,{method:'PATCH',headers:{'content-type':'application/json',authorization:`Bearer ${rootToken}`},body:JSON.stringify({role:'finance'})});
       expect(update.status).toBe(200);
       expect((await update.json()).staff.role).toBe('finance');
