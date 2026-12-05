@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { adminPermissionForRoute, hasAdminPermission } from '../src/middleware/admin-auth.js';
+
+describe('admin role-based permissions', () => {
+  it('grants the super admin all known permissions', () => {
+    for (const permission of [
+      'session.read','dashboard.read','members.read','purchases.read','revenue.read',
+      'withdrawals.read','withdrawals.manage','matrix.read','blockchain.read',
+      'audit.read','security.manage'
+    ] as const) expect(hasAdminPermission('super_admin', permission)).toBe(true);
+  });
+
+  it('limits support staff to member support reads', () => {
+    expect(hasAdminPermission('support','members.read')).toBe(true);
+    expect(hasAdminPermission('support','purchases.read')).toBe(true);
+    expect(hasAdminPermission('support','withdrawals.manage')).toBe(false);
+    expect(hasAdminPermission('support','revenue.read')).toBe(false);
+    expect(hasAdminPermission('support','audit.read')).toBe(false);
+  });
+
+  it('allows finance to manage withdrawals but not staff security', () => {
+    expect(hasAdminPermission('finance','withdrawals.manage')).toBe(true);
+    expect(hasAdminPermission('finance','revenue.read')).toBe(true);
+    expect(hasAdminPermission('finance','security.manage')).toBe(false);
+    expect(hasAdminPermission('finance','members.read')).toBe(false);
+  });
+
+  it('keeps compliance read-only across financial and evidence records', () => {
+    expect(hasAdminPermission('compliance','revenue.read')).toBe(true);
+    expect(hasAdminPermission('compliance','blockchain.read')).toBe(true);
+    expect(hasAdminPermission('compliance','audit.read')).toBe(true);
+    expect(hasAdminPermission('compliance','withdrawals.manage')).toBe(false);
+  });
+
+  it('denies unknown routes and protects every withdrawal mutation route', () => {
+    expect(adminPermissionForRoute('GET','/not-a-route')).toBeNull();
+    expect(adminPermissionForRoute('PATCH','/withdrawals/abc/status')).toBe('withdrawals.manage');
+    expect(adminPermissionForRoute('POST','/withdrawals/abc/complete')).toBe('withdrawals.manage');
+    expect(adminPermissionForRoute('GET','/withdrawals')).toBe('withdrawals.read');
+  });
+
+  it('restricts credential changes to the super admin', () => {
+    expect(adminPermissionForRoute('PATCH','/credentials')).toBe('security.manage');
+    expect(hasAdminPermission('admin','security.manage')).toBe(false);
+  });
+});
