@@ -57,7 +57,7 @@ describe('independent admin operational monitor', () => {
     ]));
     expect(client.query).toHaveBeenCalledWith('commit');
     expect(client.release).toHaveBeenCalled();
-    expect(http).toHaveBeenCalledWith('https://bsc.example', { timeout: 5000, retryCount: 0 });
+    expect(http).toHaveBeenCalledWith('https://bsc.example', { timeout: 8000, retryCount: 0 });
   });
 
   it('records a critical alert when the configured RPC reports the wrong chain', async () => {
