@@ -1328,3 +1328,16 @@ No dependency remediation has been merged or deployed as of this checkpoint. Pro
 - Full PR CI `47522234860` passed backend and frontend checks, including disposable PostgreSQL migrations, unit/integration tests, frontend build and login/trust UI tests.
 
 Frontend wallet dependency remediation is isolated in PR #91 and remains unmerged/undeployed because nine high Reown AppKit/Zod findings remain. Do not merge or deploy that frontend update until an upstream patched release or a reviewed mitigation/risk decision is available.
+
+
+## 2026-12-05 14:20 UTC — Wallet signature hand-off fix live
+
+- PR #92 merged to `main` as `6686bbd55837bced8b38b653681a41c59d731880`; CI run `47528681815` passed both backend and frontend jobs.
+- The frontend wallet connector readiness wait is now bounded at 20 seconds instead of 6 seconds. This addresses the observed source-level race where AppKit can publish a connected wallet address before the Wagmi signing connector is ready, especially after mobile wallet/deep-link returns.
+- Render API service `srv-dajmafdg1s2s73ba8k5g` deployed exact commit `6686bbd55837bced8b38b653681a41c59d731880` with deploy `dep-dca1q88u01pc73blpfqg`: **live** at 2026-12-05 14:20:09 UTC. Build event and deploy event both succeeded; runtime log confirms `Zenit API listening on 0.0.0.0:10000`.
+- Automatic deploy did not start for this commit; a manual deploy was triggered only after confirming there was no new API deployment. No Render service settings or environment variables were modified.
+- Security flow unchanged: chain ID 56 (BNB Smart Chain), fresh one-time nonce, EVM message signature verified server-side, then mandatory PIN challenge for returning members. No session from wallet connection alone. No on-chain transaction or production member/financial data mutation.
+
+**Not yet device-verified:** MetaMask, Trust Wallet, WalletConnect QR and additional BNB-compatible wallets must still be tested on actual devices/browsers. CI and Render live status do not prove the signature prompt appears in each wallet. Customer guidance: use the wallet's built-in dApp browser when available; for desktop use WalletConnect QR and approve on the phone. Never ask customers to share a PIN, seed phrase or private key.
+
+PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; the nine high Reown AppKit/Zod findings are not resolved by PR #92. The earlier backend dependency remediation remains live with zero findings in the backend install audit.
