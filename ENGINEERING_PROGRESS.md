@@ -1617,7 +1617,7 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 
 1. Recheck Render auto-deploy for main commit `07a3ffbc107c13b9073eb7b377240f95e639aa5c`; do not manually trigger while auto-deploy remains enabled.
 2. Verify production deployment SHA and all three local wallet asset URLs, then perform a browser visual check.
-4. Continue desktop/tablet/mobile browser QA; then test returning-wallet ownership signature → mandatory PIN → dashboard on desktop QR and mobile wallet handoff.
+3. Continue desktop/tablet/mobile browser QA; then test returning-wallet ownership signature → mandatory PIN → dashboard on desktop QR and mobile wallet handoff.
 5. Perform physical-device push permission and delivery acceptance; do not infer phone receipt from server-side send success.
 6. Continue existing infrastructure gates: Render `healthCheckPath` drift, safe first-admin provisioning, operator-controlled sender domain, measured Vite chunk review and dependency audit.
 7. Implement the decentralization Phase 0 inventory/threat model before writing production smart contracts.
