@@ -1388,3 +1388,14 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - The Render service still has an empty `healthCheckPath`; no change was made. HTTP retrieval of `/health` remains unverified because the available request path could not access the public hostname. Do not treat Render deploy-live or process startup as endpoint smoke-test success.
 - A further evidence-monitoring gap was found and isolated in PR #105: per-record canonical block/receipt check failures had been swallowed. PR #105 adds sanitized critical alerts, preserves retry eligibility, and resolves the alert after a successful recheck. It remains open and must pass full CI before merge.
 - No production member, wallet, PIN, session, admin, package, ledger, withdrawal, balance or financial records were modified. No Render secrets, environment variables, service plan or unrelated settings were changed.
+
+
+## 2026-12-05 23:01 UTC — Settlement evidence recheck failure alerts released
+
+- PR #105 merged to `main` as `ad04f16cc0a349152e8dac6a4cc02abff901b06a`.
+- PR validation run `47578831943` completed successfully for backend and frontend. Main-branch CI run `47579899062` completed successfully for both jobs.
+- Render Royal Workspace service `srv-dajmafdg1s2s73ba8k5g`: deploy `dep-dca9eesipgvc73a5ti5g`, exact SHA `ad04f16cc0a349152e8dac6a4cc02abff901b06a`, status **live** at 2026-12-05 23:01:00 UTC. Render build succeeded and runtime log confirms `Zenit API listening on 0.0.0.0:10000`.
+- The monitor now raises a deduplicated critical alert when a settlement-evidence canonical block or receipt recheck fails; logs only evidence ID, stage, and a sanitized error code; leaves the record eligible for retry; and resolves the alert after a later successful recheck. A missing canonical block is treated as a failed check instead of silently advancing its check timestamp.
+- No purchase, settlement, ledger, balance, withdrawal, wallet, member, PIN, session, or admin-user records were changed. Only monitoring/alert state is written by these checks.
+- PR #106 is open for an admin-portal frontend improvement that displays active blockchain alerts in the Blockchain monitor tab. Its CI and release are not yet complete.
+- Render `healthCheckPath` remains blank; the `/health` endpoint is implemented in the API but public HTTP smoke verification is still outstanding. No Render service settings were changed.
