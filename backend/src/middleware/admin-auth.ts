@@ -6,7 +6,7 @@ export type AdminRole='super_admin'|'admin'|'finance'|'support'|'compliance'|'op
 export type AdminPermission=
   |'session.read'|'dashboard.read'|'members.read'|'members.manage'|'purchases.read'|'revenue.read'
   |'withdrawals.read'|'withdrawals.manage'|'matrix.read'|'blockchain.read'
-  |'audit.read'|'security.manage'|'staff.read'|'staff.manage';
+  |'audit.read'|'security.manage'|'staff.read'|'staff.manage'|'alerts.read'|'alerts.manage';
 
 declare global {
   namespace Express {
@@ -15,10 +15,10 @@ declare global {
 }
 
 const ROLE_PERMISSIONS:Record<Exclude<AdminRole,'super_admin'>,ReadonlySet<AdminPermission>>={
-  admin:new Set(['session.read','dashboard.read','members.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read']),
-  finance:new Set(['session.read','dashboard.read','purchases.read','revenue.read','withdrawals.read','withdrawals.manage','blockchain.read','audit.read']),
-  support:new Set(['session.read','dashboard.read','members.read','purchases.read']),
-  compliance:new Set(['session.read','dashboard.read','members.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read']),
+  admin:new Set(['session.read','dashboard.read','members.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage']),
+  finance:new Set(['session.read','dashboard.read','purchases.read','revenue.read','withdrawals.read','withdrawals.manage','blockchain.read','audit.read','alerts.read']),
+  support:new Set(['session.read','dashboard.read','members.read','purchases.read','alerts.read']),
+  compliance:new Set(['session.read','dashboard.read','members.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage']),
   operations:new Set(['session.read','dashboard.read','purchases.read','withdrawals.read','matrix.read','blockchain.read'])
 };
 
@@ -41,6 +41,8 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if(method==='GET'&&p==='/matrix') return 'matrix.read';
   if(method==='GET'&&(p==='/chain-evidence'||p==='/chain-health')) return 'blockchain.read';
   if(method==='GET'&&p==='/audit') return 'audit.read';
+  if(method==='GET'&&p==='/alerts') return 'alerts.read';
+  if(method==='PATCH'&&/^\\/alerts\\/[^/]+$/.test(p)) return 'alerts.manage';
   return null;
 }
 
