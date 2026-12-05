@@ -51,11 +51,24 @@ describe('admin portal static application', () => {
     expect(adminRouteSource).toContain("hasAdminPermission(role,'withdrawals.read')");
     expect(adminRouteSource).toContain("hasAdminPermission(role,'matrix.read')");
     expect(adminRouteSource).toContain("hasAdminPermission(role,'audit.read')");
+    expect(adminRouteSource).toContain("hasAdminPermission(req.admin!.role,'members.financial.read')");
+    expect(adminRouteSource).toContain("canFinancial?query(");
+    expect(adminRouteSource).toContain("canPurchases?query(");
+    expect(adminRouteSource).toContain("canMatrix?query(");
+    expect(adminRouteSource).toContain("canFinancial?query(`select icon,title,description,status,occurred_at from activity_events");
+    expect(adminRouteSource).toContain("query(`select icon,title,status,occurred_at from activity_events");
+    expect(adminRouteSource).toContain("...(ledger?{ledger:ledger.rows}:{})");
+    expect(adminRouteSource).not.toContain("as earned from app_users u left join matrix_memberships");
     expect(adminRouteSource).toContain("...(revenue?{revenue:revenue.rows[0]}:{})");
     expect(adminRouteSource).toContain("...(dailyRevenue?{dailyRevenue:dailyRevenue.rows}:{})");
     expect(script).toContain('const canRevenue=["super_admin","admin","finance","compliance"].includes(admin?.role)');
     expect(script).toContain('const canWithdrawals=["super_admin","admin","finance","compliance","operations"].includes(admin?.role)');
     expect(script).toContain('const revenuePanel=canRevenue?');
+    expect(script).toContain('const canMemberFinancial=["super_admin","admin","compliance"].includes(admin?.role)');
+    expect(script).toContain('canMemberPurchases=["super_admin","admin","support","finance","compliance","operations"].includes(admin?.role)');
+    expect(script).toContain('canMemberMatrix=["super_admin","admin","compliance","operations"].includes(admin?.role)');
+    expect(script).toContain('const financialPanels=canMemberFinancial?');
+    expect(script).not.toContain('money(x.earned),esc(x.account_status');
   });
 
   it('keeps the portal responsive and Super Admin actions role-gated in the UI', () => {
