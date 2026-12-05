@@ -224,6 +224,7 @@ router.get('/chain-health',async(_req,res)=>{
  try{
   const client=createPublicClient({transport:http(env.bscRpcUrl,{timeout:5000,retryCount:0})});
   const [chainId,blockNumber,gasPrice]=await Promise.all([client.getChainId(),client.getBlockNumber(),client.getGasPrice()]);
+  await query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status) values('configured_primary_bsc_rpc',$1,$2,$3,$4)`,[chainId,blockNumber.toString(),Date.now()-started,chainId===env.chainId?'healthy':'chain_mismatch']).catch(()=>{});
   if(chainId!==env.chainId){
    await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
     title:'Blockchain RPC chain mismatch',message:'The configured RPC responded with a chain ID different from the production BNB Smart Chain setting. Verify provider configuration before relying on chain observations.',
@@ -231,6 +232,7 @@ router.get('/chain-health',async(_req,res)=>{
   }else { await resolveAdminAlert('blockchain:primary-rpc-unavailable').catch(()=>{}); await resolveAdminAlert('blockchain:primary-rpc-chain-mismatch').catch(()=>{}); }
   res.json({status:chainId===env.chainId?'healthy':'chain_mismatch',expectedChainId:env.chainId,observedChainId:chainId,blockNumber:blockNumber.toString(),gasPriceWei:gasPrice.toString(),latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only'});
  }catch{
+  await query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status) values('configured_primary_bsc_rpc',null,null,$1,'unavailable')`,[Date.now()-started]).catch(()=>{});
   await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
    title:'Primary blockchain RPC unavailable',message:'The configured BNB Smart Chain RPC did not respond to the read-only health probe. Check provider availability and API configuration.',
    source:'chain-health-probe',metadata:{expectedChainId:env.chainId}}).catch(()=>{});
@@ -298,6 +300,24 @@ router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.co
  res.json({id,status:action==='resolve'?'resolved':action==='acknowledge'?'acknowledged':alert.status,assignedTo:action==='assign'?assignedAdminId:action==='unassign'?null:undefined});
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
  
+ 
+router.get('/chain-monitor/history',async(req,res,next)=>{try{
+ const requestedDays=Number(req.query.days??1),days=[1,7,30].includes(requestedDays)?requestedDays:NaN;
+ if(!Number.isInteger(days)) throw new HttpError(400,'Monitor history range must be 1, 7, or 30 days');
+ const [samples,summary]=await Promise.all([
+  query(`select id,provider_id,chain_id,block_number::text as block_number,latency_ms,status,checked_at
+    from chain_monitor_samples where checked_at>=now()-($1::int*interval '1 day')
+    order by checked_at desc limit 500`,[days]),
+  query(`select count(*)::int as checks,
+    count(*) filter(where status='healthy')::int as healthy,
+    count(*) filter(where status='chain_mismatch')::int as mismatches,
+    count(*) filter(where status='unavailable')::int as unavailable,
+    coalesce(round(avg(latency_ms))::int,0) as average_latency_ms,
+    max(checked_at) as last_checked_at
+    from chain_monitor_samples where checked_at>=now()-($1::int*interval '1 day')`,[days])
+ ]);
+ res.json({periodDays:days,samples:samples.rows,summary:summary.rows[0]});
+}catch(e){next(e)}});
  
 router.get('/chain-evidence',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);

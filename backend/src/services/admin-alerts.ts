@@ -80,9 +80,15 @@ export async function runAdminOperationalChecks():Promise<boolean> {
     });
     else await resolveAdminAlert('blockchain:settlement-evidence-anomaly');
 
+    const rpcStarted=Date.now();
     try {
-      const rpc=createPublicClient({transport:http(env.bscRpcUrl,{timeout:5000,retryCount:0})});
+      const rpc=createPublicClient({transport:http(env.bscRpcUrl,{timeout:8000,retryCount:0})});
       const [chainId,blockNumber]=await Promise.all([rpc.getChainId(),rpc.getBlockNumber()]);
+      const rpcLatencyMs=Date.now()-rpcStarted;
+      const chainStatus=chainId===env.chainId?'healthy':'chain_mismatch';
+      await pool.query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status)
+        values('configured_primary_bsc_rpc',$1,$2,$3,$4)`,
+        [chainId,blockNumber.toString(),rpcLatencyMs,chainStatus]).catch(()=>{});
       if(chainId!==env.chainId) {
         await upsertAdminAlert({
           dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
@@ -94,8 +100,69 @@ export async function runAdminOperationalChecks():Promise<boolean> {
       } else {
         await resolveAdminAlert('blockchain:primary-rpc-unavailable');
         await resolveAdminAlert('blockchain:primary-rpc-chain-mismatch');
+        const evidenceRows=await pool.query<{id:string;transaction_hash:string;block_number:string;block_hash:string}>(
+          `select id,transaction_hash,block_number::text,block_hash
+           from chain_settlement_evidence
+           where canonicality_status in ('observed','canonical')
+             and (last_checked_at is null or last_checked_at<now()-interval '2 minutes')
+           order by block_number desc limit 100`
+        );
+        for(const evidence of evidenceRows.rows) {
+          const evidenceBlock=BigInt(evidence.block_number);
+          if(blockNumber<evidenceBlock) {
+            await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
+            continue;
+          }
+          const confirmations=Number(blockNumber-evidenceBlock+1n);
+          try {
+            const canonicalBlock=await rpc.getBlock({blockNumber:evidenceBlock});
+            if(!canonicalBlock) {
+              await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
+              continue;
+            }
+            if(canonicalBlock.hash.toLowerCase()!==evidence.block_hash.toLowerCase()) {
+              await pool.query(`update chain_settlement_evidence set canonicality_status='orphaned',
+                observed_confirmations=$2,last_checked_at=now(),verified_at=null,updated_at=now() where id=$1`,
+                [evidence.id,confirmations]);
+              await upsertAdminAlert({
+                dedupeKey:'blockchain:evidence-orphaned:'+evidence.id,category:'blockchain',severity:'critical',
+                title:'Settlement evidence block is no longer canonical',
+                message:'A previously observed settlement event no longer matches the canonical block at its recorded height. Investigate the chain evidence; no financial records were changed.',
+                source:'chain-canonicality-monitor',metadata:{evidenceId:evidence.id,transactionHash:evidence.transaction_hash,blockNumber:evidence.block_number}
+              });
+              continue;
+            }
+            if(confirmations>=env.paymentConfirmations) {
+              const receipt=await rpc.getTransactionReceipt({hash:evidence.transaction_hash as `0x${string}`});
+              if(receipt && receipt.status==='success' && receipt.blockHash.toLowerCase()===evidence.block_hash.toLowerCase()) {
+                await pool.query(`update chain_settlement_evidence set canonicality_status='canonical',
+                  observed_confirmations=$2,verified_at=coalesce(verified_at,now()),last_checked_at=now(),updated_at=now()
+                  where id=$1`,[evidence.id,confirmations]);
+                await resolveAdminAlert('blockchain:evidence-orphaned:'+evidence.id);
+              } else if(receipt && (receipt.status!=='success' || receipt.blockHash.toLowerCase()!==evidence.block_hash.toLowerCase())) {
+                await pool.query(`update chain_settlement_evidence set canonicality_status='disputed',
+                  observed_confirmations=$2,verified_at=null,last_checked_at=now(),updated_at=now() where id=$1`,
+                  [evidence.id,confirmations]);
+                await upsertAdminAlert({
+                  dedupeKey:'blockchain:evidence-disputed:'+evidence.id,category:'blockchain',severity:'critical',
+                  title:'Settlement transaction receipt does not match evidence',
+                  message:'The RPC receipt differs from the stored successful settlement observation. Investigate before treating the evidence as verified; no financial records were changed.',
+                  source:'chain-canonicality-monitor',metadata:{evidenceId:evidence.id,transactionHash:evidence.transaction_hash}
+                });
+              } else {
+                await pool.query('update chain_settlement_evidence set observed_confirmations=$2,last_checked_at=now(),updated_at=now() where id=$1',[evidence.id,confirmations]);
+              }
+            } else {
+              await pool.query('update chain_settlement_evidence set observed_confirmations=$2,last_checked_at=now(),updated_at=now() where id=$1',[evidence.id,confirmations]);
+            }
+          } catch {
+            await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
+          }
+        }
       }
     } catch {
+      await pool.query(`insert into chain_monitor_samples(provider_id,chain_id,block_number,latency_ms,status)
+        values('configured_primary_bsc_rpc',null,null,$1,'unavailable')`,[Date.now()-rpcStarted]).catch(()=>{});
       await upsertAdminAlert({
         dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
         title:'Primary blockchain RPC unavailable',
