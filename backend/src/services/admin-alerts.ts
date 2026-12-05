@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { pool } from '../db.js';
 
 export type AdminAlertCategory='security'|'api'|'blockchain'|'operations';
@@ -36,7 +37,7 @@ export async function resolveAdminAlert(dedupeKey:string) {
 }
 
 export async function recordApiFailure(path:string,status:number) {
-  const safePath=path.replace(/[^a-zA-Z0-9_./:-]/g,'').slice(0,180)||'/api/unknown';
+  const safePath=path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi,':id').replace(/\/\d+(?=\/|$)/g,'/:id').replace(/[^a-zA-Z0-9_./:-]/g,'').slice(0,180)||'/api/unknown';
   await upsertAdminAlert({
     dedupeKey:'api:failure:'+safePath,category:'api',severity:status>=500?'critical':'warning',
     title:status>=500?'Critical API failure':'API operation needs attention',
@@ -46,7 +47,7 @@ export async function recordApiFailure(path:string,status:number) {
 }
 
 export async function recordAdminLoginFailure(ip:string|null) {
-  const fingerprint=(ip??'unknown').replace(/[^a-zA-Z0-9:._-]/g,'').slice(0,80)||'unknown';
+  const fingerprint=ip?createHash('sha256').update(ip).digest('hex').slice(0,16):'unknown';
   await upsertAdminAlert({
     dedupeKey:'security:admin-login-failure:'+fingerprint,category:'security',severity:'warning',
     title:'Failed admin sign-in attempt',
