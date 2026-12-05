@@ -21,7 +21,7 @@ export async function upsertAdminAlert(input:{
       title=excluded.title,message=excluded.message,source=excluded.source,
       metadata=excluded.metadata,
       occurrence_count=case when admin_alerts.last_seen_at<now()-interval '5 minutes' then admin_alerts.occurrence_count+1 else admin_alerts.occurrence_count end,
-      last_seen_at=case when admin_alerts.last_seen_at<now()-interval '5 minutes' then now() else admin_alerts.last_seen_at end,updated_at=now(),
+      last_seen_at=now(),updated_at=now(),
       acknowledged_by=case when admin_alerts.status='resolved' then null else admin_alerts.acknowledged_by end,
       acknowledged_at=case when admin_alerts.status='resolved' then null else admin_alerts.acknowledged_at end,
       resolved_by=case when admin_alerts.status='resolved' then null else admin_alerts.resolved_by end,
