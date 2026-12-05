@@ -1736,3 +1736,13 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Reviewed staff role enforcement: the backend denies unknown routes by default; staff APIs require `staff.read`/`staff.manage`; only Super Admin has those permissions. The UI hides disallowed navigation but is not treated as the security boundary.
 - Staff invitations/account creation are intentionally not implemented yet. The current email sender-domain verification gate remains unresolved, and no insecure temporary-password or plaintext invite flow will be introduced. A dedicated invitation design and migration must be reviewed and tested before adding it.
 - Production remains unchanged: no production migration, staff/account/financial/member data changes, merge, or deployment.
+
+
+## 2026-12-05 — Admin staff controls and integration-test isolation verified
+
+- Latest feature branch tip at this checkpoint: `f34d089628ef388f0b46c05ce0a99408d7f663f5`.
+- GitHub Actions run `47509334947` completed successfully for that exact commit. Both backend and frontend jobs passed. The backend workflow includes lint, admin-provision guard checks, production bundle build, disposable database migrations, unit tests and integration tests.
+- The preceding integration run exposed shared in-memory admin-login rate-limit state between test scenarios. Fixed only the integration test fixtures: each scenario now supplies its own test client IP via `X-Forwarded-For`, while requests within the lockout scenario continue to share one IP. Production rate-limit configuration and behavior were not changed.
+- The latest successful run includes the staff lifecycle assertions: Super Admin-only directory access, rejection of root-role assignment, last-active-root protection, role-change session revocation and staff audit history. The frontend tests include role-aware navigation, staff controls, disabled root-role selector and confirmation before suspension.
+- The feature remains unmerged and undeployed. Both admin migrations remain unapplied to production. No production admin/staff account, session, member record, financial record, Render setting or live deployment was changed.
+- Remaining before a production rollout: complete independent security review of RBAC and staff lifecycle, perform browser/device QA of the admin portal at desktop/tablet/mobile sizes, verify live Render workspace/service settings and deployment SHA, and obtain explicit approval before creating a PR/merging/deploying or applying migrations. Staff invitations remain deferred pending a reviewed one-time activation design and verified sender domain.
