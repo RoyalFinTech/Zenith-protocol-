@@ -223,7 +223,7 @@ router.get('/chain-health',async(_req,res)=>{
    await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
     title:'Blockchain RPC chain mismatch',message:'The configured RPC responded with a chain ID different from the production BNB Smart Chain setting. Verify provider configuration before relying on chain observations.',
     source:'chain-health-probe',metadata:{expectedChainId:env.chainId,observedChainId:chainId}});
-  }else await resolveAdminAlert('blockchain:primary-rpc-unavailable').catch(()=>{});
+  }else { await resolveAdminAlert('blockchain:primary-rpc-unavailable').catch(()=>{}); await resolveAdminAlert('blockchain:primary-rpc-chain-mismatch').catch(()=>{}); }
   res.json({status:chainId===env.chainId?'healthy':'chain_mismatch',expectedChainId:env.chainId,observedChainId:chainId,blockNumber:blockNumber.toString(),gasPriceWei:gasPrice.toString(),latencyMs:Date.now()-started,checkedAt,providerId:'configured_primary_bsc_rpc',mode:'read-only'});
  }catch{
   await upsertAdminAlert({dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
