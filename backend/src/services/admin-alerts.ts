@@ -109,10 +109,18 @@ export async function runAdminOperationalChecks():Promise<boolean> {
         );
         for(const evidence of evidenceRows.rows) {
           const evidenceBlock=BigInt(evidence.block_number);
-          const confirmations=blockNumber>=evidenceBlock?Number(blockNumber-evidenceBlock+1n):0;
+          if(blockNumber<evidenceBlock) {
+            await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
+            continue;
+          }
+          const confirmations=Number(blockNumber-evidenceBlock+1n);
           try {
             const canonicalBlock=await rpc.getBlock({blockNumber:evidenceBlock});
-            if(!canonicalBlock || canonicalBlock.hash.toLowerCase()!==evidence.block_hash.toLowerCase()) {
+            if(!canonicalBlock) {
+              await pool.query('update chain_settlement_evidence set last_checked_at=now(),updated_at=now() where id=$1',[evidence.id]).catch(()=>{});
+              continue;
+            }
+            if(canonicalBlock.hash.toLowerCase()!==evidence.block_hash.toLowerCase()) {
               await pool.query(`update chain_settlement_evidence set canonicality_status='orphaned',
                 observed_confirmations=$2,last_checked_at=now(),verified_at=null,updated_at=now() where id=$1`,
                 [evidence.id,confirmations]);
