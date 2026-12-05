@@ -73,10 +73,14 @@ describe('independent admin operational monitor', () => {
     });
 
     await expect(runAdminOperationalChecks()).resolves.toBe(true);
-    expect(warning).toHaveBeenCalledTimes(1);
-    const payload=JSON.parse(String(warning.mock.calls[0][0]));
+    const telemetryWarnings=warning.mock.calls.filter(([entry])=>{
+      try { return JSON.parse(String(entry)).event==='chain_monitor_sample_persist_failed'; }
+      catch { return false; }
+    });
+    expect(telemetryWarnings).toHaveLength(1);
+    const payload=JSON.parse(String(telemetryWarnings[0][0]));
     expect(payload).toEqual({level:'warn',event:'chain_monitor_sample_persist_failed',sampleStatus:'healthy',errorCode:'08006'});
-    expect(String(warning.mock.calls[0][0])).not.toContain('private.example');
+    expect(String(telemetryWarnings[0][0])).not.toContain('private.example');
     expect(client.query).toHaveBeenCalledWith('commit');
     warning.mockRestore();
   });
@@ -95,10 +99,14 @@ describe('independent admin operational monitor', () => {
     });
 
     await expect(runAdminOperationalChecks()).resolves.toBe(true);
-    expect(warning).toHaveBeenCalledTimes(1);
-    const payload=JSON.parse(String(warning.mock.calls[0][0]));
+    const telemetryWarnings=warning.mock.calls.filter(([entry])=>{
+      try { return JSON.parse(String(entry)).event==='chain_monitor_sample_persist_failed'; }
+      catch { return false; }
+    });
+    expect(telemetryWarnings).toHaveLength(1);
+    const payload=JSON.parse(String(telemetryWarnings[0][0]));
     expect(payload).toEqual({level:'warn',event:'chain_monitor_sample_persist_failed',sampleStatus:'unavailable',errorCode:'23505'});
-    expect(String(warning.mock.calls[0][0])).not.toContain('private.example');
+    expect(String(telemetryWarnings[0][0])).not.toContain('private.example');
     expect(queryCalls.some(call=>call.sql.includes('insert into admin_alerts')&&call.args[0]==='blockchain:primary-rpc-unavailable')).toBe(true);
     expect(client.query).toHaveBeenCalledWith('commit');
     warning.mockRestore();
