@@ -4,7 +4,7 @@ import { adminPermissionForRoute, hasAdminPermission } from '../src/middleware/a
 describe('admin role-based permissions', () => {
   it('grants the super admin all known permissions', () => {
     for (const permission of [
-      'session.read','dashboard.read','members.read','members.manage','purchases.read','revenue.read',
+      'session.read','dashboard.read','members.read','members.financial.read','members.manage','purchases.read','revenue.read',
       'withdrawals.read','withdrawals.manage','matrix.read','blockchain.read',
       'audit.read','security.manage','staff.read','staff.manage','alerts.read','alerts.manage'
     ] as const) expect(hasAdminPermission('super_admin', permission)).toBe(true);
@@ -12,6 +12,7 @@ describe('admin role-based permissions', () => {
 
   it('limits support staff to member support reads', () => {
     expect(hasAdminPermission('support','members.read')).toBe(true);
+    expect(hasAdminPermission('support','members.financial.read')).toBe(false);
     expect(hasAdminPermission('support','purchases.read')).toBe(true);
     expect(hasAdminPermission('support','withdrawals.manage')).toBe(false);
     expect(hasAdminPermission('support','revenue.read')).toBe(false);
@@ -23,10 +24,12 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('finance','revenue.read')).toBe(true);
     expect(hasAdminPermission('finance','security.manage')).toBe(false);
     expect(hasAdminPermission('finance','members.read')).toBe(false);
+    expect(hasAdminPermission('finance','members.financial.read')).toBe(true);
   });
 
   it('keeps compliance read-only across financial and evidence records', () => {
     expect(hasAdminPermission('compliance','revenue.read')).toBe(true);
+    expect(hasAdminPermission('compliance','members.financial.read')).toBe(true);
     expect(hasAdminPermission('compliance','blockchain.read')).toBe(true);
     expect(hasAdminPermission('compliance','audit.read')).toBe(true);
     expect(hasAdminPermission('compliance','withdrawals.manage')).toBe(false);
@@ -69,6 +72,7 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('operations','withdrawals.read')).toBe(true);
     expect(hasAdminPermission('operations','blockchain.read')).toBe(true);
     expect(hasAdminPermission('operations','revenue.read')).toBe(false);
+    expect(hasAdminPermission('operations','members.financial.read')).toBe(false);
     expect(hasAdminPermission('operations','audit.read')).toBe(false);
     expect(hasAdminPermission('operations','withdrawals.manage')).toBe(false);
     expect(hasAdminPermission('operations','alerts.manage')).toBe(true);
