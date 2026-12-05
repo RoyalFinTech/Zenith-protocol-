@@ -27,7 +27,7 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if(method==='GET'&&p==='/me') return 'session.read';
   if(method==='POST'&&p==='/logout') return 'session.read';
   if(method==='PATCH'&&p==='/credentials') return 'security.manage';
-  if(method==='GET'&&p==='/staff') return 'staff.read';
+  if(method==='GET'&&(p==='/staff'||p==='/staff/audit')) return 'staff.read';
   if(method==='PATCH'&&/^\\/staff\\/[^/]+$/.test(p)) return 'staff.manage';
   if(method==='GET'&&(p==='/overview'||p==='/charts')) return 'dashboard.read';
   if(method==='GET'&&p==='/users') return 'members.read';
