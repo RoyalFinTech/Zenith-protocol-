@@ -215,7 +215,7 @@ assert.match(html, /Select a circle to see its level/);
 assert.ok(!dashboardCss.includes(".matrix-explain-grid .explain-card strong,.matrix-explain-grid .explain-card p{font-size:0!important;}"), "Matrix instructions must not be hidden and replaced with CSS-generated text");
 assert.ok(html.includes("/wallet-icons/metamask.svg"), "Wallet page must use its self-hosted MetaMask brand mark");
 assert.ok(html.includes("/wallet-icons/trustwallet.svg"), "Wallet page must use its self-hosted Trust Wallet brand mark");
-assert.match(html, /cdn\.simpleicons\.org\/walletconnect/, "Wallet page must show the WalletConnect brand mark");
+assert.ok(html.includes("/wallet-icons/walletconnect.svg"), "Wallet page must use the locally hosted WalletConnect brand mark");
 assert.match(dashboardCss, /@media\(max-width:760px\)/);
 
 assert.match(dashboardCss, /Site-wide responsive layout safeguards/, "Shared responsive safeguards must be present");
@@ -247,3 +247,6 @@ assert.match(dashboardCss, /\.matrix-architecture-grid\s*\{[\s\S]*?grid-template
 assert.match(dashboardCss, /#appShell \.matrix-command-stats\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)\s*!important/);
 assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > span\s*\{[\s\S]*?white-space:\s*normal\s*!important/);
 assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > strong\s*\{[\s\S]*?white-space:\s*nowrap\s*!important/);
+
+// All wallet brand marks are served locally to avoid broken third-party CDN images.
+assert.ok(html.includes("/wallet-icons/walletconnect.svg"), "Wallet page must use its self-hosted WalletConnect brand mark");
