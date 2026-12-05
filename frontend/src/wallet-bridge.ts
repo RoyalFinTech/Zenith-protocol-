@@ -158,7 +158,10 @@ function connectorIsReady(account: ReturnType<typeof getAccount>) {
   return Boolean(account?.isConnected && account?.address && connector && typeof connector.getChainId === 'function');
 }
 
-async function waitForConnectorReady(address: string, timeoutMs = 6000) {
+// Mobile wallet browsers and WalletConnect deep-link returns can hydrate the Wagmi
+// signing connector noticeably later than AppKit publishes the connected address.
+// Keep the UI in a connected-but-not-yet-verified state while that provider settles.
+async function waitForConnectorReady(address: string, timeoutMs = 20000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     if (!adapter) return false;
