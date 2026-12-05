@@ -217,6 +217,25 @@ describe('independent admin operational monitor', () => {
     warning.mockRestore();
   });
 
+  it('alerts and retries when the RPC returns no canonical block for an eligible evidence record', async () => {
+    const evidence = { id: 'evidence-missing-block', transaction_hash: '0x' + '9'.repeat(64), block_number: '120', block_hash: '0x' + 'a'.repeat(64) };
+    queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
+      const text=String(sql);
+      queryCalls.push({sql:text,args});
+      if(text.includes('from withdrawal_requests')) return {rows:[{count:0}]};
+      if(text.includes('select id,transaction_hash')) return {rows:[evidence]};
+      if(text.includes('from chain_settlement_evidence')) return {rows:[{count:0,disputed:0,orphaned:0}]};
+      return {rows:[]};
+    });
+    rpc.getBlock.mockResolvedValue(null);
+
+    await expect(runAdminOperationalChecks()).resolves.toBe(true);
+    const alert=queryCalls.find(call=>call.sql.includes('insert into admin_alerts')&&call.args[0]==='blockchain:evidence-check-failed:'+evidence.id);
+    expect(alert).toBeDefined();
+    expect(alert?.args[6]).toContain('BLOCK_NOT_FOUND');
+    expect(queryCalls.some(call=>call.sql.includes('last_checked_at=now()')&&call.args[0]===evidence.id)).toBe(false);
+  });
+
   it('resolves an evidence recheck failure alert after a later successful verification', async () => {
     const evidence = { id: 'evidence-recovered-1', transaction_hash: '0x' + 'f'.repeat(64), block_number: '120', block_hash: '0x' + 'a'.repeat(64) };
     queryMock.mockImplementation(async (sql: string, args: unknown[] = []) => {
