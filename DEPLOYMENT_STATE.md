@@ -1273,3 +1273,10 @@ The original package lifecycle/admin implementation was already merged into main
 - CI integration tests verify member detail reads, Super Admin-only suspension/reactivation, session revocation, audit visibility, reactivation, and the existing Super Admin staff lifecycle safeguards.
 - The current feature branch remains unmerged and undeployed. Migration `20261205014000_member_access_controls.sql` has only been applied in CI's disposable PostgreSQL database; it has NOT been applied to production. No production admin/member/financial records, Render settings or deployments were changed.
 - Remaining rollout gates: independent security review, live browser/device QA at desktop/tablet/mobile sizes, verify Royal Workspace service settings and current production deployment SHA, then obtain explicit approval before opening/merging a release PR or applying migrations. Staff creation/invitations remain deferred until a reviewed one-time activation flow and verified sender domain are available.
+
+
+## 2026-12-05 — Admin alerts release gate
+
+The in-app admin alert centre is implemented on `feat/admin-control-center`, pending final CI and production rollout. It covers API server failures, rejected admin sign-ins, BNB Smart Chain RPC availability/chain mismatch, and withdrawals awaiting review for more than 24 hours. Staff can acknowledge and resolve incidents inside the admin portal. Alerts are deduplicated and role-protected; no external notification channels are involved.
+
+**Production schema gate:** The linked Zenith Supabase project currently has one admin account, but does not yet contain the admin RBAC role column, staff audit table, member account-status columns, or alert table. The four additive migrations listed in `ENGINEERING_PROGRESS.md` must be applied in order after final CI is green and before the dependent backend/static portal release. The production Render API and static admin services are configured to deploy from `main`; the feature branch is not live. No merge, deploy, production migration, or financial/member record change has occurred for this alert-centre work.
