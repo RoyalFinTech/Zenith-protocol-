@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { pool } from '../db.js';
+import { createPublicClient, http } from 'viem';
+import { env } from '../config.js';
 
 export type AdminAlertCategory='security'|'api'|'blockchain'|'operations';
 export type AdminAlertSeverity='info'|'warning'|'critical';
@@ -35,6 +37,91 @@ export async function resolveAdminAlert(dedupeKey:string) {
   await pool.query(`update admin_alerts set status='resolved',resolved_at=now(),updated_at=now(),
     resolution_note='Automatically cleared after a successful health check'
     where dedupe_key=$1 and status<>'resolved'`,[dedupeKey]);
+}
+
+let adminAlertMonitorStarted=false;
+
+/**
+ * Periodically checks operational queues and the configured BNB RPC without
+ * depending on an administrator keeping the portal open. A transaction-scoped
+ * advisory lock ensures only one API instance performs each monitoring cycle.
+ */
+export async function runAdminOperationalChecks():Promise<boolean> {
+  const lockClient=await pool.connect();
+  try {
+    await lockClient.query('begin');
+    const lock=(await lockClient.query<{locked:boolean}>(
+      'select pg_try_advisory_xact_lock($1,$2) as locked',[902026,1]
+    )).rows[0]?.locked;
+    if(!lock){
+      await lockClient.query('rollback');
+      return false;
+    }
+
+    const overdue=(await pool.query<{count:number}>(`select count(*)::int as count from withdrawal_requests
+      where status in ('pending','approved','processing') and created_at<now()-interval '24 hours'`)).rows[0]?.count??0;
+    if(overdue>0) await upsertAdminAlert({
+      dedupeKey:'operations:withdrawals-awaiting-review',category:'operations',severity:overdue>=10?'critical':'warning',
+      title:'Withdrawals awaiting admin review',
+      message:overdue+' withdrawal request(s) have remained pending for more than 24 hours. Review the withdrawal queue and follow the approved review process.',
+      source:'withdrawal-queue-monitor',metadata:{overdueCount:overdue,ageThresholdHours:24}
+    });
+    else await resolveAdminAlert('operations:withdrawals-awaiting-review');
+
+    const evidence=(await pool.query<{count:number;disputed:number;orphaned:number}>(`select
+      count(*)::int as count,count(*) filter(where canonicality_status='disputed')::int as disputed,
+      count(*) filter(where canonicality_status='orphaned')::int as orphaned
+      from chain_settlement_evidence where canonicality_status in ('disputed','orphaned')`)).rows[0]??{count:0,disputed:0,orphaned:0};
+    if(evidence.count>0) await upsertAdminAlert({
+      dedupeKey:'blockchain:settlement-evidence-anomaly',category:'blockchain',severity:'critical',
+      title:'Blockchain settlement evidence needs investigation',
+      message:evidence.count+' settlement evidence record(s) are marked disputed or orphaned. Investigate possible chain reorganisation or evidence inconsistency; do not treat this alert as an instruction to alter financial records.',
+      source:'chain-evidence-monitor',metadata:{disputed:evidence.disputed,orphaned:evidence.orphaned}
+    });
+    else await resolveAdminAlert('blockchain:settlement-evidence-anomaly');
+
+    try {
+      const rpc=createPublicClient({transport:http(env.bscRpcUrl,{timeout:5000,retryCount:0})});
+      const [chainId,blockNumber]=await Promise.all([rpc.getChainId(),rpc.getBlockNumber()]);
+      if(chainId!==env.chainId) {
+        await upsertAdminAlert({
+          dedupeKey:'blockchain:primary-rpc-chain-mismatch',category:'blockchain',severity:'critical',
+          title:'Blockchain RPC chain mismatch',
+          message:'The configured RPC responded with a chain ID different from the production BNB Smart Chain setting. Verify provider configuration before relying on chain observations.',
+          source:'chain-health-probe',metadata:{expectedChainId:env.chainId,observedChainId:chainId,blockNumber:blockNumber.toString()}
+        });
+        await resolveAdminAlert('blockchain:primary-rpc-unavailable');
+      } else {
+        await resolveAdminAlert('blockchain:primary-rpc-unavailable');
+        await resolveAdminAlert('blockchain:primary-rpc-chain-mismatch');
+      }
+    } catch {
+      await upsertAdminAlert({
+        dedupeKey:'blockchain:primary-rpc-unavailable',category:'blockchain',severity:'critical',
+        title:'Primary blockchain RPC unavailable',
+        message:'The configured BNB Smart Chain RPC did not respond to the read-only background health probe. Check provider availability and API configuration.',
+        source:'chain-health-probe',metadata:{expectedChainId:env.chainId}
+      });
+    }
+
+    await lockClient.query('commit');
+    return true;
+  } catch(error) {
+    await lockClient.query('rollback').catch(()=>{});
+    throw error;
+  } finally {
+    lockClient.release();
+  }
+}
+
+/** Start one non-overlapping monitor loop for this API process. */
+export function startAdminAlertMonitor():void {
+  if(adminAlertMonitorStarted||env.nodeEnv!=='production') return;
+  adminAlertMonitorStarted=true;
+  const tick=()=>{void runAdminOperationalChecks().catch(()=>console.error('Admin operational monitor cycle failed'));};
+  tick();
+  const timer=setInterval(tick,60_000);
+  timer.unref?.();
 }
 
 export async function recordApiFailure(path:string,status:number) {

@@ -7,6 +7,8 @@ const portalPath = fileURLToPath(new URL('../../admin-portal/index.html', import
 const html = readFileSync(portalPath, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
 const adminRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/admin-portal.ts', import.meta.url)), 'utf8');
+const serverSource = readFileSync(fileURLToPath(new URL('../src/server.ts', import.meta.url)), 'utf8');
+const adminAlertServiceSource = readFileSync(fileURLToPath(new URL('../src/services/admin-alerts.ts', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
   it('contains a syntactically valid browser application script', () => {
@@ -33,9 +35,15 @@ describe('admin portal static application', () => {
     expect(adminRouteSource).toContain('Assigned staff member');
     expect(adminRouteSource).toContain('alert.assigned');
     expect(adminRouteSource).toContain('Resolved alerts cannot be reassigned');
-    expect(adminRouteSource).toContain('settlement evidence needs investigation');
-    expect(adminRouteSource).toContain('withdrawal-queue-monitor');
+    expect(adminAlertServiceSource).toContain('settlement evidence needs investigation');
+    expect(adminAlertServiceSource).toContain('withdrawal-queue-monitor');
     expect(html).toContain('Blockchain settlement evidence');
+    const badgeSource = script.slice(script.indexOf('async function refreshAlertBadge'), script.indexOf('function showError'));
+    expect(badgeSource).not.toContain('api("/chain-health")');
+    expect(serverSource).toContain('startAdminAlertMonitor()');
+    const alertsRoute = adminRouteSource.slice(adminRouteSource.indexOf("router.get('/alerts'"), adminRouteSource.indexOf("router.patch('/alerts/:alertId'"));
+    expect(alertsRoute).not.toContain('from withdrawal_requests');
+    expect(alertsRoute).not.toContain('from chain_settlement_evidence');
   });
 
   it('keeps the portal responsive and Super Admin actions role-gated in the UI', () => {
