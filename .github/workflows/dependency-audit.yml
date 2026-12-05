@@ -39,8 +39,7 @@ jobs:
           set +e
           npm audit --json > /tmp/audit-full.json
           code=$?
-          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
-          node -e '
+          WORKSPACE="${{ matrix.workspace }}" EXIT_CODE="$code" node -e '
             const fs=require("fs");
             const a=JSON.parse(fs.readFileSync("/tmp/audit-full.json","utf8"));
             const m=a.metadata?.vulnerabilities||{};
@@ -63,16 +62,13 @@ jobs:
             }
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,out.join("\n")+"\n");
           ' 
-        env:
-          WORKSPACE: ${{ matrix.workspace }}
-          EXIT_CODE: ${{ steps.full.outputs.exit_code }}
       - name: Collect production-only dependency audit
         shell: bash
         run: |
           set +e
           npm audit --omit=dev --json > /tmp/audit-production.json
           code=$?
-          node -e '
+          WORKSPACE="${{ matrix.workspace }}" EXIT_CODE="$code" node -e '
             const fs=require("fs");
             const a=JSON.parse(fs.readFileSync("/tmp/audit-production.json","utf8"));
             const m=a.metadata?.vulnerabilities||{};
@@ -85,9 +81,6 @@ jobs:
             }
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,out.join("\n")+"\n");
           '
-        env:
-          WORKSPACE: ${{ matrix.workspace }}
-          EXIT_CODE: ${{ steps.full.outputs.exit_code }}
       - name: Preserve machine-readable reports
         if: always()
         uses: actions/upload-artifact@v4
