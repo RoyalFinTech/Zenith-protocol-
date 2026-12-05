@@ -17,6 +17,7 @@ import { healthcheck } from './db.js';
 import { HttpError } from './utils/http.js';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { renderReferralPreviewHtml } from './utils/referral-preview.js';
+import { recordApiFailure } from './services/admin-alerts.js';
 
 const app=express();
 app.set('trust proxy', 1);
@@ -89,7 +90,11 @@ app.get('/r/:code',(req,res,next)=>{
 app.use(express.static(frontend,{index:'index.html',fallthrough:true}));
 app.use((req,res,next)=>{if(req.path.startsWith('/api/')||req.path==='/health'||req.path==='/config/public')return next(new HttpError(404,'Route not found'));const index=path.join(frontend,'index.html');res.sendFile(index,err=>err?next(new HttpError(404,'Frontend build not found; run npm run build')):undefined);});
 app.use((_req,_res,next)=>next(new HttpError(404,'Route not found')));
-app.use((err:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{const status=err instanceof HttpError?err.status:500;res.status(status).json({error:status===500?'Internal server error':(err as Error).message, ...(err instanceof HttpError&&err.details?{details:err.details}: {})})});
+app.use((err:unknown,req:express.Request,res:express.Response,_next:express.NextFunction)=>{
+ const status=err instanceof HttpError?err.status:500;
+ if(status>=500) void recordApiFailure(req.path,status).catch(()=>{});
+ res.status(status).json({error:status===500?'Internal server error':(err as Error).message, ...(err instanceof HttpError&&err.details?{details:err.details}: {})});
+});
 
 export function createApp() { return app; }
 
