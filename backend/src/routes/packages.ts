@@ -305,6 +305,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
     );
     if (!matched) throw new HttpError(400, 'No exact USDT transfer to the configured payment receiver was found in this transaction');
     if (matched.logIndex == null) throw new HttpError(400, 'The matched USDT transfer does not include a log index');
+    if (matched.args.value == null) throw new HttpError(400, 'The matched USDT transfer does not include a raw amount');
 
     await client.query('begin');
 
