@@ -1,0 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { Script } from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const portalPath = fileURLToPath(new URL('../../admin-portal/index.html', import.meta.url));
+const html = readFileSync(portalPath, 'utf8');
+const script = html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1] ?? '';
+
+describe('admin portal static application', () => {
+  it('contains a syntactically valid browser application script', () => {
+    expect(script.length).toBeGreaterThan(1000);
+    expect(() => new Script(script, { filename: 'admin-portal/index.html' })).not.toThrow();
+  });
+
+  it('exposes member access, revenue analysis, and read-only blockchain monitoring', () => {
+    expect(html).toContain('data-member-access');
+    expect(html).toContain('Daily accrued platform revenue');
+    expect(html).toContain('/chain-health');
+    expect(html).toContain('Blockchain settlement evidence');
+  });
+
+  it('keeps the portal responsive and Super Admin actions role-gated in the UI', () => {
+    expect(html).toContain('@media(max-width:900px)');
+    expect(html).toContain('admin?.role==="super_admin"');
+    expect(html).toContain('Member access changes are restricted to the Super Admin');
+  });
+});
