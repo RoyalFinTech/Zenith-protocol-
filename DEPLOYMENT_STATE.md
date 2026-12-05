@@ -1174,3 +1174,11 @@ The original package lifecycle/admin implementation was already merged into main
 - The schema rollout itself does not deploy runtime code to write evidence. A follow-up branch `feat/phase1-shadow-settlement-ingestion` is adding a best-effort evidence observation after the existing settlement transaction commits; it is not merged or deployed yet.
 - Production wallet SVG HTTP verification has not been completed from this environment because outbound DNS resolution was unavailable. The deployed bundle includes the merged WalletConnect local-asset change by ancestry, but do not claim browser-level asset acceptance until checked from a browser/device or successful external HTTP probe.
 - Live Render `healthCheckPath` remains blank while repository configuration declares `/health`; keep this a separate investigation. No manual deploy was triggered.
+
+
+## 2026-12-05 — Admin control-centre feature work is not deployed
+
+- Production admin portal and API remain on the existing production `main` deployment. The `feat/admin-control-center` branch is feature-only and has two unmerged commits: `d1cdef0cb0ad61338ec482bca2cae51c95dfe724` and `79960e365602a130b99472ff96348f98050d346a`.
+- Changes so far are limited to the static admin portal: branded login wording, responsive hamburger navigation, and additional charts using existing backend aggregates. No backend API, database schema, admin account, member record, financial record, Render setting, or production deployment was changed for this admin work.
+- CI workflow lookup and combined status did not return a check result for the latest feature commit. Do not treat this as passed. Browser/device acceptance has not been run.
+- Critical backend gap confirmed: current admin sessions have no staff role/permission enforcement. Staff management, suspension/reactivation, detailed member profiles and blockchain evidence monitoring remain unimplemented. Do not merge/deploy this branch until backend authorization, migrations, audit coverage, tests and frontend acceptance are complete.
