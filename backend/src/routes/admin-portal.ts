@@ -229,6 +229,11 @@ router.get('/chain-health',async(_req,res)=>{
 });
 
 
+router.get('/alert-assignees',async(_req,res,next)=>{try{
+ const r=await query(`select id,email,role,is_active from admin_users order by case role when 'super_admin' then 0 when 'admin' then 1 else 2 end,email`);
+ res.json({assignees:r.rows});
+}catch(e){next(e)}});
+ 
 router.get('/alerts',async(req,res,next)=>{try{
  const overdue=(await query<{count:number}>(`select count(*)::int as count from withdrawal_requests
    where status in ('pending','approved','processing') and created_at<now()-interval '24 hours'`)).rows[0]?.count??0;
@@ -247,9 +252,11 @@ router.get('/alerts',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,300);
  const r=await query(`select a.id,a.category,a.severity,a.status,a.title,a.message,a.source,a.metadata,
    a.occurrence_count,a.first_seen_at,a.last_seen_at,a.acknowledged_at,a.resolved_at,a.resolution_note,
+   a.assigned_to,a.assigned_at,assignee.email as assigned_to_email,
    actor.email as acknowledged_by_email,resolver.email as resolved_by_email
    from admin_alerts a left join admin_users actor on actor.id=a.acknowledged_by
    left join admin_users resolver on resolver.id=a.resolved_by
+   left join admin_users assignee on assignee.id=a.assigned_to
    order by case a.status when 'open' then 0 when 'acknowledged' then 1 else 2 end,
      case a.severity when 'critical' then 0 when 'warning' then 1 else 2 end,a.last_seen_at desc limit $1`,[limit]);
  const counts=(await query(`select count(*) filter(where status='open')::int as open,
@@ -263,22 +270,35 @@ router.get('/alerts',async(req,res,next)=>{try{
 router.patch('/alerts/:alertId',async(req,res,next)=>{const client=await pool.connect();try{
  const id=String(req.params.alertId),action=String(req.body?.action??'').trim().toLowerCase();
  const note=String(req.body?.note??'').trim();
+ const assignedAdminId=req.body?.assignedAdminId==null?'':String(req.body.assignedAdminId).trim();
  if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid alert ID');
- if(!['acknowledge','resolve'].includes(action)) throw new HttpError(400,'Choose acknowledge or resolve');
+ if(!['acknowledge','resolve','assign','unassign'].includes(action)) throw new HttpError(400,'Choose acknowledge, assign, unassign or resolve');
+ if(action==='assign'&&!/^[0-9a-f-]{36}$/i.test(assignedAdminId)) throw new HttpError(400,'Choose a valid staff account');
  if(note.length>500) throw new HttpError(400,'Resolution note must be 500 characters or fewer');
  await client.query('begin');
  const alert=(await client.query<{id:string;status:string;title:string}>(`select id,status,title from admin_alerts where id=$1 for update`,[id])).rows[0];
  if(!alert) throw new HttpError(404,'Alert not found');
  if(action==='acknowledge'&&alert.status==='resolved') throw new HttpError(409,'Resolved alerts cannot be acknowledged');
  if(action==='resolve'&&alert.status==='resolved') throw new HttpError(409,'Alert is already resolved');
- if(action==='acknowledge') await client.query(`update admin_alerts set status='acknowledged',acknowledged_by=$2,acknowledged_at=now(),updated_at=now() where id=$1`,[id,req.admin!.id]);
- else await client.query(`update admin_alerts set status='resolved',resolved_by=$2,resolved_at=now(),resolution_note=$3,updated_at=now() where id=$1`,[id,req.admin!.id,note||'Resolved by admin']);
+ if(action==='assign'){
+  const assignee=(await client.query<{id:string}>(`select id from admin_users where id=$1 and is_active=true`,[assignedAdminId])).rows[0];
+  if(!assignee) throw new HttpError(409,'Choose an active staff account');
+  await client.query(`update admin_alerts set assigned_to=$2,assigned_at=now(),updated_at=now() where id=$1`,[id,assignedAdminId]);
+ }else if(action==='unassign'){
+  await client.query(`update admin_alerts set assigned_to=null,assigned_at=null,updated_at=now() where id=$1`,[id]);
+ }else if(action==='acknowledge'){
+  await client.query(`update admin_alerts set status='acknowledged',acknowledged_by=$2,acknowledged_at=now(),updated_at=now() where id=$1`,[id,req.admin!.id]);
+ }else{
+  await client.query(`update admin_alerts set status='resolved',resolved_by=$2,resolved_at=now(),resolution_note=$3,updated_at=now() where id=$1`,[id,req.admin!.id,note||'Resolved by admin']);
+ }
+ const auditAction=action==='assign'?'alert.assigned':action==='unassign'?'alert.unassigned':'alert.'+action;
  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata) values($1,$2,$3::jsonb)`,
-  [req.admin!.id,'alert.'+action,JSON.stringify({alert_id:id,title:alert.title,note:note||null})]);
+  [req.admin!.id,auditAction,JSON.stringify({alert_id:id,title:alert.title,note:note||null,assigned_admin_id:action==='assign'?assignedAdminId:null})]);
  await client.query('commit');
- res.json({id,status:action==='resolve'?'resolved':'acknowledged'});
+ res.json({id,status:action==='resolve'?'resolved':action==='acknowledge'?'acknowledged':alert.status,assignedTo:action==='assign'?assignedAdminId:action==='unassign'?null:undefined});
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
-
+ 
+ 
 router.get('/chain-evidence',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
  const r=await query(`select e.id,e.purchase_id,e.chain_id,e.transaction_hash,e.block_number,e.block_hash,e.transaction_index,e.log_index,e.token_contract,e.sender_address,e.receiver_address,e.raw_amount,e.token_decimals,e.receipt_status,e.observed_confirmations,e.provider_id,e.canonicality_status,e.observed_at,e.verified_at,e.last_checked_at
