@@ -1622,3 +1622,13 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 6. Continue existing infrastructure gates: Render `healthCheckPath` drift, safe first-admin provisioning, operator-controlled sender domain, measured Vite chunk review and dependency audit.
 7. Implement the decentralization Phase 0 inventory/threat model before writing production smart contracts.
 
+
+
+## 2026-12-05 — Render monorepo auto-deploy filter diagnosis
+
+- PR #82, `docs: record decentralized architecture roadmap and wallet release`, was squash-merged to `main` as `ae92c7cc3f7f64039f0f485ab947f6ef8e17bad3`. PR workflow #1688 (run ID `47453296787`) completed successfully; both frontend and backend jobs passed, including build, login/trust UI, lint, admin-provision guard, migrations, unit tests and integration tests.
+- The PR #80 WalletConnect local asset change remains merged to `main` as `07a3ffbc107c13b9073eb7b377240f95e639aa5c`, but Render still reports live SHA `f1174e604c910cf7a3ee9620efc90a5280bf7975` (`dep-dc9knfom7kps73aeg22g`). The three public wallet asset URLs could not be fetched from this execution environment; production asset delivery and browser appearance are not verified.
+- Root cause for missed frontend autodeploy: the Render service root directory is `backend`, while wallet UI/assets are changed under `frontend/`. Render's monorepo behavior does not trigger autodeploy for changes outside the configured root directory unless build filters explicitly include those paths. The backend build script does intentionally read and bundle the sibling `frontend/` directory, so the service needs both paths in its deploy trigger configuration.
+- This PR adds `buildFilter.paths` for `backend/**` and `frontend/**` to `render.yaml`. This is repository-side infrastructure-as-code only. The live Render service settings have not been changed by this PR; confirm whether the service is Blueprint-managed and sync the setting, or apply the same two included paths in the Render Dashboard (Settings → Build & Deploy → Build Filters). Do not claim the live trigger is fixed until Render's service configuration confirms it.
+- The live service still reports blank `healthCheckPath`, although `render.yaml` declares `/health`. Do not change that unrelated setting as part of the build-filter fix.
+- Public URLs `/`, `/health`, and all three wallet SVGs remain inaccessible to this session's web fetch. No live browser or real-device acceptance is claimed. No production member, wallet, PIN, session, financial, ledger, withdrawal, staff or admin records were changed.
