@@ -207,7 +207,7 @@ assert.match(html, /aria-label="YOU, matrix root"/, "Matrix diagram must show th
 assert.match(html, /const positions=new Map\(rows\.map\(n=>\[String\(n\.id\),Number\(n\.position\)\]\)\)/, "Matrix edges must resolve actual backend parent-node IDs");
 
 
-assert.ok(adminPortal.includes("Confirmed package volume · last '"+chartDays+"' days"), "Analytics heading must reflect the selected reporting period");
+assert.ok(adminPortal.includes("Confirmed package volume · last '+chartDays+' days"), "Analytics heading must reflect the selected reporting period");
 assert.match(adminPortal, /Package mix/);
 assert.match(adminPortal, /Unallocated direct/);
 assert.match(adminPortal, /Confirm new password/);
