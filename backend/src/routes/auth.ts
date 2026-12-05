@@ -268,8 +268,8 @@ router.post('/pin/setup', async (req,res,next)=>{
     const challengeId=String(req.body?.challengeId??''); const pin=String(req.body?.pin??'');
     if(!/^[0-9a-fA-F-]{36}$/.test(challengeId)||!PIN_PATTERN.test(pin)) throw new HttpError(400,'Enter a 4-digit PIN');
     await client.query('begin');
-    const row=(await client.query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null}>(
-      `select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash
+    const row=(await client.query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null;account_status:string}>(
+      `select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash,u.account_status
        from pin_challenges c
        join app_users u on u.id=c.user_id
        where c.id=$1 and c.used_at is null
@@ -277,6 +277,7 @@ router.post('/pin/setup', async (req,res,next)=>{
       [challengeId]
     )).rows[0];
     if(!row) throw new HttpError(400,'PIN setup challenge is invalid or already used');
+    if(row.account_status!=='active') throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
     if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'PIN setup challenge expired; reconnect your wallet');
     if(row.pin_hash) throw new HttpError(409,'A PIN is already configured. Verify your current PIN instead.');
     const pinHash=await hashPin(pin);
