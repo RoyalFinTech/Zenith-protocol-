@@ -38,3 +38,19 @@ The database enforces one evidence record per purchase and uniqueness of a chain
 ## Verification limits
 
 CI must apply this migration to its disposable test database and run the existing frontend/backend suites. That demonstrates migration compatibility, not production rollout, live RPC correctness, chain finality, or independent security audit. Production schema/deployment status must be checked separately.
+
+
+## 2026-12-05 implementation update — shadow observation writer
+
+- Added `backend/src/services/settlement-evidence.ts` with a typed, best-effort writer for the exact matched BNB Chain USDT `Transfer` event. It records chain ID, transaction hash, receipt block number/hash, transaction index, matched log index, token contract, sender/receiver, raw token amount, decimals, successful receipt status, confirmation observation and a non-secret provider label.
+- The package-confirmation route invokes this writer only after the existing financial settlement transaction commits. It requires a mined log index. The writer uses `ON CONFLICT DO NOTHING` and catches/logs evidence-storage failures; it cannot roll back or block the established purchase, membership, allocation, ledger, notification or response path.
+- Every new record starts with `canonicality_status='observed'`. This is deliberately not a finality claim. No independent RPC cross-check, canonical block watcher, reorg detector, retry queue or reconciliation report is active yet. An evidence-write failure is logged but not automatically retried; a later read-only reconciliation/replay process is still required.
+- Existing confirmed purchases are not backfilled. Only future successful confirmation requests reaching the new code path can produce observations.
+- Added unit tests for exact evidence parameter mapping, absence of accounting SQL in the writer, idempotent conflict handling, and non-blocking behavior on database failure. CI must verify TypeScript, unit and integration suites before merge.
+
+## Production schema rollout verification
+
+- The Zenith production Supabase project was identified as `fukvhfrqafudqwnnuimq`. Before migration, the table was confirmed absent.
+- The additive migration was applied through the Supabase migration workflow and recorded remotely as version `20261205010644`, name `chain_settlement_evidence`. Production verification confirmed table exists, RLS is enabled, `anon` and `authenticated` have no SELECT or INSERT privileges, both unique constraints exist, and the table contains zero rows.
+- The follow-up implementation branch renames the repository migration file to `20261205010644_chain_settlement_evidence.sql` so the checked-in timestamp matches the production migration history and a future `supabase db push` does not replay the same logical migration under a second version.
+- This is a schema-only rollout. No production package, member, balance, ledger, withdrawal or historical record was modified.
