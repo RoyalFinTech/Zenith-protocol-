@@ -1718,3 +1718,12 @@ An older migration named `20260917195000_configure_2x6_ten_usdt_economics.sql` c
 - Every staff update is written to the separate staff audit table in the same database transaction as the change.
 - Added RBAC route tests for staff listing, staff updates, and staff audit reads.
 - The staff UI and invitation flow remain intentionally deferred until the backend lifecycle APIs pass CI and receive further security review. No production migration has been applied.
+
+
+## 2026-12-05 — Staff management UI and concurrency hardening
+
+- Added a responsive Staff management screen to the feature-branch admin portal, visible only when the authenticated `/me` session identifies the user as `super_admin`. The backend remains authoritative and denies staff routes to all other roles.
+- The screen lists staff accounts, allows changing non-root roles and suspending/reactivating accounts, and displays the separate staff audit history. The Super Admin role is visible but disabled in the role selector; the API independently rejects attempts to assign it.
+- Staff lifecycle changes now take a transaction-scoped PostgreSQL advisory lock before checking the last-active-Super-Admin invariant, serializing concurrent staff updates.
+- CI exposed an invalidly escaped staff route regex in the middleware. It has been corrected; the follow-up workflow run includes that correction and the UI. CI is still pending at this documentation point; do not treat the new staff UI/API as approved until all checks pass.
+- No production migration, staff account change, financial/member record change, merge, or deployment has occurred. Browser/device QA and a reviewed staff-invitation process remain outstanding.
