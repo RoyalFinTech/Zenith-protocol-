@@ -1207,3 +1207,12 @@ The original package lifecycle/admin implementation was already merged into main
 - The staff API revokes affected sessions, prevents self-suspension, and protects the last active Super Admin.
 - No production Supabase migration, admin account change, financial/member record change, merge, or deployment has occurred.
 - CI run #1764 passed for commit `6824455`, including frontend and backend jobs, after updating two existing integration fixtures to use explicit Super Admin roles. Subsequent staff API/audit commits are under fresh CI verification; they are not yet cleared for merge.
+
+
+## 2026-12-05 — Staff UI added; CI and rollout gates remain open
+
+- The feature branch now includes a Super Admin-only staff management screen backed by protected staff APIs and a separate staff audit table. Role assignment is limited to non-root roles; the root role cannot be assigned through the UI or API.
+- A transaction-scoped advisory lock serializes staff lifecycle changes around the last active Super Admin check.
+- An earlier staff CI run failed at TypeScript lint because of a malformed route regex. The regex was fixed and new CI runs were started for the corrected middleware, concurrency lock, and staff UI. Terminal success has not yet been confirmed.
+- This is feature-branch-only. Do not merge, deploy, or apply either admin migration until CI, migration/integration tests, security review, and browser/device QA are all green and rollout is explicitly approved.
+- Production remains unchanged: no production schema migration, staff/admin account modification, financial/member record modification, merge, or deployment has occurred.
