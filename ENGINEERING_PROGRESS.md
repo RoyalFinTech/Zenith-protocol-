@@ -1843,3 +1843,10 @@ The production build's original npm audit warning was investigated with full `np
 - AppKit 2.0.0 was tested as a potential upstream fix but not adopted because its adapter requires an exact Wagmi core peer version that cannot be resolved with the available stable dependency set. No force/legacy peer install was used. Keep AppKit 1.8.24 until Reown publishes a compatible patched package or a separately tested upgrade path is available.
 
 Full CI on the frontend/backend remediation branch passed (backend lint, provisioning safety, build, disposable PostgreSQL migrations, unit/integration tests; frontend build/login/trust UI tests). PR #90 is the backend-only release candidate and must pass its own PR checks before merge/deploy. PR #89 remains the frontend follow-up and must not be merged until the remaining AppKit/Zod findings have an accepted mitigation or an explicitly reviewed risk decision. No production database records or secrets were changed by dependency remediation.
+
+
+## 2026-12-05 — Backend dependency remediation deployed
+
+PR #90 merged to `main` as `ab96a74a605e91e289f3af74d47bc903b0833e26`. Render API deploy `dep-dca0kj0ae00c73dfj7o0` is **live**; startup logs confirm `Zenit API listening on 0.0.0.0:10000`. The admin static service also completed its automatic deploy `dep-dca0kj0ae00c73dfj860` to **live**. Render's production API `npm ci` output explicitly reports **found 0 vulnerabilities**. Full PR CI run `47522234860` passed backend and frontend jobs, including migrations on disposable PostgreSQL, unit/integration tests, production build and login/trust UI tests.
+
+The broader frontend remediation has been isolated into PR #91. Its compatible WalletConnect/viem/Vite/AppKit patch updates reduce the frontend audit to nine high findings in Reown AppKit 1.x / nested Zod 3.22.4; no critical or moderate findings remain. PR #91 is not merged or deployed. AppKit 2.0.0 was not adopted due to the unresolved Wagmi core peer mismatch. PR #89 was closed as superseded by #90 and #91.
