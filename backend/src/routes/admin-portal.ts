@@ -137,7 +137,9 @@ router.get('/users/:userId',async(req,res,next)=>{try{
     coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned_completed,
     coalesce(sum(amount) filter(where type='withdrawal' and status='completed'),0)::text as withdrawals_completed,
     coalesce(sum(amount) filter(where type='deposit' and status='completed'),0)::text as deposits_completed,
-    (select coalesce(sum(amount),0)::text from withdrawal_requests where user_id=$1 and status in ('pending','approved','processing')) as pending_withdrawal_amount
+    (select coalesce(sum(amount),0)::text from withdrawal_requests where user_id=$1 and status in ('pending','approved','processing')) as pending_withdrawal_amount,
+    (select count(*)::int from matrix_memberships where user_id=$1) as membership_count,
+    (select count(*)::int from package_purchases where user_id=$1) as purchase_count
     from ledger_transactions where user_id=$1`,[userId]):Promise.resolve(null),
   canFinancial?query(`select id,occurred_at,type,amount,asset,status,reference,tx_hash,description
     from ledger_transactions where user_id=$1 order by occurred_at desc limit 25`,[userId]):Promise.resolve(null),
