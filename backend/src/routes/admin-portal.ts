@@ -119,41 +119,44 @@ router.get('/charts',async(req,res,next)=>{try{
  
 router.get('/users',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select u.id,u.username,u.display_name,u.email,u.role,u.wallet_address,u.account_status,u.suspended_at,u.suspension_reason,u.created_at,count(distinct m.id)::int as memberships,coalesce(sum(l.amount) filter(where l.type='earned' and l.status='completed'),0)::text as earned from app_users u left join matrix_memberships m on m.user_id=u.id left join ledger_transactions l on l.user_id=u.id group by u.id order by u.created_at desc limit $1`,[limit]);
+ const r=await query(`select u.id,u.username,u.display_name,u.email,u.role,u.wallet_address,u.account_status,u.suspended_at,u.suspension_reason,u.created_at,count(distinct m.id)::int as memberships from app_users u left join matrix_memberships m on m.user_id=u.id group by u.id order by u.created_at desc limit $1`,[limit]);
  res.json({users:r.rows});
 }catch(e){next(e)}});
 
 router.get('/users/:userId',async(req,res,next)=>{try{
  const userId=String(req.params.userId);
  if(!/^[0-9a-f-]{36}$/i.test(userId)) throw new HttpError(400,'Invalid member ID');
+ const canFinancial=hasAdminPermission(req.admin!.role,'members.financial.read');
+ const canPurchases=hasAdminPermission(req.admin!.role,'purchases.read');
+ const canMatrix=hasAdminPermission(req.admin!.role,'matrix.read');
  const member=(await query(`select id,username,display_name,email,wallet_address,account_status,suspended_at,suspension_reason,created_at
    from app_users where id=$1`,[userId])).rows[0];
  if(!member) throw new HttpError(404,'Member account not found');
  const [summary,ledger,purchases,matrix,activity,withdrawals]=await Promise.all([
-  query(`select
+  canFinancial?query(`select
     coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned_completed,
     coalesce(sum(amount) filter(where type='withdrawal' and status='completed'),0)::text as withdrawals_completed,
     coalesce(sum(amount) filter(where type='deposit' and status='completed'),0)::text as deposits_completed,
-    (select count(*)::int from package_purchases where user_id=$1) as purchase_count,
-    (select count(*)::int from matrix_memberships where user_id=$1) as membership_count,
     (select coalesce(sum(amount),0)::text from withdrawal_requests where user_id=$1 and status in ('pending','approved','processing')) as pending_withdrawal_amount
-    from ledger_transactions where user_id=$1`,[userId]),
-  query(`select id,occurred_at,type,amount,asset,status,reference,tx_hash,description
-    from ledger_transactions where user_id=$1 order by occurred_at desc limit 25`,[userId]),
-  query(`select pp.id,pp.created_at,pp.confirmed_at,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,
+    from ledger_transactions where user_id=$1`,[userId]):Promise.resolve(null),
+  canFinancial?query(`select id,occurred_at,type,amount,asset,status,reference,tx_hash,description
+    from ledger_transactions where user_id=$1 order by occurred_at desc limit 25`,[userId]):Promise.resolve(null),
+  canPurchases?query(`select pp.id,pp.created_at,pp.confirmed_at,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,
     pg.code as program_code,p.name as package_name,p.tier
     from package_purchases pp join program_packages p on p.id=pp.package_id
     join programs pg on pg.id=p.program_id where pp.user_id=$1
-    order by pp.created_at desc limit 20`,[userId]),
-  query(`select pg.code as program_code,pg.name as program_name,mm.level,mm.position,mm.status,mm.created_at
+    order by pp.created_at desc limit 20`,[userId]):Promise.resolve(null),
+  canMatrix?query(`select pg.code as program_code,pg.name as program_name,mm.level,mm.position,mm.status,mm.created_at
     from matrix_memberships mm join programs pg on pg.id=mm.program_id
-    where mm.user_id=$1 order by mm.created_at desc limit 20`,[userId]),
+    where mm.user_id=$1 order by mm.created_at desc limit 20`,[userId]):Promise.resolve(null),
   query(`select icon,title,description,status,occurred_at from activity_events
     where user_id=$1 order by occurred_at desc limit 25`,[userId]),
-  query(`select id,created_at,amount,asset,status,destination_address,tx_hash,rejection_reason
-    from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId])
+  canFinancial?query(`select id,created_at,amount,asset,status,destination_address,tx_hash,rejection_reason
+    from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId]):Promise.resolve(null)
  ]);
- res.json({member,summary:summary.rows[0],ledger:ledger.rows,purchases:purchases.rows,matrix:matrix.rows,activity:activity.rows,withdrawals:withdrawals.rows});
+ res.json({member,...(summary?{summary:summary.rows[0]}:{}),...(ledger?{ledger:ledger.rows}:{}),
+   ...(purchases?{purchases:purchases.rows}:{}),...(matrix?{matrix:matrix.rows}:{}),
+   activity:activity.rows,...(withdrawals?{withdrawals:withdrawals.rows}:{})});
 }catch(e){next(e)}});
 
 router.patch('/users/:userId/access',async(req,res,next)=>{const client=await pool.connect();try{
