@@ -13,6 +13,8 @@ describe('admin role-based permissions', () => {
   it('limits support staff to member support reads', () => {
     expect(hasAdminPermission('support','members.read')).toBe(true);
     expect(hasAdminPermission('support','members.financial.read')).toBe(false);
+    expect(hasAdminPermission('admin','members.financial.read')).toBe(true);
+    expect(hasAdminPermission('compliance','members.financial.read')).toBe(true);
     expect(hasAdminPermission('support','purchases.read')).toBe(true);
     expect(hasAdminPermission('support','withdrawals.manage')).toBe(false);
     expect(hasAdminPermission('support','revenue.read')).toBe(false);
@@ -24,7 +26,7 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('finance','revenue.read')).toBe(true);
     expect(hasAdminPermission('finance','security.manage')).toBe(false);
     expect(hasAdminPermission('finance','members.read')).toBe(false);
-    expect(hasAdminPermission('finance','members.financial.read')).toBe(true);
+    expect(hasAdminPermission('finance','members.financial.read')).toBe(false);
   });
 
   it('keeps compliance read-only across financial and evidence records', () => {
