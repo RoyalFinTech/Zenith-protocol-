@@ -1122,3 +1122,13 @@ The original package lifecycle/admin implementation was already merged into main
 - The local vector marks are self-hosted replacement artwork, not official brand-pack downloads. Do not describe them as official assets.
 - No member, wallet, PIN, session, financial, ledger, withdrawal, referral ownership/reward, staff, or admin records were changed.
 - Outstanding QA remains: visual browser checks across desktop/tablet/mobile for all member pages; wallet QR/mobile handoff and wallet ownership signature → mandatory PIN → dashboard; real-device push receipt; healthCheckPath drift; secure first-admin setup without paid Render Shell; sender-domain verification; Vite chunk and dependency audit.
+
+
+## 2026-12-05 — Deployment gate update and frontend auto-deploy diagnosis
+
+- Latest confirmed Render live deploy remains `f1174e604c910cf7a3ee9620efc90a5280bf7975` (`dep-dc9knfom7kps73aeg22g`). It includes the local MetaMask and Trust Wallet assets, but not the merged WalletConnect local asset change at `07a3ffbc107c13b9073eb7b377240f95e639aa5c`.
+- Render service `srv-dajmafdg1s2s73ba8k5g` is linked to `main`, has `autoDeploy=yes`, and uses root directory `backend`. The backend build script reads and builds the sibling `frontend/` directory, but Render's root-directory autodeploy filter ignores frontend-only commits unless `frontend/**` is included explicitly.
+- A repository-side fix is proposed in `render.yaml`: build filter includes `backend/**` and `frontend/**`. This does not by itself prove the live service has received the setting. Confirm Blueprint linkage/sync or apply the two include paths in the service's Build Filters, then verify the next frontend commit triggers a deploy and that its exact SHA reaches `live`.
+- Do not manually trigger a deploy while automatic deployment is enabled unless the operator explicitly chooses that route. Keep existing build/start commands and root directory unchanged for this narrow fix.
+- Live `healthCheckPath` remains blank while repository `render.yaml` declares `/health`; it remains a separate configuration-drift gate.
+- The public root, `/health`, and wallet SVG URLs could not be fetched from this environment. Browser visual QA, desktop QR/mobile wallet handoff, wallet+PIN dashboard acceptance, and physical-device push delivery remain unverified.
