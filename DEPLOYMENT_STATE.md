@@ -1152,3 +1152,15 @@ The original package lifecycle/admin implementation was already merged into main
 - Latest confirmed production deployment remains `f1174e604c910cf7a3ee9620efc90a5280bf7975` (`dep-dc9knfom7kps73aeg22g`). WalletConnect self-hosted logo change is not verified live. Do not claim production acceptance until the build filter is synced, a later main SHA is live, and the three wallet SVGs are verified.
 - The separate live `/health` configuration discrepancy remains unresolved. Do not change it as part of the build-filter task.
 - No production financial or member data was changed.
+
+
+## 2026-12-05 — Build filters applied; Phase 1 schema merged; deployment running
+
+- Operator applied Render Build Filters in the existing Royal Workspace service. Direct service inspection now confirms `buildFilter.paths` = `backend/**`, `frontend/**`, `ignoredPaths` = `[]`; `autoDeploy=yes`, branch `main`, rootDir `backend`, build `npm ci && npm run build`, start `npm start`. This supersedes earlier entries saying build filters were not applied.
+- PR #85 passed pull-request CI run `47456797425` (frontend and backend, including migration, unit and integration tests) and was squash-merged to `main` as `3960573e9a364de5dc3fd4c5d0d6e4dc0d127405`.
+- Render automatically started deploy `dep-dc9m5lm7bikc73907i4g` for that exact SHA; last observed status was `build_in_progress`. Do not call it live until Render reports `live` and the deployed SHA matches.
+- Main push CI run `47458760209` for the merge SHA was still `in_progress` at last check. Poll both CI and Render before acceptance.
+- The migration is present in `main` but CI only applied it to a disposable database. Confirm the production database migration rollout separately; do not infer production schema state from the Render app build.
+- WalletConnect local-logo commit `07a3ffbc107c13b9073eb7b377240f95e639aa5c` should be included in the new main deployment once it goes live; verify the three wallet SVG assets on production after deploy.
+- `healthCheckPath` remains blank in live Render settings while repo declares `/health`; investigate separately after checking actual health endpoint behavior.
+- No production financial/member data was modified by PR #85. Runtime does not write to `chain_settlement_evidence`; no indexer, reorg watcher, backfill or accounting mutation is enabled.
