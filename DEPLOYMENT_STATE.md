@@ -1182,3 +1182,10 @@ The original package lifecycle/admin implementation was already merged into main
 - Changes so far are limited to the static admin portal: branded login wording, responsive hamburger navigation, and additional charts using existing backend aggregates. No backend API, database schema, admin account, member record, financial record, Render setting, or production deployment was changed for this admin work.
 - CI workflow lookup and combined status did not return a check result for the latest feature commit. Do not treat this as passed. Browser/device acceptance has not been run.
 - Critical backend gap confirmed: current admin sessions have no staff role/permission enforcement. Staff management, suspension/reactivation, detailed member profiles and blockchain evidence monitoring remain unimplemented. Do not merge/deploy this branch until backend authorization, migrations, audit coverage, tests and frontend acceptance are complete.
+
+
+## 2026-12-05 — Read-only blockchain monitor remains feature-only
+
+- Feature branch adds protected `GET /api/admin-portal/chain-evidence` and a Blockchain monitor UI section. It reads the production evidence table's verified schema but has not been deployed or exercised against the live admin API.
+- No production database schema/data, financial/member records, Render service configuration, or deployment was changed by this feature work.
+- Latest feature commit `c3ca87674d4ef9cf80b50772d576c2d545249ba0` has no returned GitHub workflow run or combined status result; CI is not confirmed. Do not merge or deploy until tests and authorization review pass.
