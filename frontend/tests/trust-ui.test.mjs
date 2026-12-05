@@ -247,3 +247,6 @@ assert.match(dashboardCss, /\.matrix-architecture-grid\s*\{[\s\S]*?grid-template
 assert.match(dashboardCss, /#appShell \.matrix-command-stats\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)\s*!important/);
 assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > span\s*\{[\s\S]*?white-space:\s*normal\s*!important/);
 assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > strong\s*\{[\s\S]*?white-space:\s*nowrap\s*!important/);
+
+// All wallet brand marks are served locally to avoid broken third-party CDN images.
+assert.ok(html.includes("/wallet-icons/walletconnect.svg"), "Wallet page must use its self-hosted WalletConnect brand mark");
