@@ -1245,3 +1245,18 @@ The original package lifecycle/admin implementation was already merged into main
 - Not yet implemented: member suspension/reactivation endpoint, staff creation/invitation workflow, and live RPC/network health checks. Current blockchain page is evidence-oriented/read-only.
 - Analytics caveat: ledger totals are currently all-time, not selected-period totals, because the ledger schema does not provide the previously assumed `created_at` field. Do not represent these totals as period-filtered.
 - Production remains untouched: no PR merge, Render deploy, production migration, configuration change, or member/financial record mutation performed by this feature work.
+
+
+
+## 2026-12-05 — Member access controls and live blockchain health added (feature branch only)
+
+- Feature branch code checkpoint: `36994517b3d34e7dc6cfc05b51a086982375ba11`.
+- Added additive migration `20261205014000_member_access_controls.sql`. Existing members default to `active`; it adds account status, suspension timestamp/reason and a supporting index. It does not rewrite member balances, purchases, matrix placements, ledger entries or withdrawals.
+- Added a Super Admin-only `PATCH /api/admin-portal/users/:userId/access` endpoint. Suspension requires a reason, revokes active member sessions in the same transaction, and writes an admin audit event. Reactivation clears the suspension metadata but does not revive old sessions.
+- Member status is enforced at the authentication boundary: existing API sessions are denied when the member is suspended, and wallet verification, PIN verification and PIN setup refuse suspended accounts. The Members screen displays status and exposes Suspend/Reactivate only to Super Admin.
+- Member access events are visible in both the staff audit history and the main platform audit endpoint. RBAC unit tests cover the Super Admin-only permission; integration coverage exercises suspension, session revocation, audit visibility and reactivation.
+- Added protected read-only `GET /api/admin-portal/chain-health` using the configured BNB Smart Chain RPC. The monitor reports expected/observed chain ID, latest block, gas price, latency and probe time. It performs read-only RPC calls and does not submit transactions or mutate settlement evidence.
+- Analytics range selector and existing package/withdrawal charts remain in place; ledger totals are explicitly labelled all-time. Blockchain settlement evidence remains observational, not a finality guarantee.
+- Latest CI run `47515406226` for the code checkpoint is still running at this documentation point. Backend lint and admin-provision guard passed; frontend build/login/trust UI checks passed. The complete backend bundle build, migrations and test suites have not yet reached a terminal result. Do not call the latest branch green until a run for the final branch tip completes successfully.
+- Production remains unchanged: the new member-access migration has not been applied to production; no PR merge, Render deployment, production admin/member/financial record mutation or configuration change was made.
+- Remaining gates: finish and verify CI; independently review the member suspension transaction and RPC monitor; perform browser/device QA at desktop, tablet and mobile sizes; confirm Render Royal Workspace service/deployment state before any rollout. Staff creation/invitations remain deferred until a reviewed one-time activation design and verified sender domain are available.
