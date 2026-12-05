@@ -126,14 +126,18 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(active.rows[0]).toMatchObject({ account_status: 'active', suspended_at: null });
     } finally {
       await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
+      await database.pool.query(`delete from user_sessions where id=$1`, [sessionId]);
       await database.pool.query(`delete from admin_users where id=$1`, [adminId]);
     }
   });
 
   it('blocks an existing member session immediately when the account is suspended', async () => {
+    const sessionId = randomUUID();
+    await database.pool.query(`insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`, [sessionId,userId,testAccount().address]);
+    const freshToken = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId});
     await database.pool.query(`update app_users set account_status='suspended' where id=$1`, [userId]);
     try {
-      const response = await request('/api/me', { headers: { Authorization: `Bearer ${token}` } });
+      const response = await request('/api/me', { headers: { Authorization: `Bearer ${freshToken}` } });
       expect(response.status).toBe(401);
     } finally {
       await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
