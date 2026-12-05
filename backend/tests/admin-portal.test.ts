@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 const portalPath = fileURLToPath(new URL('../../admin-portal/index.html', import.meta.url));
 const html = readFileSync(portalPath, 'utf8');
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
+const adminRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/admin-portal.ts', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
   it('contains a syntactically valid browser application script', () => {
@@ -24,8 +25,8 @@ describe('admin portal static application', () => {
     expect(html).toContain('/alerts?limit=150');
     expect(html).toContain('Acknowledge');
     expect(html).toContain('Resolve');
-    expect(html).toContain('settlement evidence needs investigation');
-    expect(html).toContain('withdrawal-queue-monitor');
+    expect(adminRouteSource).toContain('settlement evidence needs investigation');
+    expect(adminRouteSource).toContain('withdrawal-queue-monitor');
     expect(html).toContain('Blockchain settlement evidence');
   });
 
