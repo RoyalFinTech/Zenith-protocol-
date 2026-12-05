@@ -31,10 +31,11 @@ router.get('/staff',async(_req,res,next)=>{try{
 router.get('/staff/audit',async(req,res,next)=>{try{
   const limit=parseLimit(req.query.limit,200,500);
   const r=await query(`select l.id,l.action,l.metadata,l.created_at,
-      actor.email as actor_email,target.email as target_email
+      actor.email as actor_email,target.email as target_email,member.username as target_member_username
     from admin_audit_logs l
     left join admin_users actor on actor.id=l.actor_admin_user_id
     left join admin_users target on target.id=l.target_admin_user_id
+    left join app_users member on member.id::text=l.metadata->>'member_id'
     order by l.created_at desc limit $1`,[limit]);
   res.json({logs:r.rows});
 }catch(e){next(e)}});
