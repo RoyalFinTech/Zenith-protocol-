@@ -5,7 +5,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htm
 
 export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): string | null {
   const code = rawCode.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6,32}$/.test(code)) return null;
+  if (!/^[A-F0-9]{12}$/.test(code)) return null;
 
   const origin = new URL(appOrigin).origin;
   // Continue opens the wallet-first welcome screen while preserving the referral code.
