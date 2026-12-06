@@ -331,6 +331,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
         body:JSON.stringify({pin:'4826',confirmation:'4826'})
       });
       expect(pinSetup.status).toBe(200);
+      const rejectedWithdrawal = await request('/api/transactions/withdrawals', {
+        method:'POST',
+        headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
+        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'0000'})
+      });
+      expect(rejectedWithdrawal.status).toBe(401);
       const protectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
