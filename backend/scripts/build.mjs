@@ -111,14 +111,13 @@ if (walletBridgeSource.includes('setupWatchers()')) {
 
 
 const walletFirstAuthContract = [
-  'Wallet ownership is the member sign-in factor',
   'member_referrals',
   'referralCode',
   'Wallet ownership is the member sign-in factor',
   'PIN is retained only for',
 ];
 for (const fragment of walletFirstAuthContract) {
-  if (!authRouteSource.includes(fragment)) throw new Error(`Wallet-first auth contract failed: missing ${fragment}`);
+  if (!authSource.includes(fragment)) throw new Error(`Wallet-first auth contract failed: missing ${fragment}`);
 }
 if (!indexHtml.includes('WELCOME TO ZENIT PROTOCOL') || !indexHtml.includes('Connect your BNB Smart Chain wallet')) {
   throw new Error('Wallet-first welcome contract failed: the single welcome/connect-wallet screen is missing');
