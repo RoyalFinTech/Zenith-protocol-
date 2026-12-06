@@ -1114,7 +1114,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     (() => {
       try {
         const pathMatch = window.location.pathname.match(/^\/r\/([A-F0-9]{12})\/?$/i);
-        const code = (new URLSearchParams(window.location.search).get("ref") || pathMatch?.[1] || localStorage.getItem("zenitPendingReferral") || "").trim().toUpperCase();
+        const code = (new URLSearchParams(window.location.search).get("ref") || pathMatch?.[1] || "").trim().toUpperCase();
         if (!/^[A-F0-9]{12}$/.test(code)) return;
         const note = document.getElementById("welcomeReferral");
         if (!note) return;
