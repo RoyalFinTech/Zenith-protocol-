@@ -1712,7 +1712,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
 
     loadReferralState();
     if(localStorage.getItem("zenitToken")){void loadPushState(localStorage.getItem("zenitToken"),{sync:true});void consumeNotificationLink(localStorage.getItem("zenitToken"));}
-    if(localStorage.getItem('zenitAdminToken')) appState.admin.authenticated=true; ensureReferral(); applyTheme(localStorage.getItem("zenitTheme")||"dark",false); const incomingReferral=new URLSearchParams(window.location.search).get("ref"); if(localStorage.getItem("zenitKnownMember")==="1"){appState.pendingReferral="";try{localStorage.removeItem("zenitPendingReferral");}catch(e){}}else if(incomingReferral){ appState.pendingReferral=incomingReferral.toUpperCase().slice(0,32); try{localStorage.setItem("zenitPendingReferral",appState.pendingReferral);}catch(e){} }
+    if(localStorage.getItem('zenitAdminToken')) appState.admin.authenticated=true; ensureReferral(); applyTheme(localStorage.getItem("zenitTheme")||"dark",false); const incomingReferral=new URLSearchParams(window.location.search).get("ref"); if(incomingReferral){const code=incomingReferral.trim().toUpperCase();if(/^[A-F0-9]{12}$/.test(code)){appState.pendingReferral=code;try{localStorage.setItem("zenitPendingReferral",code);}catch(e){}}else{appState.pendingReferral="";try{localStorage.removeItem("zenitPendingReferral");}catch(e){}}}else{appState.pendingReferral="";try{localStorage.removeItem("zenitPendingReferral");}catch(e){}}
 
     // Use the native form submit path for both the button and Enter-key submission.
     document.getElementById("registrationForm")?.addEventListener("submit",event=>{
