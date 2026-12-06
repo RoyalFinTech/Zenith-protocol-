@@ -27,7 +27,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const created = await database.pool.query<{id:string}>(
       `insert into app_users(wallet_address,username,display_name,role,referral_code)
        values($1,$2,$3,'Member',$4) returning id`,
-      [testAccount().address,'ci_member','CI Integration Member','CICIMEMBER01']
+      [testAccount().address,'ci_member','CI Integration Member','C1C1AABBEE01']
     );
     userId = created.rows[0]!.id;
     const program = await database.pool.query<{id:string}>(`select id from programs where code='2x4' limit 1`);
@@ -335,7 +335,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const unknownPrivateKey = `0x${'2'.repeat(64)}` as `0x${string}`;
     const unknownWallet = privateKeyToAccount(unknownPrivateKey);
     try {
-      const response = await signedWalletVerification(unknownWallet.address, unknownPrivateKey, undefined, 'CICIMEMBER01');
+      const response = await signedWalletVerification(unknownWallet.address, unknownPrivateKey, undefined, 'C1C1AABBEE01');
       expect(response.status).toBe(200);
       const data = await response.json() as { token?: string; user?: { username: string|null; email: string|null; walletAddress: string } };
       expect(data.token).toBeTruthy();
@@ -347,7 +347,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(member.rows[0]?.display_name).toContain(unknownWallet.address.slice(0,6));
       expect(member.rows[0]?.referral_code).toMatch(/^[A-F0-9]{12}$/);
       const attribution = await database.pool.query<{referrer_user_id:string;referral_code:string}>(`select referrer_user_id,referral_code from member_referrals where referred_user_id=$1`, [member.rows[0]!.id]);
-      expect(attribution.rows).toMatchObject([{referrer_user_id:userId,referral_code:'CICIMEMBER01'}]);
+      expect(attribution.rows).toMatchObject([{referrer_user_id:userId,referral_code:'C1C1AABBEE01'}]);
       const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${data.token}` } });
       expect(dashboard.status).toBe(200);
     } finally {
