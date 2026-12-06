@@ -375,6 +375,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(member.rows[0]?.referral_code).toMatch(/^[A-F0-9]{12}$/);
       const attribution = await database.pool.query<{referrer_user_id:string;referral_code:string}>(`select referrer_user_id,referral_code from member_referrals where referred_user_id=$1`, [member.rows[0]!.id]);
       expect(attribution.rows).toMatchObject([{referrer_user_id:userId,referral_code:'C1C1AABBEE01'}]);
+      const referrerDashboard = await request('/api/dashboard/referrals', { headers: { authorization: `Bearer ${token}` } });
+      expect(referrerDashboard.status).toBe(200);
+      expect((await referrerDashboard.json() as {members:Array<{id:string}>}).members.some(member=>member.id===member.rows?.[0]?.id)).toBe(true);
+      const team = await request('/api/dashboard/team', { headers: { authorization: `Bearer ${token}` } });
+      expect(team.status).toBe(200);
+      expect((await team.json() as {team:Array<{id:string}>}).team.some(member=>member.id===member.rows?.[0]?.id)).toBe(true);
       const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${data.token}` } });
       expect(dashboard.status).toBe(200);
     } finally {
