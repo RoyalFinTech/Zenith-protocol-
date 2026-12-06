@@ -175,15 +175,15 @@ router.post('/verify', async (req, res, next) => {
       if (!registration) throw new HttpError(400, 'Registration handoff is invalid or expired');
     }
     const referralCode = String(req.body?.referralCode ?? '').trim().toUpperCase();
-    if (referralCode && !/^[A-F0-9]{12}$/.test(referralCode)) throw new HttpError(400, 'Invalid referral code');
+    const validReferralCode = /^[A-F0-9]{12}$/.test(referralCode) ? referralCode : '';
     if (!user) {
       const username = registration?.username ?? null;
       const email = registration?.email ?? null;
       const displayName = registration?.display_name ?? `Member ${address.slice(0,6)}…${address.slice(-4)}`;
       user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string }>(`insert into app_users (wallet_address,username,email,display_name,whatsapp_number,whatsapp_updates_enabled,pin_hash,role,referral_code) values ($1,$2,$3,$4,$5,$6,$7,'Member',$8) returning id,role,username,email,display_name,pin_hash,account_status`, [address,username,email,displayName,registration?.whatsapp_number ?? null,registration?.whatsapp_updates_enabled ?? false,registration?.pin_hash ?? null,randomReferralCode()])).rows[0]!;
-      if (referralCode) {
-        const referrer = (await client.query<{id:string}>(`select id from app_users where referral_code=$1 and account_status='active' and id<>$2 limit 1`, [referralCode,user.id])).rows[0];
-        if (referrer) await client.query(`insert into member_referrals(referred_user_id,referrer_user_id,referral_code) values($1,$2,$3) on conflict(referred_user_id) do nothing`, [user.id,referrer.id,referralCode]);
+      if (validReferralCode) {
+        const referrer = (await client.query<{id:string}>(`select id from app_users where referral_code=$1 and account_status='active' and id<>$2 limit 1`, [validReferralCode,user.id])).rows[0];
+        if (referrer) await client.query(`insert into member_referrals(referred_user_id,referrer_user_id,referral_code) values($1,$2,$3) on conflict(referred_user_id) do nothing`, [user.id,referrer.id,validReferralCode]);
       }
     } else if (registration) {
       try {
