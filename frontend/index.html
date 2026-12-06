@@ -1016,7 +1016,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         const backdrop = document.getElementById("modalBackdrop");
         // Never cover an active login/PIN modal or a screen that another route rendered.
         const returningMember = (() => {
-          try { return localStorage.getItem("zenitAuthMode") === "existing" || !!localStorage.getItem("zenitPinChallenge"); }
+          try { return localStorage.getItem("zenitAuthMode") === "existing" || localStorage.getItem("zenitKnownMember") === "1" || !!localStorage.getItem("zenitPinChallenge"); }
           catch (_) { return false; }
         })();
         if (returningMember) {
@@ -1728,7 +1728,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
 
     loadReferralState();
     if(localStorage.getItem("zenitToken")){void loadPushState(localStorage.getItem("zenitToken"),{sync:true});void consumeNotificationLink(localStorage.getItem("zenitToken"));}
-    if(localStorage.getItem('zenitAdminToken')) appState.admin.authenticated=true; ensureReferral(); applyTheme(localStorage.getItem("zenitTheme")||"dark",false); const incomingReferral=new URLSearchParams(window.location.search).get("ref"); if(incomingReferral){ appState.pendingReferral=incomingReferral.toUpperCase().slice(0,32); try{localStorage.setItem("zenitPendingReferral",appState.pendingReferral);}catch(e){} }
+    if(localStorage.getItem('zenitAdminToken')) appState.admin.authenticated=true; ensureReferral(); applyTheme(localStorage.getItem("zenitTheme")||"dark",false); const incomingReferral=new URLSearchParams(window.location.search).get("ref"); if(localStorage.getItem("zenitKnownMember")==="1"){appState.pendingReferral="";try{localStorage.removeItem("zenitPendingReferral");}catch(e){}}else if(incomingReferral){ appState.pendingReferral=incomingReferral.toUpperCase().slice(0,32); try{localStorage.setItem("zenitPendingReferral",appState.pendingReferral);}catch(e){} }
 
     // Use the native form submit path for both the button and Enter-key submission.
     document.getElementById("registrationForm")?.addEventListener("submit",event=>{
@@ -2041,7 +2041,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       const registration=document.getElementById("registrationScreen");
       const appShell=document.getElementById("appShell");
       const returningMember = (() => {
-        try { return localStorage.getItem("zenitAuthMode") === "existing" || !!localStorage.getItem("zenitPinChallenge"); }
+        try { return localStorage.getItem("zenitAuthMode") === "existing" || localStorage.getItem("zenitKnownMember") === "1" || !!localStorage.getItem("zenitPinChallenge"); }
         catch (_) { return false; }
       })();
       if(splash){splash.classList.add("done");splash.setAttribute("aria-hidden","true");}
@@ -2174,7 +2174,10 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       }
       // If the member was already in the returning-login flow, keep that route on reload
       // even when the wallet provider has not restored its connection yet.
-      if(localStorage.getItem("zenitAuthMode")==="existing"){
+      if(localStorage.getItem("zenitAuthMode")==="existing" || localStorage.getItem("zenitKnownMember")==="1"){
+        // A browser that has completed a member login must return to secure login
+        // after its session expires, even if its wallet provider is not restored.
+        localStorage.setItem("zenitAuthMode","existing");
         // Keep a visible, accessible secure-login state while the later controller initializes.
         showReturningStartupLoading();
         finishSplash();

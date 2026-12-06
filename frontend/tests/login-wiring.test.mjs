@@ -24,7 +24,7 @@ assert.match(html, /function showStartupFallback\(error\)/);
 assert.match(html, /const pendingPinChallenge=localStorage\.getItem\("zenitPinChallenge"\)/);
 assert.match(html, /if\(pendingPinChallenge\)\{[\s\S]*?localStorage\.setItem\("zenitAuthMode","existing"\)[\s\S]*?finishSplash\(\);\s*return;/);
 assert.doesNotMatch(html, /localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);/);
-assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{[\s\S]*?showReturningStartupLoading\(\);[\s\S]*?finishSplash\(\);[\s\S]*?waitForReturningLoginReady[\s\S]*?hideReturningStartupLoading\(\);[\s\S]*?window\.zenitOpenReturningLogin\(\);[\s\S]*?return;/);
+assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing" \|\| localStorage.getItem\("zenitKnownMember"\)==="1"\)\{[\s\S]*?showReturningStartupLoading\(\);[\s\S]*?finishSplash\(\);[\s\S]*?waitForReturningLoginReady[\s\S]*?hideReturningStartupLoading\(\);[\s\S]*?window\.zenitOpenReturningLogin\(\);[\s\S]*?return;/);
 assert.doesNotMatch(html, /if\(localStorage\.getItem\("zenitPinChallenge"\)\)\{finishSplash\(\);return;\}/);
 
 assert.doesNotMatch(html, /SPLASH_DURATION\s*=\s*8000/);
@@ -354,3 +354,10 @@ assert.match(dashboardCss, /\.matrix-command\{grid-template-columns:minmax\(0,1f
 assert.match(dashboardCss, /\.matrix-metrics\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
 assert.match(dashboardCss, /@media\(max-width:760px\)\{\.matrix-command\{grid-template-columns:minmax\(0,1fr\)\}/);
 console.log('✓ matrix summary and metrics use responsive, non-collapsing desktop and mobile grids');
+
+// A previously authenticated browser must return to secure login after its session expires.
+assert.match(html, /localStorage\.getItem\("zenitKnownMember"\)==="1"/);
+assert.match(html, /localStorage\.setItem\("zenitAuthMode","existing"\);[\s\S]*?showReturningStartupLoading\(\)/);
+assert.match(walletBridge, /localStorage\.setItem\('zenitKnownMember', '1'\)/);
+assert.match(html, /if\(localStorage\.getItem\("zenitKnownMember"\)==="1"\)\{appState\.pendingReferral=""/);
+console.log('✓ remembered-member routing survives expired sessions without applying incoming referrals to existing members');
