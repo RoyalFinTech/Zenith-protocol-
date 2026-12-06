@@ -318,6 +318,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(data.user?.walletAddress.toLowerCase()).toBe(testAddress.toLowerCase());
       const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${data.token}` } });
       expect(dashboard.status).toBe(200);
+      const preservedPin = await database.pool.query<{pin_hash:string}>('select pin_hash from app_users where id=$1', [userId]);
+      expect(preservedPin.rows[0]?.pin_hash).toBe(pinHash);
+      await database.pool.query('update app_users set pin_hash=null where id=$1', [userId]);
       const noPinWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
@@ -347,8 +350,6 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(after.rows[0]?.count).toBe((before.rows[0]?.count ?? 0) + 1);
       const pendingChallenges = await database.pool.query('select id from pin_challenges where user_id=$1 and used_at is null', [userId]);
       expect(pendingChallenges.rows).toHaveLength(0);
-      const unchanged = await database.pool.query<{pin_hash:string}>('select pin_hash from app_users where id=$1', [userId]);
-      expect(unchanged.rows[0]?.pin_hash).toBe(pinHash);
     } finally {
       await database.pool.query('update app_users set pin_hash=null where id=$1', [userId]);
       await database.pool.query("delete from ledger_transactions where user_id=$1 and reference like 'withdrawal:%'", [userId]);
