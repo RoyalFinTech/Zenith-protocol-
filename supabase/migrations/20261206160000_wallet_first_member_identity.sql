@@ -1,7 +1,8 @@
 -- Wallet-first member identity: keep profile fields optional and retain referral attribution.
 alter table public.app_users
   alter column username drop not null,
-  alter column display_name drop not null;
+  alter column display_name drop not null,
+  add column if not exists full_name text;
 
 create table if not exists public.member_referrals (
   id uuid primary key default gen_random_uuid(),
