@@ -199,6 +199,9 @@ window.addEventListener('zenit:authenticated', (event: Event) => {
   const token = localStorage.getItem('zenitToken');
   if (!token) return;
   authToken = token;
+  // Remember only that this browser has completed a real server-authenticated member login.
+  // This is a routing hint, not a credential; the wallet signature and PIN remain required.
+  localStorage.setItem('zenitKnownMember', '1');
   const detail = (event as CustomEvent<{walletAddress?: string}>).detail;
   const address = detail?.walletAddress || currentWalletAccount()?.address;
   if (address) lastAddress = address as `0x${string}`;
