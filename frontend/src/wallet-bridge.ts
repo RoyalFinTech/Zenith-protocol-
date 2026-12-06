@@ -288,7 +288,7 @@ async function authenticate(address: `0x${string}`) {
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined, referralCode: localStorage.getItem('zenitPendingReferral') || undefined })
   }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
-  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string; expiresAt?: string | number }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
+  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
   if (!verifyR.ok || !data.token) throw new Error(data.error || 'Wallet authentication failed');
 
   authToken = data.token;
@@ -316,23 +316,12 @@ async function authenticate(address: `0x${string}`) {
 
   lastAddress = address;
   (window as any).zenitSetWallet?.(true, address);
-  const optionalPinChallenge = Boolean(data.challengeId && (data.pinRequired || data.pinSetupRequired));
-  if (optionalPinChallenge) {
-    localStorage.setItem('zenitPinChallenge', data.challengeId!);
-  } else {
-    // A cancelled challenge from an older build must never strand this wallet.
-    localStorage.removeItem('zenitPinChallenge');
-  }
-  // Hydrate the registered member's profile/dashboard first. Only then reveal
-  // the app shell and, where applicable, show the optional PIN prompt.
+  // A valid wallet signature is sufficient to open the member dashboard.
+  // Transaction PINs are requested only by the withdrawal endpoint.
   await (window as any).zenitLoadBackend?.(authToken);
   appHandoffComplete = true;
   window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));
-  if (optionalPinChallenge) {
-    window.dispatchEvent(new CustomEvent('zenit:pin-required', {
-      detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired }
-    }));
-  }
+
 }
 
 let appKitReconcileInFlight: Promise<void> | null = null;
