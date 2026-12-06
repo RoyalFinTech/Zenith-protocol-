@@ -42,6 +42,7 @@ const dashboardCssSource = readFileSync(path.join(frontendDir, 'src', 'dashboard
 const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
 const transactionRouteSource = readFileSync(path.join(backendDir, 'src', 'routes', 'transactions.ts'), 'utf8');
 const meRouteSource = readFileSync(path.join(backendDir, 'src', 'routes', 'me.ts'), 'utf8');
+const dashboardRouteSource = readFileSync(path.join(backendDir, 'src', 'routes', 'dashboard.ts'), 'utf8');
 
 const pwaManifestPath = path.join(frontendDir, 'public', 'manifest.webmanifest');
 const rasterBrandIconPath = path.join(frontendDir, 'public', 'zenit-logo.png');
@@ -124,6 +125,9 @@ if (!indexHtml.includes('WELCOME TO ZENIT PROTOCOL') || !indexHtml.includes('Con
 }
 if (!walletBridgeSource.includes("referralCode: localStorage.getItem('zenitPendingReferral')")) {
   throw new Error('Wallet-first referral contract failed: referral code is not sent with wallet authentication');
+}
+if (!dashboardRouteSource.includes('member_referrals') || !dashboardRouteSource.includes("'referred'::text")) {
+  throw new Error('Referral dashboard contract failed: wallet-first referral attribution must appear in team/referral views');
 }
 if (!transactionRouteSource.includes('PIN_SETUP_REQUIRED') || !transactionRouteSource.includes('verifyTransactionPin')) {
   throw new Error('Withdrawal security contract failed: transaction PIN must be enforced only on withdrawals');
