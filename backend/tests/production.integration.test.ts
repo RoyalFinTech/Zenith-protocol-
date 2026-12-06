@@ -70,7 +70,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     return fetch(`${baseUrl}${path}`, init);
   }
 
-  async function signedWalletVerification(address: `0x${string}`, privateKey: `0x${string}`, walletHandoffToken?: string) {
+  async function signedWalletVerification(address: `0x${string}`, privateKey: `0x${string}`, walletHandoffToken?: string, referralCode?: string) {
     const account = privateKeyToAccount(privateKey);
     const nonceResponse = await request('/api/auth/nonce', {
       method: 'POST',
@@ -83,7 +83,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     return request('/api/auth/verify', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ address, nonce: nonceData.nonce, signature, walletHandoffToken })
+      body: JSON.stringify({ address, nonce: nonceData.nonce, signature, walletHandoffToken, referralCode })
     });
   }
 
@@ -305,7 +305,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
-  it('requires a PIN challenge before issuing a returning member session', async () => {
+  it('issues a wallet-authenticated session immediately for a returning member and preserves the stored transaction PIN', async () => {
     const salt = randomBytes(16).toString('hex');
     const pinHash = `scrypt$${salt}$${scryptSync('4826', salt, 64).toString('hex')}`;
     await database.pool.query('update app_users set pin_hash=$1 where id=$2', [pinHash, userId]);
@@ -313,52 +313,15 @@ describeProduction('production API against a real PostgreSQL test database', () 
     try {
       const response = await signedWalletVerification(testAddress as `0x${string}`, testPrivateKey);
       expect(response.status).toBe(200);
-      const data = await response.json() as { token?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string };
-      expect(data.token).toBeUndefined();
-      expect(data.pinRequired).toBe(true);
-      expect(data.pinSetupRequired).toBe(false);
-      expect(data.challengeId).toMatch(/^[0-9a-f-]{36}$/i);
-      const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
-      expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
-      const challenge = await database.pool.query('select id from pin_challenges where id=$1 and user_id=$2 and used_at is null', [data.challengeId, userId]);
-      expect(challenge.rows).toHaveLength(1);
-      const wrongPin = await request('/api/auth/pin/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ challengeId: data.challengeId, pin: '0000' })
-      });
-      expect(wrongPin.status).toBe(401);
-      expect((await wrongPin.json() as { token?: string }).token).toBeUndefined();
-      const afterWrongPin = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
-      expect(afterWrongPin.rows[0]?.count).toBe(before.rows[0]?.count);
-      const unconsumed = await database.pool.query('select id from pin_challenges where id=$1 and user_id=$2 and used_at is null', [data.challengeId, userId]);
-      expect(unconsumed.rows).toHaveLength(1);
-
-      const verified = await request('/api/auth/pin/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ challengeId: data.challengeId, pin: '4826' })
-      });
-      expect(verified.status).toBe(200);
-      const verifiedData = await verified.json() as { token: string; user: { walletAddress: string } };
-      expect(verifiedData.token).toBeTruthy();
-      expect(verifiedData.user.walletAddress.toLowerCase()).toBe(testAddress.toLowerCase());
-      const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${verifiedData.token}` } });
+      const data = await response.json() as { token?: string; user?: { walletAddress: string } };
+      expect(data.token).toBeTruthy();
+      expect(data.user?.walletAddress.toLowerCase()).toBe(testAddress.toLowerCase());
+      const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${data.token}` } });
       expect(dashboard.status).toBe(200);
-      const afterPin = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
-      expect(afterPin.rows[0]?.count).toBe((before.rows[0]?.count ?? 0) + 1);
-
-      // A wallet signature must not let a returning member replace an existing PIN.
-      const secondLogin = await signedWalletVerification(testAddress as `0x${string}`, testPrivateKey);
-      const secondChallenge = await secondLogin.json() as { challengeId: string; pinSetupRequired?: boolean };
-      expect(secondLogin.status).toBe(200);
-      expect(secondChallenge.pinSetupRequired).toBe(false);
-      const attemptedReset = await request('/api/auth/pin/setup', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ challengeId: secondChallenge.challengeId, pin: '9371' })
-      });
-      expect(attemptedReset.status).toBe(409);
+      const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
+      expect(after.rows[0]?.count).toBe((before.rows[0]?.count ?? 0) + 1);
+      const pendingChallenges = await database.pool.query('select id from pin_challenges where user_id=$1 and used_at is null', [userId]);
+      expect(pendingChallenges.rows).toHaveLength(0);
       const unchanged = await database.pool.query<{pin_hash:string}>('select pin_hash from app_users where id=$1', [userId]);
       expect(unchanged.rows[0]?.pin_hash).toBe(pinHash);
     } finally {
@@ -368,16 +331,27 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
-  it('does not silently create an account for an unknown wallet without a registration handoff', async () => {
+  it('creates a wallet-first member without registration and records referral attribution', async () => {
     const unknownPrivateKey = `0x${'2'.repeat(64)}` as `0x${string}`;
     const unknownWallet = privateKeyToAccount(unknownPrivateKey);
     try {
-      const response = await signedWalletVerification(unknownWallet.address, unknownPrivateKey);
-      expect(response.status).toBe(404);
-      expect((await response.json() as {error:string}).error).toMatch(/No ZENIT account is linked to this wallet/);
-      const rows = await database.pool.query('select id from app_users where lower(wallet_address)=lower($1)', [unknownWallet.address]);
-      expect(rows.rows).toHaveLength(0);
+      const response = await signedWalletVerification(unknownWallet.address, unknownPrivateKey, undefined, 'CICIMEMBER01');
+      expect(response.status).toBe(200);
+      const data = await response.json() as { token?: string; user?: { username: string|null; email: string|null; walletAddress: string } };
+      expect(data.token).toBeTruthy();
+      expect(data.user?.username).toBeNull();
+      expect(data.user?.email).toBeNull();
+      expect(data.user?.walletAddress.toLowerCase()).toBe(unknownWallet.address.toLowerCase());
+      const member = await database.pool.query<{id:string;display_name:string|null;referral_code:string}>(`select id,display_name,referral_code from app_users where lower(wallet_address)=lower($1)`, [unknownWallet.address]);
+      expect(member.rows).toHaveLength(1);
+      expect(member.rows[0]?.display_name).toContain(unknownWallet.address.slice(0,6));
+      expect(member.rows[0]?.referral_code).toMatch(/^[A-F0-9]{12}$/);
+      const attribution = await database.pool.query<{referrer_user_id:string;referral_code:string}>(`select referrer_user_id,referral_code from member_referrals where referred_user_id=$1`, [member.rows[0]!.id]);
+      expect(attribution.rows).toMatchObject([{referrer_user_id:userId,referral_code:'CICIMEMBER01'}]);
+      const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${data.token}` } });
+      expect(dashboard.status).toBe(200);
     } finally {
+      await database.pool.query('delete from app_users where lower(wallet_address)=lower($1)', [unknownWallet.address]);
       await database.pool.query('delete from auth_nonces where address=$1', [unknownWallet.address]);
     }
   });
