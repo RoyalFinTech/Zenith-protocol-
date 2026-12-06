@@ -227,9 +227,9 @@ router.post('/pin/reset/verify', async (req,res,next)=>{
     if(!row||row.consumed_at) throw new HttpError(400,'This recovery code is invalid or has already been used');
     if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'This recovery code has expired. Request a new code.');
     if(row.attempts>=5) throw new HttpError(429,'Too many incorrect recovery attempts. Request a new code.');
-    const supplied=createHash('sha256').update(code).digest('hex');
+    const supplied=createHash('sha256').update(code).digest();
     const expected=Buffer.from(row.otp_hash,'hex');
-    const valid=expected.length===supplied.length&&timingSafeEqual(expected,Buffer.from(supplied,'hex'));
+    const valid=expected.length===supplied.length&&timingSafeEqual(expected,supplied);
     if(!valid){
       const attempts=row.attempts+1;
       await client.query(`update pin_reset_challenges set attempts=$1,consumed_at=case when $1>=5 then now() else consumed_at end where id=$2`,[attempts,row.id]);
