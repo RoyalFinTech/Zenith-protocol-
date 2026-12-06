@@ -318,6 +318,25 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(data.user?.walletAddress.toLowerCase()).toBe(testAddress.toLowerCase());
       const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${data.token}` } });
       expect(dashboard.status).toBe(200);
+      const noPinWithdrawal = await request('/api/transactions/withdrawals', {
+        method:'POST',
+        headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
+        body:JSON.stringify({amount:'0.5',address:testAddress})
+      });
+      expect(noPinWithdrawal.status).toBe(428);
+      expect(await noPinWithdrawal.json()).toMatchObject({code:'PIN_SETUP_REQUIRED'});
+      const pinSetup = await request('/api/auth/pin/change', {
+        method:'POST',
+        headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
+        body:JSON.stringify({pin:'4826',confirmation:'4826'})
+      });
+      expect(pinSetup.status).toBe(200);
+      const protectedWithdrawal = await request('/api/transactions/withdrawals', {
+        method:'POST',
+        headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
+        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'4826'})
+      });
+      expect(protectedWithdrawal.status).toBe(201);
       const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
       expect(after.rows[0]?.count).toBe((before.rows[0]?.count ?? 0) + 1);
       const pendingChallenges = await database.pool.query('select id from pin_challenges where user_id=$1 and used_at is null', [userId]);
@@ -326,6 +345,8 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(unchanged.rows[0]?.pin_hash).toBe(pinHash);
     } finally {
       await database.pool.query('update app_users set pin_hash=null where id=$1', [userId]);
+      await database.pool.query("delete from ledger_transactions where user_id=$1 and reference like 'withdrawal:%'", [userId]);
+      await database.pool.query('delete from withdrawal_requests where user_id=$1', [userId]);
       await database.pool.query('delete from pin_challenges where user_id=$1', [userId]);
       await database.pool.query('delete from auth_nonces where address=$1', [testAddress]);
     }
@@ -772,18 +793,18 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const packages = (await catalog.json()).packages as Array<{code:string;price:string|null}>;
     expect(packages.find(x => x.code === '2x4-starter')?.price).toBe('10.00000000');
     expect(packages.find(x => x.code === '2x6-starter')?.price).toBe('30.00000000');
-    expect((await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address }) })).status).toBe(201);
+    expect((await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) })).status).toBe(201);
     const summaryAfterWithdrawal=await request('/api/dashboard/summary',{headers:authorization});
     expect(summaryAfterWithdrawal.status).toBe(200);
     expect((await summaryAfterWithdrawal.json()).earnings.pending).toBe('0');
     await database.pool.query(`update matrix_memberships set status='completed' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
-    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '0.5', address: testAccount().address }) });
+    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '0.5', address: testAccount().address, pin: '4826' }) });
     expect(inactiveWithdrawal.status).toBe(409);
     await database.pool.query(`update matrix_memberships set status='active' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
     const overdraw = await request('/api/transactions/withdrawals', {
       method: 'POST',
       headers: authorization,
-      body: JSON.stringify({ amount: '4', address: testAccount().address })
+      body: JSON.stringify({ amount: '4', address: testAccount().address, pin: '4826' })
     });
     expect(overdraw.status).toBe(409);
     expect((await request('/api/wallets', { headers: { authorization: 'Bearer malformed' } })).status).toBe(401);
