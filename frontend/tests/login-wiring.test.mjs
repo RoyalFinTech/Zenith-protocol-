@@ -49,7 +49,7 @@ assert.ok(html.includes('if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)'),
 assert.ok(html.includes('if(!/^\\d{4}$/.test(pin)||pin!==confirmation)'), 'First-withdrawal PIN setup must accept exactly four digits');
 assert.match(html,/RESET WITHDRAWAL PIN/);
 assert.match(html, /id="registrationScreen"[^>]*aria-hidden="true" inert/);
-assert.match(html, /#registrationScreen \\{ display:none !important;/);
+assert.ok(html.includes("#registrationScreen { display:none !important;"), "Legacy registration must remain visually inaccessible");
 assert.match(html, /zenitFrozenRegistrationGuard/);
 assert.match(html, /data-route="wallet-welcome"/);
 assert.match(html, /WELCOME · CONNECT WALLET/);
