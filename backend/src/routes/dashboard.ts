@@ -34,10 +34,11 @@ router.get('/team', async(req,res,next)=>{ try {
     from member_referrals mr
     join app_users u on u.id=mr.referred_user_id
     left join lateral (
-      select program_code,level,position,status
-      from matrix_memberships
-      where user_id=mr.referred_user_id
-      order by created_at desc
+      select p.code as program_code,m.level,m.position,m.status
+      from matrix_memberships m
+      join programs p on p.id=m.program_id
+      where m.user_id=mr.referred_user_id
+      order by m.created_at desc
       limit 1
     ) m on true
     where mr.referrer_user_id=$1
