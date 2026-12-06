@@ -384,6 +384,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect((await team.json() as {team:Array<{id:string}>}).team.some(item=>item.id===newMemberId)).toBe(true);
       const dashboard = await request('/api/me', { headers: { authorization: `Bearer ${data.token}` } });
       expect(dashboard.status).toBe(200);
+      const optionalProfile = await request('/api/me/profile', {
+        method:'PATCH',
+        headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
+        body:JSON.stringify({fullName:'Wallet First Member'})
+      });
+      expect(optionalProfile.status).toBe(200);
+      expect((await optionalProfile.json() as {user:{username:string|null;email:string|null;full_name:string}}).user).toMatchObject({username:null,email:null,full_name:'Wallet First Member'});
     } finally {
       await database.pool.query('delete from app_users where lower(wallet_address)=lower($1)', [unknownWallet.address]);
       await database.pool.query('delete from auth_nonces where address=$1', [unknownWallet.address]);
