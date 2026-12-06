@@ -27,7 +27,24 @@ router.get('/summary', async(req,res,next)=>{
     res.json({programs:programs.rows, earnings:earnings.rows[0], transactions:txs.rows, activity:activity.rows, notifications:notifications.rows});
   }catch(e){next(e)}
 });
-router.get('/team', async(req,res,next)=>{ try { const r=await query(`select u.id,u.display_name,u.wallet_address,m.program_code,m.level,m.position,m.status from matrix_memberships m join app_users u on u.id=m.user_id where m.referrer_user_id=$1 order by m.level,m.position`,[req.auth!.userId]); res.json({team:r.rows}); }catch(e){next(e)} });
+router.get('/team', async(req,res,next)=>{ try {
+  const r=await query(`
+    select u.id,coalesce(u.display_name,u.full_name,u.username,'Member') as display_name,
+      u.wallet_address,m.program_code,m.level,m.position,coalesce(m.status,'referred') as status
+    from member_referrals mr
+    join app_users u on u.id=mr.referred_user_id
+    left join lateral (
+      select program_code,level,position,status
+      from matrix_memberships
+      where user_id=mr.referred_user_id
+      order by created_at desc
+      limit 1
+    ) m on true
+    where mr.referrer_user_id=$1
+    order by mr.created_at desc
+  `,[req.auth!.userId]);
+  res.json({team:r.rows});
+}catch(e){next(e)} });
 router.get('/matrix/:programCode', async(req,res,next)=>{ try {
   const r=await query(`
     select
@@ -50,7 +67,11 @@ router.get('/matrix/:programCode', async(req,res,next)=>{ try {
 router.get('/leaderboard', async(req,res,next)=>{ try {
   const r=await query(`
     select u.id,u.username,u.display_name,
-      coalesce((select count(*) from matrix_memberships m where m.referrer_user_id=u.id),0)::int as direct_members,
+      coalesce((select count(distinct referred_id) from (
+        select m.user_id as referred_id from matrix_memberships m where m.referrer_user_id=u.id
+        union
+        select mr.referred_user_id as referred_id from member_referrals mr where mr.referrer_user_id=u.id
+      ) referrals),0)::int as direct_members,
       coalesce((select count(*) from matrix_memberships m where m.user_id=u.id and m.status='active'),0)::int as active_positions
     from app_users u
     where u.role <> 'Admin'
@@ -60,5 +81,23 @@ router.get('/leaderboard', async(req,res,next)=>{ try {
   res.json({leaderboard:r.rows});
 } catch(e){next(e)} });
 
-router.get('/referrals', async(req,res,next)=>{ try { const r=await query(`select id,display_name,referral_code from app_users where id=$1`,[req.auth!.userId]); const members=await query(`select u.id,u.display_name,u.wallet_address,m.created_at from matrix_memberships m join app_users u on u.id=m.user_id where m.referrer_user_id=$1 order by m.created_at desc`,[req.auth!.userId]); res.json({referral:r.rows[0],members:members.rows}); }catch(e){next(e)} });
+router.get('/referrals', async(req,res,next)=>{ try {
+  const r=await query(`select id,display_name,referral_code from app_users where id=$1`,[req.auth!.userId]);
+  const members=await query(`
+    select u.id,coalesce(u.display_name,u.full_name,u.username,'Member') as display_name,
+      u.wallet_address,mr.created_at,'referred'::text as status
+    from member_referrals mr
+    join app_users u on u.id=mr.referred_user_id
+    where mr.referrer_user_id=$1
+    union all
+    select u.id,coalesce(u.display_name,u.full_name,u.username,'Member') as display_name,
+      u.wallet_address,m.created_at,m.status
+    from matrix_memberships m
+    join app_users u on u.id=m.user_id
+    where m.referrer_user_id=$1
+      and not exists(select 1 from member_referrals mr where mr.referred_user_id=m.user_id)
+    order by created_at desc
+  `,[req.auth!.userId]);
+  res.json({referral:r.rows[0],members:members.rows});
+}catch(e){next(e)} });
 export default router;
