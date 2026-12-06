@@ -182,7 +182,7 @@ if (!authSource.includes("router.use('/webauthn'") || !authSource.includes('stat
   throw new Error('Wallet-first authentication contract failed: legacy WebAuthn routes are not frozen');
 }
 const walletFirstUiContract = [
-  'WELCOME TO ZENIT PROTOCOL',
+  'WELCOME · CONNECT WALLET',
   'Connect your BNB Smart Chain wallet to create your secure ZENIT account',
   'id="onboardNext">CONNECT WALLET',
   'Wallet-first entry: registration handoffs and login PIN challenges are retired'
