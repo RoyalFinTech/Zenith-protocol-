@@ -25,4 +25,26 @@ assert.ok(html.includes('/^[A-F0-9]{12}$/'));
 assert.match(walletBridge,/signMessage\(adapter\.wagmiConfig, \{ message \}\)/);
 assert.match(walletBridge,/Wallet connection is not the same as application authentication/);
 assert.match(dashboardCss,/\.dashboard/);
+
+assert.equal((html.match(/<style\\b/gi)??[]).length,1);
+assert.match(html,/src="\\/zenit-financial-workspace\\.svg"/);
+assert.match(html,/badge-mark[^>]*><img src="\\/zenit-logo\\.png/);
+assert.doesNotMatch(html,/Professional woman|photo-1494790108377-be9c29b29330|photo-1762341121210/);
+assert.match(html,/zenit:splash-ready/);
+assert.match(html,/window\\.__zenitSplashReady=true/);
+assert.match(html,/SPLASH_DURATION/);
+assert.match(html,/function bindWhatsAppPicker\\(/);
+assert.match(html,/function countryFlagUrl\\(iso\\)/);
+assert.match(html,/class="whatsapp-flag-image"/);
+assert.match(html,/https:\\/\\/flagcdn\\.com\\/w40\\/pk\\.png/);
+assert.match(html,/\\.modal-backdrop \\{ position: fixed; z-index: 110;/);
+assert.match(html,/@media \\(max-width:820px\\)[\\s\\S]*?\\.onboard-art \\{\\s*display:flex;/);
+assert.match(walletBridge,/const modalOpenResult = kit\\.open\\(\\)/);
+assert.doesNotMatch(walletBridge,/await kit\\.open\\(\\)/);
+assert.match(walletBridge,/reconcileAppKitAccount\\(address\\)/);
+assert.match(walletBridge,/connectorIsReady\\(account\\)/);
+assert.match(walletBridge,/Date\\.now\\(\\) \\+ 30000/);
+assert.match(walletBridge,/zenit:wallet-ready/);
+assert.match(walletBridge,/trim\\(\\)\\.replace\\(\\/api/);
+
 console.log('✓ wallet-first welcome, referral, and dashboard access regression checks passed');
