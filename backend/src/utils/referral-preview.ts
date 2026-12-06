@@ -5,10 +5,10 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => htm
 
 export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): string | null {
   const code = rawCode.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6,32}$/.test(code)) return null;
+  if (!/^[A-F0-9]{12}$/.test(code)) return null;
 
   const origin = new URL(appOrigin).origin;
-  // Continue opens the existing onboarding route while preserving the referral code.
+  // Continue opens the wallet-first welcome screen while preserving the referral code.
   const referralUrl = new URL(`/?ref=${encodeURIComponent(code)}&continue=1`, origin).toString();
   const shareUrl = new URL(`/r/${encodeURIComponent(code)}`, origin).toString();
   const logoUrl = new URL('/zenit-logo.png?v=zenit-official-20261204', origin).toString();
@@ -68,7 +68,7 @@ h1{margin:12px auto 16px;max-width:640px;font-size:clamp(30px,6vw,52px);line-hei
 <p class="lead">Step into a connected decentralized digital wealth ecosystem built on <strong>BNB Smart Chain</strong>. ZENIT brings wallet connectivity, blockchain-powered transactions, structured member programs, referral tools and on-chain participation together in one modern Web3 experience.</p>
 <div class="pill-row" aria-label="ZENIT ecosystem features"><span class="pill">BNB Smart Chain</span><span class="pill">Wallet-connected access</span><span class="pill">On-chain activity</span><span class="pill">Member network</span></div>
 <div class="code"><span>YOUR INVITATION CODE</span><span>·</span><span>${safeCode}</span></div><br>
-<a class="cta" href="${safeReferralUrl}">Enter the ZENIT Ecosystem&nbsp; →</a>
-<p class="foot">Continue to the official ZENIT Protocol onboarding experience. Your invitation code will be carried into registration.</p>
+<a class="cta" href="${safeReferralUrl}">Continue to connect wallet&nbsp; →</a>
+<p class="foot">Continue to the official ZENIT Protocol welcome page. Your invitation will be linked to your wallet when you connect.</p>
 </main></body></html>`;
 }

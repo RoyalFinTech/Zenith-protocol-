@@ -199,9 +199,6 @@ window.addEventListener('zenit:authenticated', (event: Event) => {
   const token = localStorage.getItem('zenitToken');
   if (!token) return;
   authToken = token;
-  // Remember only that this browser has completed a real server-authenticated member login.
-  // This is a routing hint, not a credential; the wallet signature and PIN remain required.
-  localStorage.setItem('zenitKnownMember', '1');
   const detail = (event as CustomEvent<{walletAddress?: string}>).detail;
   const address = detail?.walletAddress || currentWalletAccount()?.address;
   if (address) lastAddress = address as `0x${string}`;
@@ -289,21 +286,9 @@ async function authenticate(address: `0x${string}`) {
   const verifyR = await withTimeout(fetch(`${base}/api/auth/verify`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined })
+    body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined, referralCode: localStorage.getItem('zenitPendingReferral') || undefined })
   }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
-  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string; expiresAt?: string | number }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
-  // Returning members receive a PIN challenge without an application token.
-  // Do not retry wallet signing in a loop while the required PIN screen is open.
-  if ((data.pinRequired || data.pinSetupRequired) && data.challengeId && !data.token) {
-    pinChallengePending = true;
-    localStorage.setItem('zenitPinChallenge', data.challengeId);
-    localStorage.setItem('zenitPinChallengeSetup', data.pinSetupRequired ? '1' : '0');
-    localStorage.setItem('zenitPinChallengeAddress', address);
-    if (data.expiresAt) localStorage.setItem('zenitPinChallengeExpiresAt', String(new Date(data.expiresAt).getTime() || Number(data.expiresAt)));
-    window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Wallet verified. Preparing your PIN screen…' } }));
-    window.dispatchEvent(new CustomEvent('zenit:pin-required', { detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired, expiresAt: data.expiresAt } }));
-    return;
-  }
+  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
   if (!verifyR.ok || !data.token) throw new Error(data.error || 'Wallet authentication failed');
 
   authToken = data.token;
@@ -311,6 +296,7 @@ async function authenticate(address: `0x${string}`) {
   localStorage.removeItem('zenitWalletHandoffToken');
   localStorage.removeItem('zenitWalletHandoffIssuedAt');
   localStorage.removeItem('zenitRegistrationVerified');
+  localStorage.removeItem('zenitPendingReferral');
   localStorage.removeItem('zenitAuthMode');
 
   const bindR = await withTimeout(fetch(`${base}/api/wallets/bind`, {
@@ -330,23 +316,12 @@ async function authenticate(address: `0x${string}`) {
 
   lastAddress = address;
   (window as any).zenitSetWallet?.(true, address);
-  const optionalPinChallenge = Boolean(data.challengeId && (data.pinRequired || data.pinSetupRequired));
-  if (optionalPinChallenge) {
-    localStorage.setItem('zenitPinChallenge', data.challengeId!);
-  } else {
-    // A cancelled challenge from an older build must never strand this wallet.
-    localStorage.removeItem('zenitPinChallenge');
-  }
-  // Hydrate the registered member's profile/dashboard first. Only then reveal
-  // the app shell and, where applicable, show the optional PIN prompt.
+  // A valid wallet signature is sufficient to open the member dashboard.
+  // Transaction PINs are requested only by the withdrawal endpoint.
   await (window as any).zenitLoadBackend?.(authToken);
   appHandoffComplete = true;
   window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));
-  if (optionalPinChallenge) {
-    window.dispatchEvent(new CustomEvent('zenit:pin-required', {
-      detail: { challengeId: data.challengeId, address, setup: !!data.pinSetupRequired }
-    }));
-  }
+
 }
 
 let appKitReconcileInFlight: Promise<void> | null = null;
@@ -677,7 +652,7 @@ async function openWallet(onNeedWalletSelector?: () => void) {
         if (authenticated) return true;
         // PIN verification is a separate required step. Stop wallet polling as soon
         // as the server issues the challenge; the PIN screen already owns the modal.
-        if (pinChallengePending || localStorage.getItem('zenitPinChallenge')) return false;
+        if (pinChallengePending) return false;
         if (Date.now() < authRetryAt) return false;
       }
       await new Promise(resolve => setTimeout(resolve, 300));

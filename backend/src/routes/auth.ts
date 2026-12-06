@@ -158,7 +158,11 @@ router.post('/verify', async (req, res, next) => {
     const valid = await verifyMessage({ address, message: record.message, signature: signature as `0x${string}` });
     if (!valid) throw new HttpError(401, 'Wallet signature verification failed');
 
-    let user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null; account_status:string }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash,u.account_status from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
+    // Serialize concurrent first sign-ins for the same wallet so a double tap
+    // cannot race two account inserts against the unique wallet identity.
+    await client.query('select pg_advisory_xact_lock(hashtextextended(lower($1),0))', [address]);
+
+    let user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash,u.account_status from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
     if (user && user.account_status !== 'active') throw new HttpError(403, 'This account is suspended. Contact Zenith Protocol support.');
     let registration: { id:string; username:string; email:string; display_name:string; whatsapp_number:string|null; whatsapp_updates_enabled:boolean; pin_hash:string|null } | undefined;
     if (walletHandoffToken) {
@@ -174,17 +178,20 @@ router.post('/verify', async (req, res, next) => {
       `, [handoffHash])).rows[0];
       if (!registration) throw new HttpError(400, 'Registration handoff is invalid or expired');
     }
-    if (!user && !registration) {
-      throw new HttpError(404, 'No ZENIT account is linked to this wallet. Register or use the account-recovery route.');
-    }
+    const referralCode = String(req.body?.referralCode ?? '').trim().toUpperCase();
+    const validReferralCode = /^[A-F0-9]{12}$/.test(referralCode) ? referralCode : '';
     if (!user) {
-      const username = registration!.username;
+      const username = registration?.username ?? null;
       const email = registration?.email ?? null;
-      const displayName = registration?.display_name ?? `Member ${address.slice(0,6)}…${address.slice(-4)}`;
-      user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null; account_status:string }>(`insert into app_users (wallet_address,username,email,display_name,whatsapp_number,whatsapp_updates_enabled,pin_hash,role,referral_code) values ($1,$2,$3,$4,$5,$6,$7,'Member',$8) returning id,role,username,email,display_name,pin_hash,account_status`, [address,username,email,displayName,registration?.whatsapp_number ?? null,registration?.whatsapp_updates_enabled ?? false,registration?.pin_hash ?? null,randomReferralCode()])).rows[0]!;
+      const displayName = registration?.display_name ?? null;
+      user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string }>(`insert into app_users (wallet_address,username,email,display_name,whatsapp_number,whatsapp_updates_enabled,pin_hash,role,referral_code) values ($1,$2,$3,$4,$5,$6,$7,'Member',$8) returning id,role,username,email,display_name,pin_hash,account_status`, [address,username,email,displayName,registration?.whatsapp_number ?? null,registration?.whatsapp_updates_enabled ?? false,registration?.pin_hash ?? null,randomReferralCode()])).rows[0]!;
+      if (validReferralCode) {
+        const referrer = (await client.query<{id:string}>(`select id from app_users where referral_code=$1 and account_status='active' and id<>$2 limit 1`, [validReferralCode,user.id])).rows[0];
+        if (referrer) await client.query(`insert into member_referrals(referred_user_id,referrer_user_id,referral_code) values($1,$2,$3) on conflict(referred_user_id) do nothing`, [user.id,referrer.id,validReferralCode]);
+      }
     } else if (registration) {
       try {
-        user = (await client.query<{ id:string; role:string; username:string; email:string|null; display_name:string; pin_hash:string|null; account_status:string }>(`update app_users set username=$1,email=$2,display_name=$3,whatsapp_number=$4,whatsapp_updates_enabled=$5,updated_at=now() where id=$6 returning id,role,username,email,display_name,pin_hash,account_status`, [registration.username,registration.email,registration.display_name,registration.whatsapp_number,registration.whatsapp_updates_enabled,user.id])).rows[0]!;
+        user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string }>(`update app_users set username=$1,email=$2,display_name=$3,whatsapp_number=$4,whatsapp_updates_enabled=$5,updated_at=now() where id=$6 returning id,role,username,email,display_name,pin_hash,account_status`, [registration.username,registration.email,registration.display_name,registration.whatsapp_number,registration.whatsapp_updates_enabled,user.id])).rows[0]!;
       } catch (error:any) {
         if (error?.code === '23505') throw new HttpError(409, 'That username, email address, or WhatsApp number is already in use');
         throw error;
@@ -194,33 +201,17 @@ router.post('/verify', async (req, res, next) => {
     if (registration) {
       await client.query(`update pending_registrations set consumed_at=now(),updated_at=now() where id=$1`, [registration.id]);
     }
-    // Returning members must complete PIN verification before any application session exists.
-    // A connected wallet and a valid signature identify the account; they do not bypass the PIN gate.
+    // Wallet ownership is the member sign-in factor. PIN is retained only for
+    // protected actions such as withdrawals; it is never required to open a session.
     if (!registration) {
       await client.query('update pin_challenges set used_at=now() where user_id=$1 and used_at is null',[user.id]);
-      const challengeId = uuid();
-      const pinChallenge = (await client.query<{expires_at:Date}>(
-        `insert into pin_challenges(id,user_id,wallet_address) values($1,$2,$3) returning expires_at`,
-        [challengeId, user.id, address]
-      )).rows[0]!;
-      await client.query(`update auth_nonces set used_at=now() where id=$1`, [record.id]);
-      await client.query('commit');
-      res.json({
-        pinRequired: !!user.pin_hash,
-        pinSetupRequired: !user.pin_hash,
-        challengeId,
-        expiresAt: pinChallenge.expires_at,
-      });
-      return;
     }
 
-    // New registrations supplied a PIN during registration. Only that completed
-    // registration handoff may receive its initial session without a second PIN challenge.
     const sessionId = uuid();
     await client.query(`update auth_nonces set used_at=now() where id=$1`, [record.id]);
     await client.query(`insert into user_sessions (id,user_id,wallet_address,expires_at,ip_address,user_agent) values ($1,$2,$3,now()+make_interval(mins => $4),$5,$6)`, [sessionId,user.id,address,env.sessionTtlMinutes,req.ip,req.get('user-agent') ?? null]);
     await client.query('commit');
-    void sendWelcomeEmail({to: registration.email, username: registration.username, appOrigin: env.appOrigin}).catch(error => console.error('ZENIT welcome email failed', error));
+    if (registration?.email) void sendWelcomeEmail({to: registration.email, username: registration.username, appOrigin: env.appOrigin}).catch(error => console.error('ZENIT welcome email failed', error));
     const token = await issueSession({userId:user.id,walletAddress:address,role:user.role,sessionId});
     res.json({
       token,
