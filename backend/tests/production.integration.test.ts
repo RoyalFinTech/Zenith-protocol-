@@ -283,7 +283,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const savedPin = await database.pool.query<{pin_hash:string|null}>(
         'select pin_hash from app_users where id=$1', [userId]
       );
-      expect(savedPin.rows[0]?.pin_hash).toMatch(/^scrypt\\$/);
+      expect(savedPin.rows[0]?.pin_hash).toMatch(/^scrypt\$/);
     } finally {
       await database.pool.query('delete from pin_reset_challenges where id=$1',[challengeId]);
       await database.pool.query('update app_users set pin_hash=null where id=$1',[userId]);
