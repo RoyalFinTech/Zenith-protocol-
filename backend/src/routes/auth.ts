@@ -14,15 +14,14 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-// WebAuthn is intentionally frozen while ZENIT uses wallet + PIN authentication only.
+// WebAuthn is intentionally frozen. Wallet signature is the sole member sign-in factor; PIN is reserved for protected transactions.
 // Keep the routes and stored credentials intact so passkeys can be re-enabled deliberately later.
 router.use('/webauthn', (_req, res) => {
-  res.status(410).json({ error: 'Passkey and biometric sign-in are temporarily disabled. Use your wallet and security PIN.' });
+  res.status(410).json({ error: 'Passkey and biometric sign-in are temporarily disabled. Connect and sign your wallet to access your account.' });
 });
 const PIN_PATTERN = /^\d{4}$/;
 async function derivePin(pin:string,salt:string){ return await new Promise<Buffer>((resolve,reject)=>scryptCb(pin,salt,64,(error,key)=>error?reject(error):resolve(key as Buffer))); }
 async function hashPin(pin:string){ const salt=randomBytes(16).toString('hex'); const derived=await derivePin(pin,salt); return 'scrypt$'+salt+'$'+derived.toString('hex'); }
-async function verifyPin(pin:string,encoded:string){ const parts=encoded.split('$'); if(parts.length!==3||parts[0]!=='scrypt') return false; const [,salt,expectedHex]=parts; if(!salt||!expectedHex) return false; const derived=await derivePin(pin,salt); const expected=Buffer.from(expectedHex,'hex'); return expected.length===derived.length && timingSafeEqual(expected,derived); }
 function decodeCbor(input:Buffer):any{
   let o=0;
   const read=(n:number)=>{const b=input.subarray(o,o+n);o+=n;return b;};
@@ -64,66 +63,8 @@ router.get('/register/check', async (req, res, next) => {
   } catch (e) { console.error('ZENIT registration availability failed', e instanceof Error ? e.message : String(e)); next(e); }
 });
 
-router.post('/register/request', async (req, res, next) => {
-  try {
-    const username = String(req.body?.username ?? '').trim().toLowerCase();
-    const email = String(req.body?.email ?? '').trim().toLowerCase();
-    const displayName = String(req.body?.displayName ?? '').trim();
-    const rawWhatsAppNumber = String(req.body?.whatsappNumber ?? '').trim();
-    let whatsappNumber: string | null = null;
-    if (rawWhatsAppNumber) {
-      try { whatsappNumber = normalizeWhatsAppNumber(rawWhatsAppNumber); }
-      catch (error) { throw new HttpError(400, error instanceof Error ? error.message : 'Valid WhatsApp number required'); }
-    }
-    const whatsappUpdatesEnabled = whatsappNumber ? req.body?.whatsappUpdatesEnabled !== false : false;
-    const pin = String(req.body?.pin ?? '');
-    if (!/^[a-z0-9_]{3,24}$/.test(username)) throw new HttpError(400, 'Username must be 3–24 characters using lowercase letters, numbers or underscores');
-    if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Valid email address required');
-    if (displayName.length < 2 || displayName.length > 80) throw new HttpError(400, 'Display name must be 2–80 characters');
-    if (!PIN_PATTERN.test(pin)) throw new HttpError(400, 'A 4-digit PIN is required');
-
-    const conflict = await query<{username:string; email:string|null; whatsapp_number:string|null}>(
-      `select username,email,whatsapp_number
-       from app_users
-       where lower(username)=lower($1)
-          or lower(email)=lower($2)
-          or ($3::text is not null and whatsapp_number=$3::text)
-       limit 1`,
-      [username,email,whatsappNumber]
-    );
-    if (conflict.rows[0]) {
-      if (conflict.rows[0].username?.toLowerCase() === username) throw new HttpError(409, 'That username is already in use');
-      if (conflict.rows[0].email?.toLowerCase() === email) throw new HttpError(409, 'That email address is already registered');
-      throw new HttpError(409, 'That WhatsApp number is already registered');
-    }
-
-    await query(
-      `delete from pending_registrations
-       where consumed_at is null
-         and expires_at > now()
-         and (lower(username)=lower($1)
-           or lower(email)=lower($2)
-           or ($3::text is not null and whatsapp_number=$3::text))`,
-      [username,email,whatsappNumber]
-    );
-
-    const pinHash = await hashPin(pin);
-    const walletHandoffToken = randomNonce() + randomNonce();
-    const walletHandoffHash = createHash('sha256').update(walletHandoffToken).digest('hex');
-    const id = uuid();
-
-    await query(
-      `insert into pending_registrations
-       (id,username,email,display_name,whatsapp_number,whatsapp_updates_enabled,pin_hash,token_hash,wallet_handoff_token_hash,wallet_handoff_expires_at,expires_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$8,now()+interval '10 minutes',now()+interval '30 minutes')`,
-      [id,username,email,displayName,whatsappNumber,whatsappUpdatesEnabled,pinHash,walletHandoffHash]
-    );
-
-    res.status(202).json({ email, registrationId: id, walletHandoffToken });
-  } catch (e) {
-    console.error('ZENIT registration request failed', e instanceof Error ? e.message : String(e));
-    next(e);
-  }
+router.post('/register/request', (_req,res) => {
+  res.status(410).json({ error: 'Registration forms are retired. Connect and sign your wallet to create or access your member account.' });
 });
 
 router.post('/nonce', async (req, res, next) => {
@@ -220,79 +161,14 @@ router.post('/verify', async (req, res, next) => {
   } catch (e) { await client.query('rollback').catch(()=>{}); next(e); } finally { client.release(); }
 });
 
-router.post('/pin/verify', async (req,res,next)=>{
-  const client=await pool.connect();
-  try{
-    const challengeId=String(req.body?.challengeId??''); const pin=String(req.body?.pin??'');
-    if(!/^[0-9a-fA-F-]{36}$/.test(challengeId)||!PIN_PATTERN.test(pin)) throw new HttpError(400,'Enter your 4-digit PIN');
-    const row=(await query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null;account_status:string}>(`select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash,u.account_status from pin_challenges c join app_users u on u.id=c.user_id where c.id=$1 and c.used_at is null`,[challengeId])).rows[0];
-    if(!row) throw new HttpError(400,'PIN challenge is invalid or expired');
-    if(row.account_status!=='active') throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
-    if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'PIN challenge expired; reconnect your wallet');
-    if(!row.pin_hash) throw new HttpError(409,'PIN setup is required for this account');
-    const locked=(await query<{pin_locked_until:Date|null}>(`select pin_locked_until from app_users where id=$1`,[row.user_id])).rows[0]?.pin_locked_until;
-    if(locked && new Date(locked).getTime()>Date.now()) throw new HttpError(429,'PIN temporarily locked. Try again later.');
-    const valid=await verifyPin(pin,row.pin_hash);
-    if(!valid){ await query(`update app_users set pin_failed_attempts=pin_failed_attempts+1,pin_locked_until=case when pin_failed_attempts+1>=5 then now()+interval '10 minutes' else pin_locked_until end where id=$1`,[row.user_id]); throw new HttpError(401,'Incorrect PIN'); }
-    await client.query('begin');
-    const challenge=(await client.query<{id:string;user_id:string;wallet_address:string;expires_at:Date;used_at:Date|null}>(`select id,user_id,wallet_address,expires_at,used_at from pin_challenges where id=$1 for update`,[row.id])).rows[0];
-    if(!challenge||challenge.used_at) throw new HttpError(409,'PIN challenge has already been used');
-    if(new Date(challenge.expires_at).getTime()<Date.now()) throw new HttpError(400,'PIN challenge expired; reconnect your wallet');
-    const user=(await client.query<{role:string;username:string;email:string|null;display_name:string;account_status:string}>(`select role,username,email,display_name,account_status from app_users where id=$1 for update`,[row.user_id])).rows[0];
-    if(!user) throw new HttpError(404,'User not found');
-    if(user.account_status!=='active') throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
-    const consumed=(await client.query(`update pin_challenges set used_at=now() where id=$1 and used_at is null returning id`,[row.id])).rows[0];
-    if(!consumed) throw new HttpError(409,'PIN challenge has already been used');
-    await client.query(`update app_users set pin_failed_attempts=0,pin_locked_until=null where id=$1`,[row.user_id]);
-    const sessionId=uuid();
-    await client.query(`insert into user_sessions(id,user_id,wallet_address,expires_at,ip_address,user_agent) values($1,$2,$3,now()+make_interval(mins => $4),$5,$6)`,[sessionId,row.user_id,challenge.wallet_address,env.sessionTtlMinutes,req.ip,req.get('user-agent')??null]);
-    const token=await issueSession({userId:row.user_id,walletAddress:challenge.wallet_address,role:user.role,sessionId});
-    await client.query('commit');
-    res.json({token,user:{id:row.user_id,role:user.role,username:user.username,email:user.email,displayName:user.display_name,walletAddress:challenge.wallet_address}});
-  }catch(e){await client.query('rollback').catch(()=>{});next(e);}
-  finally{client.release();}
+router.post('/pin/verify', (_req,res) => {
+  res.status(410).json({ error: 'PIN sign-in is disabled. Connect and sign your wallet to access your dashboard.' });
 });
 
-router.post('/pin/setup', async (req,res,next)=>{
-  const client=await pool.connect();
-  try{
-    const challengeId=String(req.body?.challengeId??''); const pin=String(req.body?.pin??'');
-    if(!/^[0-9a-fA-F-]{36}$/.test(challengeId)||!PIN_PATTERN.test(pin)) throw new HttpError(400,'Enter a 4-digit PIN');
-    await client.query('begin');
-    const row=(await client.query<{id:string;user_id:string;wallet_address:string;expires_at:Date;pin_hash:string|null;account_status:string}>(
-      `select c.id,c.user_id,c.wallet_address,c.expires_at,u.pin_hash,u.account_status
-       from pin_challenges c
-       join app_users u on u.id=c.user_id
-       where c.id=$1 and c.used_at is null
-       for update of c,u`,
-      [challengeId]
-    )).rows[0];
-    if(!row) throw new HttpError(400,'PIN setup challenge is invalid or already used');
-    if(row.account_status!=='active') throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
-    if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'PIN setup challenge expired; reconnect your wallet');
-    if(row.pin_hash) throw new HttpError(409,'A PIN is already configured. Verify your current PIN instead.');
-    const pinHash=await hashPin(pin);
-    await client.query(
-      `update app_users set pin_hash=$1,pin_failed_attempts=0,pin_locked_until=null,updated_at=now() where id=$2`,
-      [pinHash,row.user_id]
-    );
-    await client.query(`update pin_challenges set used_at=now() where id=$1`,[row.id]);
-    const user=(await client.query<{role:string;username:string;email:string|null;display_name:string}>(
-      `select role,username,email,display_name from app_users where id=$1`,[row.user_id]
-    )).rows[0];
-    if(!user) throw new HttpError(404,'User not found');
-    const sessionId=uuid();
-    await client.query(
-      `insert into user_sessions(id,user_id,wallet_address,expires_at,ip_address,user_agent)
-       values($1,$2,$3,now()+make_interval(mins => $4),$5,$6)`,
-      [sessionId,row.user_id,row.wallet_address,env.sessionTtlMinutes,req.ip,req.get('user-agent')??null]
-    );
-    await client.query('commit');
-    const token=await issueSession({userId:row.user_id,walletAddress:row.wallet_address,role:user.role,sessionId});
-    res.json({token,user:{id:row.user_id,role:user.role,username:user.username,email:user.email,displayName:user.display_name,walletAddress:row.wallet_address}});
-  }catch(e){await client.query('rollback').catch(()=>{});next(e);}
-  finally{client.release();}
+router.post('/pin/setup', (_req,res) => {
+  res.status(410).json({ error: 'PIN setup is available only after wallet sign-in, when you request your first withdrawal.' });
 });
+
 router.post('/pin/change', requireAuth, async (req,res,next)=>{
   try{
     const pin=String(req.body?.pin??'');
@@ -351,9 +227,9 @@ router.post('/pin/reset/verify', async (req,res,next)=>{
     if(!row||row.consumed_at) throw new HttpError(400,'This recovery code is invalid or has already been used');
     if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'This recovery code has expired. Request a new code.');
     if(row.attempts>=5) throw new HttpError(429,'Too many incorrect recovery attempts. Request a new code.');
-    const supplied=createHash('sha256').update(code).digest('hex');
+    const supplied=createHash('sha256').update(code).digest();
     const expected=Buffer.from(row.otp_hash,'hex');
-    const valid=expected.length===supplied.length&&timingSafeEqual(expected,Buffer.from(supplied,'hex'));
+    const valid=expected.length===supplied.length&&timingSafeEqual(expected,supplied);
     if(!valid){
       const attempts=row.attempts+1;
       await client.query(`update pin_reset_challenges set attempts=$1,consumed_at=case when $1>=5 then now() else consumed_at end where id=$2`,[attempts,row.id]);
@@ -361,20 +237,16 @@ router.post('/pin/reset/verify', async (req,res,next)=>{
       throw new HttpError(401,'Incorrect recovery code');
     }
     if(!row.user_id) { await client.query(`update pin_reset_challenges set consumed_at=now() where id=$1`,[row.id]); await client.query('commit'); throw new HttpError(400,'We could not complete PIN recovery for this number'); }
-    const user=(await client.query<{id:string;role:string;username:string;email:string|null;display_name:string;wallet_address:string;whatsapp_number:string|null}>(
-      `select id,role,username,email,display_name,wallet_address,whatsapp_number from app_users where id=$1 for update`,[row.user_id]
+    const user=(await client.query<{id:string}>(
+      `select id from app_users where id=$1 for update`,[row.user_id]
     )).rows[0];
     if(!user) throw new HttpError(400,'We could not complete PIN recovery for this number');
     const pinHash=await hashPin(newPin);
     await client.query(`update app_users set pin_hash=$1,pin_failed_attempts=0,pin_locked_until=null,updated_at=now() where id=$2`,[pinHash,user.id]);
-    await client.query(`update user_sessions set revoked_at=now() where user_id=$1 and revoked_at is null`,[user.id]);
     await client.query(`update pin_reset_challenges set consumed_at=now() where id=$1 and consumed_at is null`,[row.id]);
-    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'pin_reset','app_user',$1,$2)`,[user.id,JSON.stringify({channel:'whatsapp'})]);
-    const sessionId=uuid();
-    await client.query(`insert into user_sessions(id,user_id,wallet_address,expires_at,ip_address,user_agent) values($1,$2,$3,now()+make_interval(mins => $4),$5,$6)`,[sessionId,user.id,user.wallet_address,env.sessionTtlMinutes,req.ip,req.get('user-agent')??null]);
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'pin_reset','app_user',$1,$2)`,[user.id,JSON.stringify({channel:'whatsapp',purpose:'withdrawal_pin_only'})]);
     await client.query('commit');
-    const token=await issueSession({userId:user.id,walletAddress:user.wallet_address,role:user.role,sessionId});
-    res.json({token,user:{id:user.id,role:user.role,username:user.username,email:user.email,displayName:user.display_name,walletAddress:user.wallet_address}});
+    res.json({updated:true,purpose:'withdrawal_pin'});
   }catch(e){await client.query('rollback').catch(()=>{});next(e);}
   finally{client.release();}
 });

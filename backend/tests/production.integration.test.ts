@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Server } from 'node:http';
 import { issueSession } from '../src/services/jwt.js';
 import { adminLogin, hashAdminPassword } from '../src/services/admin-auth.js';
-import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { privateKeyToAccount } from 'viem/accounts';
 
 const integrationEnvironmentReady = Boolean(process.env.DATABASE_URL && process.env.JWT_SECRET);
@@ -224,84 +224,69 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
-  it('accepts registration when WhatsApp is omitted and saves a one-time wallet handoff', async () => {
-    const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
-    const username = `ci_reg_${suffix}`;
-    const email = `ci-registration-${suffix}@example.test`;
-    const registrationPrivateKey = `0x${'3'.repeat(64)}` as `0x${string}`;
-    const registrationWallet = privateKeyToAccount(registrationPrivateKey).address;
-    let registrationId = '';
+  it('retires mandatory registration and directs members to wallet-first account creation', async () => {
+    const response = await request('/api/auth/register/request', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    expect(response.status).toBe(410);
+    expect((await response.json() as { error:string }).error).toMatch(/connect and sign your wallet/i);
+  });
 
+  it('does not allow PIN challenges to create member login sessions', async () => {
+    const before = await database.pool.query<{count:number}>(
+      'select count(*)::int as count from user_sessions where user_id=$1', [userId]
+    );
+    const verify = await request('/api/auth/pin/verify', {
+      method:'POST',
+      headers:{'content-type':'application/json'},
+      body:JSON.stringify({challengeId:randomUUID(),pin:'4826'})
+    });
+    const setup = await request('/api/auth/pin/setup', {
+      method:'POST',
+      headers:{'content-type':'application/json'},
+      body:JSON.stringify({challengeId:randomUUID(),pin:'4826'})
+    });
+    expect(verify.status).toBe(410);
+    expect(setup.status).toBe(410);
+    const after = await database.pool.query<{count:number}>(
+      'select count(*)::int as count from user_sessions where user_id=$1', [userId]
+    );
+    expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+  });
+
+  it('resets only the withdrawal PIN and never creates or revokes a wallet session', async () => {
+    const challengeId = randomUUID();
+    const recoveryCode = '246810';
+    const otpHash = createHash('sha256').update(recoveryCode).digest('hex');
+    const before = await database.pool.query<{count:number}>(
+      'select count(*)::int as count from user_sessions where user_id=$1 and revoked_at is null', [userId]
+    );
+    await database.pool.query(
+      `insert into pin_reset_challenges(id,user_id,whatsapp_number,otp_hash,expires_at)
+       values($1,$2,'+15555550123',$3,now()+interval '10 minutes')`,
+      [challengeId,userId,otpHash]
+    );
     try {
-      const response = await request('/api/auth/register/request', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          username,
-          email,
-          displayName: `CI Registration ${suffix}`,
-          pin: '4826',
-          whatsappNumber: null,
-          whatsappUpdatesEnabled: false
-        })
+      const response = await request('/api/auth/pin/reset/verify', {
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({challengeId,code:recoveryCode,newPin:'5731'})
       });
-
-      expect(response.status).toBe(202);
-      const data = await response.json() as { registrationId: string; walletHandoffToken: string; email: string };
-      expect(data.email).toBe(email);
-      expect(data.registrationId).toMatch(/^[0-9a-f-]{36}$/i);
-      expect(data.walletHandoffToken.length).toBeGreaterThan(20);
-      registrationId = data.registrationId;
-
-      const pending = await database.pool.query<{
-        username: string;
-        email: string;
-        whatsapp_number: string | null;
-        whatsapp_updates_enabled: boolean;
-        pin_hash: string | null;
-        wallet_handoff_token_hash: string | null;
-      }>(
-        `select username,email,whatsapp_number,whatsapp_updates_enabled,pin_hash,wallet_handoff_token_hash
-         from pending_registrations where id=$1`,
-        [registrationId]
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({updated:true,purpose:'withdrawal_pin'});
+      const after = await database.pool.query<{count:number}>(
+        'select count(*)::int as count from user_sessions where user_id=$1 and revoked_at is null', [userId]
       );
-      expect(pending.rows).toHaveLength(1);
-      expect(pending.rows[0]).toMatchObject({
-        username,
-        email,
-        whatsapp_number: null,
-        whatsapp_updates_enabled: false
-      });
-      expect(pending.rows[0]?.pin_hash).toMatch(/^scrypt\$/);
-      expect(pending.rows[0]?.wallet_handoff_token_hash).not.toBe(data.walletHandoffToken);
-      const pendingStatus = await database.pool.query<{verified_at:Date|null}>(
-        'select verified_at from pending_registrations where id=$1',[registrationId]
+      expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+      const savedPin = await database.pool.query<{pin_hash:string|null}>(
+        'select pin_hash from app_users where id=$1', [userId]
       );
-      expect(pendingStatus.rows[0]?.verified_at).toBeNull();
-
-      const completed = await signedWalletVerification(registrationWallet, registrationPrivateKey, data.walletHandoffToken);
-      expect(completed.status).toBe(200);
-      const completedData = await completed.json() as { token?: string; user?: { username: string; walletAddress: string } };
-      expect(completedData.token).toBeTruthy();
-      expect(completedData.user?.username).toBe(username);
-      expect(completedData.user?.walletAddress.toLowerCase()).toBe(registrationWallet.toLowerCase());
-
-      const memberSession = await request('/api/me', { headers: { authorization: 'Bearer ' + completedData.token } });
-      expect(memberSession.status).toBe(200);
-      const memberData = await memberSession.json() as { user: { username: string } };
-      expect(memberData.user.username).toBe(username);
+      expect(savedPin.rows[0]?.pin_hash).toMatch(/^scrypt\$/);
     } finally {
-      const createdUser = await database.pool.query<{id:string}>(
-        'select id from app_users where lower(wallet_address)=lower($1)',[registrationWallet]
-      );
-      if(createdUser.rows[0]){
-        await database.pool.query('delete from user_sessions where user_id=$1',[createdUser.rows[0].id]);
-        await database.pool.query('delete from app_users where id=$1',[createdUser.rows[0].id]);
-      }
-      await database.pool.query('delete from auth_nonces where lower(address)=lower($1)',[registrationWallet]);
-      if (registrationId) {
-        await database.pool.query('delete from pending_registrations where id=$1', [registrationId]);
-      }
+      await database.pool.query('delete from pin_reset_challenges where id=$1',[challengeId]);
+      await database.pool.query('update app_users set pin_hash=null where id=$1',[userId]);
     }
   });
 
