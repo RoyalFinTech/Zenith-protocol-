@@ -83,7 +83,8 @@ assert.doesNotMatch(html, /const address=prompt\("Destination BNB Smart Chain ad
 assert.match(html, /action==="package-preview"/);
 assert.match(html, /src="\/zenit-financial-workspace\.svg"/);
 assert.match(html, /badge-mark[^>]*><img src="\/zenit-logo\.png/);
-assert.match(html, /id="restartPinLogin"/);
+assert.match(html, /window\.zenitOpenReturningLogin=openReturningLogin/);
+assert.match(html, /function openReturningLogin\(\)[\s\S]*?classList\.remove\("hidden-screen"\)/);
 assert.doesNotMatch(html, /VERIFY PIN & OPEN DASHBOARD|CREATE PIN & OPEN DASHBOARD/);
 assert.doesNotMatch(html, /zenit:pin-required|loginPinSubmit|forgotPinDuringChallenge/);
 assert.match(html, /Your wallet is your member identity/);
