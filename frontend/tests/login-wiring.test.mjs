@@ -9,7 +9,7 @@ const dashboardCss=readFileSync(resolve(process.cwd(),'src/dashboard-experience.
 assert.ok(html.includes('<div class="splash-logo"><img src="/zenit-logo.png'));
 assert.match(html,/id="onboarding"/);
 assert.match(html,/id="registrationScreen"/);
-assert.match(html,/WELCOME TO ZENIT PROTOCOL/);
+assert.match(html,/WELCOME · CONNECT WALLET/);
 assert.match(html,/Connect your BNB Smart Chain wallet to create your secure ZENIT account/);
 assert.match(html,/id="onboardNext">CONNECT WALLET/);
 assert.match(html,/id="onboardPager"[^>]*style="display:none"/);
