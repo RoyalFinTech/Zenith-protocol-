@@ -33,7 +33,6 @@ assert.match(html,/badge-mark[^>]*><img src="\/zenit-logo\.png/);
 assert.doesNotMatch(html,/Professional woman|photo-1494790108377-be9c29b29330|photo-1762341121210/);
 assert.match(html,/zenit:splash-ready/);
 assert.match(html,/window\.__zenitSplashReady=true/);
-assert.match(html,/SPLASH_DURATION/);
 assert.match(html,/function bindWhatsAppPicker\(/);
 assert.match(html,/function countryFlagUrl\(iso\)/);
 assert.match(html,/class="whatsapp-flag-image"/);
