@@ -115,6 +115,7 @@
     .page-dot { width: 28px; height: 3px; border: 0; background: #3a3d40; } .page-dot.active { background: var(--gold-bright); }
 
     /* Referral + profile enhancements */
+    .welcome-referral-note { margin:16px 0 0; padding:12px 14px; border:1px solid rgba(240,207,114,.28); border-radius:10px; background:rgba(202,166,82,.07); color:#e8d7a0; font-size:11px; line-height:1.65; overflow-wrap:anywhere; }
     .referral-card { position:relative; overflow:hidden; border:1px solid rgba(202,166,82,.22); background:linear-gradient(135deg,rgba(202,166,82,.09),rgba(18,20,23,.96) 48%,rgba(123,184,255,.05)); }
     .referral-card::after { content:""; position:absolute; width:180px; height:180px; right:-70px; top:-90px; border-radius:50%; border:1px solid rgba(240,207,114,.12); box-shadow:0 0 70px rgba(202,166,82,.08); pointer-events:none; }
     .referral-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
@@ -1098,6 +1099,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       <h1 id="onboardTitle">A connected decentralized ecosystem on BNB Smart Chain.</h1>
       <p id="onboardText">Explore Zenit's transparent network architecture and matrix structure.</p>
       <div class="wallet-approval-pending" role="status">When your wallet opens, approve one ZENIT ownership signature. That confirms wallet control and takes you straight to your dashboard. No registration form or login PIN is required.</div>
+      <div id="welcomeReferral" class="welcome-referral-note hidden" aria-live="polite"></div>
       <div class="onboard-points" id="onboardPoints"><div class="onboard-point"><span class="check">✓</span>Structural network visualization</div><div class="onboard-point"><span class="check">✓</span>Institutional-grade production interface</div></div>
       <div class="onboard-actions"><button class="btn primary" id="onboardNext">CONNECT WALLET <span>→</span></button><button class="btn ghost" id="onboardSkip" style="display:none" aria-hidden="true" tabindex="-1">EXPLORE WORKSPACE</button></div>
        <div class="onboard-existing" style="display:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)">
@@ -1107,6 +1109,21 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       <div class="onboard-pager" id="onboardPager" aria-label="Onboarding steps" style="display:none"><button class="page-dot active" aria-label="Step 1"></button><button class="page-dot" aria-label="Step 2"></button><button class="page-dot" aria-label="Step 3"></button><button class="page-dot" aria-label="Step 4"></button></div>
     </div>
   </section>
+
+  <script id="zenitWelcomeReferralPreview">
+    (() => {
+      try {
+        const pathMatch = window.location.pathname.match(/^\\/r\\/([A-F0-9]{12})\\/?$/i);
+        const code = (new URLSearchParams(window.location.search).get("ref") || pathMatch?.[1] || localStorage.getItem("zenitPendingReferral") || "").trim().toUpperCase();
+        if (!/^[A-F0-9]{12}$/.test(code)) return;
+        const note = document.getElementById("welcomeReferral");
+        if (!note) return;
+        const referralUrl = new URL("/r/" + code, window.location.origin).toString();
+        note.textContent = "Referral invitation detected: " + referralUrl + ". It will be applied automatically when you connect your wallet.";
+        note.classList.remove("hidden");
+      } catch (_) {}
+    })();
+  </script>
 
   <script id="zenitOnboardingBootstrap">
     /* Independent onboarding controls: keeps the four-step flow clickable even if a later app module fails. */
