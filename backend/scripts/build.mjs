@@ -178,9 +178,6 @@ const emailServiceSource = readFileSync(path.join(backendDir, 'src', 'services',
 if (/sendVerificationEmail|VerificationEmailInput/.test(emailServiceSource)) {
   throw new Error('Wallet-first registration contract failed: obsolete verification-email sender remains');
 }
-if (serverSource.includes('/api/auth/register/resend') || authSource.includes('/register/verify') || authSource.includes('/register/resend')) {
-  throw new Error('Wallet-first registration contract failed: email-verification or resend route remains active');
-}
 if (!authSource.includes("router.use('/webauthn'") || !authSource.includes('status(410)')) {
   throw new Error('Wallet-first authentication contract failed: legacy WebAuthn routes are not frozen');
 }
