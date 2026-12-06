@@ -38,7 +38,7 @@ assert.match(html,/function countryFlagUrl\(iso\)/);
 assert.match(html,/class="whatsapp-flag-image"/);
 assert.match(html,/https:\/\/flagcdn\.com\/w40\/pk\.png/);
 assert.match(html,/\.modal-backdrop \{ position: fixed; z-index: 110;/);
-assert.match(html,/@media \\(max-width:\\s*820px\\)[\\s\\S]*?\\.onboard-art \\{\\s*display:flex;/);
+assert.match(html,/@media \(max-width:\s*820px\)[\s\S]*?\.onboard-art \{\s*display:flex;/);
 assert.match(walletBridge,/const modalOpenResult = kit\.open\(\)/);
 assert.doesNotMatch(walletBridge,/await kit\.open\(\)/);
 assert.match(walletBridge,/reconcileAppKitAccount\(address\)/);
