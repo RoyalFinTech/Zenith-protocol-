@@ -6,7 +6,7 @@ const html=readFileSync(resolve(process.cwd(),'index.html'),'utf8');
 const walletBridge=readFileSync(resolve(process.cwd(),'src/wallet-bridge.ts'),'utf8');
 const dashboardCss=readFileSync(resolve(process.cwd(),'src/dashboard-experience.css'),'utf8');
 
-assert.match(html,/<div class="splash-logo"><img src="\\/zenit-logo\\.png/);
+assert.ok(html.includes('<div class="splash-logo"><img src="/zenit-logo.png'));
 assert.match(html,/id="onboarding"/);
 assert.match(html,/id="registrationScreen"/);
 assert.match(html,/WELCOME TO ZENIT PROTOCOL/);
