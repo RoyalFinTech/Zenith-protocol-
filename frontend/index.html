@@ -1497,7 +1497,7 @@ async function loadBackendState(token){
     }
     function dashHowMarkup(){
       const e=appState.economics,pct=v=>Number.isFinite(Number(v))?Number(v).toFixed(0)+"%":"—";
-      const steps=[["01","Register","Create your member identity and secure your account with a four-digit PIN."],["02","Connect wallet","Authenticate using your BNB Smart Chain wallet."],["03","Choose package","Starter creates one position; Growth and Elite upgrade it."],["04","Settlement","A confirmed purchase follows the backend settlement snapshot."]];
+      const steps=[["01","Connect wallet","Your wallet is your member identity. Sign one secure challenge to open your dashboard."],["02","Choose package","Starter creates one position; Growth and Elite upgrade it."],["03","Referral network","Your invitation is linked to your wallet when a new member joins."],["04","Settlement","A confirmed purchase follows the backend settlement snapshot."]];
       return '<section class="dash-how"><div class="dash-section-head"><div><div class="eyebrow">HOW ZENIT WORKS</div><h2>See the journey before you take the action.</h2></div><span class="pill blue">STRUCTURAL GUIDE</span></div><div class="dash-how-line"></div><div class="dash-how-grid">'+steps.map(s=>'<article class="dash-how-card"><div class="dash-how-number">'+s[0]+'</div><div class="dash-how-title">'+s[1]+'</div><p>'+s[2]+'</p></article>').join("")+'</div><div class="dash-econ-mini"><span>Direct '+pct(e.directPercent)+'</span><span>Matrix '+pct(e.matrixPercent)+'</span><span>Platform admin '+pct(e.adminPercent)+'</span><small>Shown from the current backend package catalog.</small></div></section>';
     }
     function dashMatrixMarkup(){
@@ -1776,97 +1776,6 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
 
     async function consumeNotificationLink(token){const id=new URLSearchParams(location.search).get("notification");if(!id||!token)return;try{await backendFetch("/api/me/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH",headers:{Authorization:`Bearer ${token}`}});await loadNotifications(token);}catch(_){}history.replaceState({},document.title,location.pathname+location.hash);}
 window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("zenitRegistrationVerified","1"); startApp(); if($("#connectReturningWallet"))$("#modalBackdrop")?.classList.remove("open","returning-auth-open"); const token=localStorage.getItem("zenitToken"); if(token){await loadPushState(token,{sync:true});await consumeNotificationLink(token);} });
-    async function completePinLogin(challengeId,pin,setup=false){
-      const endpoint=setup?"/api/auth/pin/setup":"/api/auth/pin/verify";
-      const response=await fetch(`${backendBase()}${endpoint}`,{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({challengeId,pin})});
-      const data=await response.json().catch(()=>({}));
-      if(!response.ok||!data.token)throw new Error(data.error||"PIN authentication failed");
-      localStorage.setItem("zenitToken",data.token);
-      localStorage.removeItem("zenitPinChallenge");
-      localStorage.removeItem("zenitPinChallengeSetup");
-      localStorage.removeItem("zenitPinChallengeAddress");
-      localStorage.removeItem("zenitPinChallengeExpiresAt");
-      localStorage.removeItem("zenitWalletHandoffIssuedAt");
-      localStorage.removeItem("zenitRegistrationVerified");
-      localStorage.removeItem("zenitAuthMode");
-      // The server has accepted the PIN and issued a session. Reveal the member
-      // workspace immediately; backend hydration must never gate dashboard visibility.
-      window.startApp?.();
-      window.zenitSetWallet?.(true,data.user?.walletAddress||"");
-      try { await window.zenitLoadBackend?.(data.token); }
-      catch(error) { console.error("Dashboard data hydration failed after PIN verification",error); }
-      document.getElementById("modalBackdrop")?.classList.remove("open","returning-auth-open");
-      window.dispatchEvent(new CustomEvent("zenit:authenticated",{detail:data.user}));
-    }
-    window.addEventListener("zenit:pin-required",e=>{
-      const detail=e.detail||{};
-      if(!detail.challengeId)return;
-      if(detail.expiresAt){localStorage.setItem("zenitPinChallengeExpiresAt",String(new Date(detail.expiresAt).getTime()||Number(detail.expiresAt)||0));}
-      if(document.getElementById("loginPin") && localStorage.getItem("zenitPinChallenge")===detail.challengeId){
-         // The wallet selector can close the backdrop while preserving the existing
-         // PIN form. A duplicate challenge event must restore visibility, not return
-         // with the form stranded behind a closed modal (blank screen after QR return).
-         document.getElementById("onboarding")?.classList.add("hidden-screen");
-         document.getElementById("registrationScreen")?.classList.add("hidden-screen");
-         document.getElementById("modalBackdrop")?.classList.add("returning-auth-open","open");
-         setTimeout(()=>document.getElementById("loginPin")?.focus(),30);
-         return;
-       }
-      localStorage.setItem("zenitPinChallenge",detail.challengeId);
-      localStorage.setItem("zenitPinChallengeSetup",detail.setup?"1":"0");
-      if(detail.address)localStorage.setItem("zenitPinChallengeAddress",detail.address);
-      const setup=!!detail.setup;
-      const title=setup?"Set your account PIN":"Welcome back";
-      const description=setup
-        ?"Create a 4-digit PIN for this account. This PIN will be required each time you sign in."
-        :"Your wallet is verified. Enter your 4-digit security PIN to open your ZENIT dashboard.";
-      const action=setup?"CREATE PIN & OPEN DASHBOARD →":"VERIFY PIN & OPEN DASHBOARD →";
-      const connectedAddress=/^0x[a-fA-F0-9]{40}$/.test(String(detail.address||""))?String(detail.address):"";
-      const walletIdentity=connectedAddress?'<div class="returning-auth-wallet is-connected" id="verifiedWalletIdentity"><span class="returning-auth-wallet-mark" aria-hidden="true">◈</span><div class="returning-auth-wallet-copy"><strong><i class="returning-auth-active-dot" aria-hidden="true"></i> WALLET VERIFIED</strong><small class="mono returning-auth-wallet-address">'+connectedAddress.slice(0,8)+'…'+connectedAddress.slice(-4)+'</small></div></div>':"";
-      document.getElementById("modalBackdrop")?.classList.add("returning-auth-open");
-      openModal('<div class="returning-auth-page"><section class="returning-auth-panel"><header class="returning-auth-brand"><img src="/zenit-logo.png" alt="ZENIT Protocol logo"><div><strong>ZENIT <span>PROTOCOL</span></strong><small><a class="royalfintech-link" href="https://royalfintechwebsite.onrender.com/" target="_blank" rel="noopener noreferrer">POWERED BY ROYAL FINTECH ↗</a></small></div></header><div class="returning-auth-eyebrow">'+(setup?"NEW MEMBER · PIN SETUP":"RETURNING MEMBER · PIN VERIFICATION")+'</div><h1 class="returning-auth-title">'+title+'.</h1><p class="returning-auth-copy">'+description+'</p>'+walletIdentity+'<div class="returning-auth-pin"><label for="loginPin">4-DIGIT SECURITY PIN</label><input class="field mono" id="loginPin" type="password" inputmode="numeric" autocomplete="'+(setup?"new-password":"current-password")+'" maxlength="4" pattern="[0-9]{4}" placeholder="••••" aria-describedby="pinLoginDescription" data-autofocus required></div><p class="returning-auth-note" id="pinLoginDescription">Wallet ownership is verified. Dashboard access is released only after your PIN is accepted.</p><button class="returning-auth-action" type="button" id="loginPinSubmit">'+action+'</button>'+(setup?'':'<button class="returning-auth-link" type="button" id="forgotPinDuringChallenge">FORGOT YOUR PIN? GET ACCESS HELP</button>')+'<button class="returning-auth-link" type="button" id="restartPinLogin">RESTART WALLET VERIFICATION</button><footer class="returning-auth-footer">ZENIT PROTOCOL · <a class="royalfintech-link" href="https://royalfintechwebsite.onrender.com/" target="_blank" rel="noopener noreferrer">POWERED BY ROYAL FINTECH ↗</a></footer></section></div>');
-      const input=document.getElementById("loginPin"); const button=document.getElementById("loginPinSubmit");
-      const submit=async()=>{
-        const pin=(input?.value||"").trim();
-        if(!/^\d{4}$/.test(pin)){toast("PIN required","Enter your 4-digit security PIN to continue.","warning");input?.focus();return;}
-        if(button){button.disabled=true;button.textContent="VERIFYING PIN…";}
-        try{await completePinLogin(detail.challengeId,pin,setup);}
-        catch(error){
-          const message=error?.message||String(error);
-          if(/PIN challenge (?:is )?(?:invalid or )?expired|PIN setup challenge expired/i.test(message)){
-            localStorage.removeItem("zenitPinChallenge");
-            localStorage.removeItem("zenitPinChallengeSetup");
-            localStorage.removeItem("zenitPinChallengeAddress");
-            localStorage.removeItem("zenitPinChallengeExpiresAt");
-            window.zenitResetPinChallenge?.();
-            document.getElementById("modalBackdrop")?.classList.remove("open","returning-auth-open");
-            openReturningLogin();
-            toast("Wallet verification expired","Your PIN was not rejected. Verify your registered wallet again to receive a fresh PIN challenge.","warning");
-            return;
-          }
-          if(button){button.disabled=false;button.textContent=action;}
-          toast("PIN login failed",message,"error");input?.focus();
-        }
-      };
-      button?.addEventListener("click",submit);
-      input?.addEventListener("keydown",ev=>{if(ev.key==="Enter")submit();});
-      document.getElementById("forgotPinDuringChallenge")?.addEventListener("click",()=>openPinRecoveryModal(()=>window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail}))));
-      document.getElementById("restartPinLogin")?.addEventListener("click",async()=>{
-        localStorage.removeItem("zenitPinChallenge");
-        localStorage.removeItem("zenitPinChallengeSetup");
-        localStorage.removeItem("zenitPinChallengeAddress");
-        localStorage.removeItem("zenitPinChallengeExpiresAt");
-        window.zenitResetPinChallenge?.();
-        const backdrop=document.getElementById("modalBackdrop");
-        backdrop?.classList.remove("open","returning-auth-open");
-        const login=window.zenitOpenWallet;
-        if(typeof login!=="function"){openReturningLogin();toast("Wallet login is loading","Wait a moment, then verify your registered wallet again.","warning");return;}
-        try{await login(()=>{document.getElementById("onboarding")?.classList.add("hidden-screen");document.getElementById("registrationScreen")?.classList.add("hidden-screen");backdrop?.classList.remove("open","returning-auth-open");});}
-        catch(error){openReturningLogin();toast("Wallet verification failed",error?.message||String(error),"error");}
-      });
-      setTimeout(()=>input?.focus(),30);
-    });
-
     function showRegistration(){
       $("#splash").classList.add("done");$("#onboarding").classList.add("hidden-screen");$("#registrationScreen").classList.remove("hidden-screen");$("#appShell").classList.add("hidden");
       $("#registrationTitle").textContent="Create your member identity";
