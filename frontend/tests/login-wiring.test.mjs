@@ -17,7 +17,7 @@ assert.match(html,/id="registrationScreen"/);
 assert.match(html,/async function handleSplashReady/);
 assert.match(html,/Wallet-first entry: registration handoffs and login PIN challenges are retired/);
 assert.match(html,/localStorage\.removeItem\(key\)/);
-assert.doesNotMatch(html,/VERIFY WALLET & CONTINUE TO PIN|CREATE PIN & OPEN DASHBOARD|VERIFY PIN & OPEN DASHBOARD/);
+assert.doesNotMatch(walletBridge,/zenit:pin-required/);
 assert.match(html,/id="appShell"/);
 assert.match(walletBridge,/referralCode: localStorage\.getItem\('zenitPendingReferral'\)/);
 assert.match(walletBridge,/localStorage\.setItem\('zenitKnownMember', '1'\)/);
