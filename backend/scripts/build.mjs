@@ -120,7 +120,7 @@ const walletFirstAuthContract = [
 for (const fragment of walletFirstAuthContract) {
   if (!authSource.includes(fragment)) throw new Error(`Wallet-first auth contract failed: missing ${fragment}`);
 }
-if (!indexHtml.includes('WELCOME TO ZENIT PROTOCOL') || !indexHtml.includes('Connect your BNB Smart Chain wallet')) {
+if (!indexHtml.includes('WELCOME · CONNECT WALLET') || !indexHtml.includes('Connect your BNB Smart Chain wallet')) {
   throw new Error('Wallet-first welcome contract failed: the single welcome/connect-wallet screen is missing');
 }
 if (!walletBridgeSource.includes("referralCode: localStorage.getItem('zenitPendingReferral')")) {
