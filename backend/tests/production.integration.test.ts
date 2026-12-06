@@ -595,7 +595,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(Number(reservedAfterData.earnings.reserved)-Number(reservedBeforeData.earnings.reserved)).toBeCloseTo(0.75,8);
       const doubleSpendAttempt=await request('/api/transactions/withdrawals',{
         method:'POST',headers:{...authorization,'content-type':'application/json'},
-        body:JSON.stringify({amount:'4.5',address:testAddress})
+        body:JSON.stringify({amount:'5.5',address:testAddress})
       });
       expect(doubleSpendAttempt.status).toBe(409);
       const processing=await request(`/api/admin-portal/withdrawals/${reservedWithdrawal.rows[0]!.id}/status`,{
