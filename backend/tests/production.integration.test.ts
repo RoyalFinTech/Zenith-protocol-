@@ -378,7 +378,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(data.user?.walletAddress.toLowerCase()).toBe(unknownWallet.address.toLowerCase());
       const member = await database.pool.query<{id:string;display_name:string|null;referral_code:string}>(`select id,display_name,referral_code from app_users where lower(wallet_address)=lower($1)`, [unknownWallet.address]);
       expect(member.rows).toHaveLength(1);
-      expect(member.rows[0]?.display_name).toContain(unknownWallet.address.slice(0,6));
+      expect(member.rows[0]?.display_name).toBeNull();
       expect(member.rows[0]?.referral_code).toMatch(/^[A-F0-9]{12}$/);
       const attribution = await database.pool.query<{referrer_user_id:string;referral_code:string}>(`select referrer_user_id,referral_code from member_referrals where referred_user_id=$1`, [member.rows[0]!.id]);
       expect(attribution.rows).toMatchObject([{referrer_user_id:userId,referral_code:'C1C1AABBEE01'}]);
