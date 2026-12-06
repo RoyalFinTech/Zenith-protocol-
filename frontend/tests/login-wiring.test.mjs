@@ -42,6 +42,10 @@ assert.match(html,/@media \(max-width:\s*820px\)[\s\S]*?\.onboard-art \{\s*displ
 assert.match(walletBridge,/const modalOpenResult = kit\.open\(\)/);
 assert.doesNotMatch(walletBridge,/await kit\.open\(\)/);
 assert.match(walletBridge,/reconcileAppKitAccount\(address\)/);
+assert.ok(html.includes('if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)'), 'Withdrawal amount validation must accept ordinary decimal numbers');
+assert.ok(html.includes('if(!/^\\d{4}$/.test(pin)||pin!==confirmation)'), 'First-withdrawal PIN setup must accept exactly four digits');
+assert.match(html,/RESET WITHDRAWAL PIN/);
+assert.match(html,/PIN is used only to authorize withdrawals/);
 assert.match(walletBridge,/connectorIsReady\(account\)/);
 assert.match(walletBridge,/Date\.now\(\) \+ 30000/);
 assert.match(walletBridge,/zenit:wallet-ready/);
