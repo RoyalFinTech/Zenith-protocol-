@@ -289,7 +289,7 @@ async function authenticate(address: `0x${string}`) {
   const verifyR = await withTimeout(fetch(`${base}/api/auth/verify`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined })
+    body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined, referralCode: localStorage.getItem('zenitPendingReferral') || undefined })
   }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
   const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string; pinRequired?: boolean; pinSetupRequired?: boolean; challengeId?: string; expiresAt?: string | number }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
   // Returning members receive a PIN challenge without an application token.
@@ -311,6 +311,7 @@ async function authenticate(address: `0x${string}`) {
   localStorage.removeItem('zenitWalletHandoffToken');
   localStorage.removeItem('zenitWalletHandoffIssuedAt');
   localStorage.removeItem('zenitRegistrationVerified');
+  localStorage.removeItem('zenitPendingReferral');
   localStorage.removeItem('zenitAuthMode');
 
   const bindR = await withTimeout(fetch(`${base}/api/wallets/bind`, {
