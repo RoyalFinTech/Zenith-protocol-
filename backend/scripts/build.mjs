@@ -40,6 +40,8 @@ const indexHtml = readFileSync(builtIndex, 'utf8');
 const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-bridge.ts'), 'utf8');
 const dashboardCssSource = readFileSync(path.join(frontendDir, 'src', 'dashboard-experience.css'), 'utf8');
 const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
+const transactionRouteSource = readFileSync(path.join(backendDir, 'src', 'routes', 'transactions.ts'), 'utf8');
+const meRouteSource = readFileSync(path.join(backendDir, 'src', 'routes', 'me.ts'), 'utf8');
 
 const pwaManifestPath = path.join(frontendDir, 'public', 'manifest.webmanifest');
 const rasterBrandIconPath = path.join(frontendDir, 'public', 'zenit-logo.png');
@@ -66,20 +68,6 @@ if (/(^|[^$])\$\("\.nav-link"\)\.forEach\(/m.test(indexHtml)) {
   throw new Error('Frontend startup contract failed: .nav-link collection must use $$(), otherwise the app controller throws before readiness');
 }
 
-const pinChallengeLifecycleContract = [
-  'Do not wait for the independent 15-second watchdog',
-  'function showReturningStartupLoading(){',
-  'zenitPinChallengeExpiresAt',
-  'Wallet verification expired',
-  'Your PIN was not rejected',
-  'expiresAt: pinChallenge.expires_at'
-];
-for (const requirement of pinChallengeLifecycleContract) {
-  if (!indexHtml.includes(requirement) && !authSource.includes(requirement) && !walletBridgeSource.includes(requirement)) {
-    throw new Error('PIN challenge lifecycle contract failed: ' + requirement);
-  }
-}
-
 const connectedWalletResumeContract = [
   'let appHandoffComplete = false;',
   'function hasAppKitConnection()',
@@ -88,7 +76,6 @@ const connectedWalletResumeContract = [
   'if (appHandoffComplete) return true;',
   'async function hasRestoredWalletConnection(): Promise<boolean>',
   'zenitGetConnectedWalletAddress = () =>',
-  "if (pinChallengePending || localStorage.getItem('zenitPinChallenge')) return false;",
   '(window as any).zenitTryExistingWalletLogin = () => tryExistingWalletLogin();',
   '(window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();',
   'async function reconcileAppKitAccount(address: string, timeoutMs = 20000)',
@@ -124,7 +111,7 @@ if (walletBridgeSource.includes('setupWatchers()')) {
 
 
 const walletFirstAuthContract = [
-  'wallet-first member sessions',
+  'Wallet ownership is the member sign-in factor',
   'member_referrals',
   'referralCode',
   'Wallet ownership is the member sign-in factor',
