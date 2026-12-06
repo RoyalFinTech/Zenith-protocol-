@@ -350,7 +350,7 @@ console.log(`Frontend bundled into ${path.relative(repoDir, bundledFrontendDir)}
 
 const returningMemberRecoveryContract = [
   'const returningMember = (() => {',
-  'localStorage.getItem("zenitAuthMode") === "existing" || !!localStorage.getItem("zenitPinChallenge")',
+  'localStorage.getItem("zenitAuthMode") === "existing" || localStorage.getItem("zenitKnownMember") === "1" || !!localStorage.getItem("zenitPinChallenge")',
   'onboarding?.classList.add("hidden-screen")',
   'id="returningWalletActiveDot"',
   'id="returningWalletAddress"',
