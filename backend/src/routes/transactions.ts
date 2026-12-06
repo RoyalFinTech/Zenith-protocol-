@@ -4,8 +4,69 @@ import { requireAuth } from '../middleware/auth.js';
 import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
-const router=Router(); router.use(requireAuth);
+import { scryptSync, timingSafeEqual } from 'node:crypto';
+
+const router=Router();
+router.use(requireAuth);
+
+function verifyTransactionPin(pin:string,encoded:string){
+  const parts=encoded.split('$');
+  if(parts.length!==3||parts[0]!=='scrypt'||!parts[1]||!parts[2])return false;
+  const expected=Buffer.from(parts[2],'hex');
+  const actual=scryptSync(pin,parts[1],64);
+  return expected.length===actual.length&&timingSafeEqual(expected,actual);
+}
+
 router.get('/',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,50,200); const r=await query(`select id,occurred_at,type,program_code,amount,asset,status,reference,tx_hash,description from ledger_transactions where user_id=$1 order by occurred_at desc limit $2`,[req.auth!.userId,limit]);res.json({transactions:r.rows});}catch(e){next(e)}});
-router.get('/withdrawals',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where user_id=$1 order by created_at desc limit $2`,[req.auth!.userId,limit]);res.json({withdrawals:r.rows});}catch(e){next(e)}});router.get('/withdrawals/:id',async(req,res,next)=>{try{const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where id=$1 and user_id=$2`,[req.params.id,req.auth!.userId]);if(!r.rowCount)throw new HttpError(404,'Withdrawal not found');res.json({withdrawal:r.rows[0]});}catch(e){next(e)}});
-router.post('/withdrawals',async(req,res,next)=>{try{const amount=String(req.body?.amount??'').trim();const address=String(req.body?.address??'').trim();if(!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0)throw new HttpError(400,'Valid positive amount required'); if(!/^0x[a-fA-F0-9]{40}$/.test(address))throw new HttpError(400,'Valid EVM destination address required'); const client=await pool.connect(); try { await client.query('begin'); await client.query(`select id from app_users where id=$1 for update`,[req.auth!.userId]); const activeMembership = await client.query(`select 1 from matrix_memberships where user_id=$1 and status='active' limit 1`,[req.auth!.userId]); if (!activeMembership.rowCount) throw new HttpError(409,'An active matrix membership is required before requesting a withdrawal'); const asset=env.primaryAsset; const balance=await client.query<{available:string}>(`select (coalesce(sum(case when type='earned' and status='completed' then amount else 0 end),0)-coalesce(sum(case when type='withdrawal' and status in ('pending','approved','processing','completed') then amount else 0 end),0))::text as available from ledger_transactions where user_id=$1 and asset=$2`,[req.auth!.userId,asset]); const available=balance.rows[0]?.available??'0'; const sufficient=(await client.query<{ok:boolean}>(`select $1::numeric >= $2::numeric as ok`,[available,amount])).rows[0]?.ok; if(!sufficient) throw new HttpError(409,'Insufficient available balance'); const r=await client.query(`insert into withdrawal_requests(user_id,amount,asset,destination_address,status) values($1,$2,$3,$4,'pending') returning id,amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amount,asset,address]); await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address})]); await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset})]); const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`); await client.query('commit'); if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));} res.status(201).json({withdrawal:r.rows[0]}); } catch (e) { await client.query('rollback').catch(()=>{}); throw e; } finally { client.release(); }}catch(e){next(e)}});
+router.get('/withdrawals',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where user_id=$1 order by created_at desc limit $2`,[req.auth!.userId,limit]);res.json({withdrawals:r.rows});}catch(e){next(e)}});
+router.get('/withdrawals/:id',async(req,res,next)=>{try{const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where id=$1 and user_id=$2`,[req.params.id,req.auth!.userId]);if(!r.rowCount)throw new HttpError(404,'Withdrawal not found');res.json({withdrawal:r.rows[0]});}catch(e){next(e)}});
+
+router.post('/withdrawals',async(req,res,next)=>{
+  const client=await pool.connect();
+  try{
+    const amount=String(req.body?.amount??'').trim();
+    const address=String(req.body?.address??'').trim();
+    const pin=String(req.body?.pin??'');
+    if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)||Number(amount)<=0)throw new HttpError(400,'Valid positive amount required');
+    if(!/^0x[a-fA-F0-9]{40}$/.test(address))throw new HttpError(400,'Valid EVM destination address required');
+    await client.query('begin');
+    const account=(await client.query<{pin_hash:string|null;pin_failed_attempts:number;pin_locked_until:Date|null;account_status:string}>(`select pin_hash,pin_failed_attempts,pin_locked_until,account_status from app_users where id=$1 for update`,[req.auth!.userId])).rows[0];
+    if(!account)throw new HttpError(404,'Member account not found');
+    if(account.account_status!=='active')throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
+    if(!account.pin_hash){
+      await client.query('rollback');
+      res.status(428).json({code:'PIN_SETUP_REQUIRED',error:'Create and confirm a withdrawal PIN to protect your first withdrawal.'});
+      return;
+    }
+    if(!/^\\d{4}$/.test(pin)){
+      await client.query('rollback');
+      res.status(428).json({code:'PIN_REQUIRED',error:'Enter your 4-digit withdrawal PIN to continue.'});
+      return;
+    }
+    if(account.pin_locked_until&&new Date(account.pin_locked_until).getTime()>Date.now())throw new HttpError(429,'Withdrawal PIN is temporarily locked. Try again later.');
+    if(!verifyTransactionPin(pin,account.pin_hash)){
+      await client.query(`update app_users set pin_failed_attempts=pin_failed_attempts+1,pin_locked_until=case when pin_failed_attempts+1>=5 then now()+interval '10 minutes' else pin_locked_until end where id=$1`,[req.auth!.userId]);
+      await client.query('commit');
+      res.status(401).json({code:'INVALID_PIN',error:'Incorrect withdrawal PIN.'});
+      return;
+    }
+    await client.query(`update app_users set pin_failed_attempts=0,pin_locked_until=null where id=$1`,[req.auth!.userId]);
+    const activeMembership=await client.query(`select 1 from matrix_memberships where user_id=$1 and status='active' limit 1`,[req.auth!.userId]);
+    if(!activeMembership.rowCount)throw new HttpError(409,'An active matrix membership is required before requesting a withdrawal');
+    const asset=env.primaryAsset;
+    const balance=await client.query<{available:string}>(`select (coalesce(sum(case when type='earned' and status='completed' then amount else 0 end),0)-coalesce(sum(case when type='withdrawal' and status in ('pending','approved','processing','completed') then amount else 0 end),0))::text as available from ledger_transactions where user_id=$1 and asset=$2`,[req.auth!.userId,asset]);
+    const available=balance.rows[0]?.available??'0';
+    const sufficient=(await client.query<{ok:boolean}>(`select $1::numeric >= $2::numeric as ok`,[available,amount])).rows[0]?.ok;
+    if(!sufficient)throw new HttpError(409,'Insufficient available balance');
+    const r=await client.query(`insert into withdrawal_requests(user_id,amount,asset,destination_address,status) values($1,$2,$3,$4,'pending') returning id,amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amount,asset,address]);
+    await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address})]);
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset})]);
+    const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`);
+    await client.query('commit');
+    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
+    res.status(201).json({withdrawal:r.rows[0]});
+  }catch(e){await client.query('rollback').catch(()=>{});next(e);}
+  finally{client.release();}
+});
+
 export default router;
