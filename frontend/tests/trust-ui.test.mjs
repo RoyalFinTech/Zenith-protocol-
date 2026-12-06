@@ -91,7 +91,7 @@ assert.match(html, /Your wallet is your member identity/);
 assert.match(html, /Email confirmation is not required/);
 assert.doesNotMatch(html, /Create your member identity and verify email/i);
 assert.match(html, /WITHDRAWAL SECURITY/);
-assert.ok(html.includes('img src="/zenit-logo.png" alt="ZENIT Protocol logo"'));
+assert.ok(html.includes('<div class="splash-logo"><img src="/zenit-logo.png?zenit-official-20260928" data-logo alt="Zenit Protocol logo"></div>'));
 assert.match(html, /POWERED BY ROYAL FINTECH/);
 assert.doesNotMatch(html, /biometric|passkey|PublicKeyCredential|webauthn|zenitEnrollBiometric/i);
 assert.ok(!html.includes("navigator.credentials"));
