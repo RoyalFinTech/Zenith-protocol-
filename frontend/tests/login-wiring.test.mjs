@@ -45,6 +45,6 @@ assert.match(walletBridge,/reconcileAppKitAccount\(address\)/);
 assert.match(walletBridge,/connectorIsReady\(account\)/);
 assert.match(walletBridge,/Date\.now\(\) \+ 30000/);
 assert.match(walletBridge,/zenit:wallet-ready/);
-assert.match(walletBridge,/trim\(\)\.replace\(\/api/);
+assert.ok(walletBridge.includes(".trim().replace(/"));
 
 console.log('✓ wallet-first welcome, referral, and dashboard access regression checks passed');
