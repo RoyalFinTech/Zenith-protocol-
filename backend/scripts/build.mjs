@@ -172,36 +172,34 @@ if (!indexHtml.includes('function countryFlagUrl(iso)') || !indexHtml.includes('
   throw new Error('Frontend country picker contract failed: image-based country flag rendering is missing');
 }
 
-const registrationHandoffContract = [
-  '<form id="registrationForm" novalidate>',
-  '<button type="submit" class="btn primary registration-submit" id="registrationSubmit" data-action="registration-submit">',
-  'getElementById("registrationForm")?.addEventListener("submit",event=>{',
-  '<button type="button" class="btn primary registration-submit" data-action="registration-wallet">',
-  'const openWallet=window.zenitOpenWallet;if(typeof openWallet!=="function")'
-];
-const missingRegistrationHandoffContract = registrationHandoffContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingRegistrationHandoffContract.length > 0) {
-  throw new Error(`Frontend registration-to-wallet handoff contract failed: missing ${missingRegistrationHandoffContract.join(', ')}`);
-}
-if (/showRegistrationWhatsAppReminder|registrationWhatsappReminderShown/.test(indexHtml)) {
-  throw new Error('Frontend registration-to-wallet handoff contract failed: optional WhatsApp reminder must not block submission');
-}
-if (/id="skipOptionalPin"|SKIP FOR NOW · OPEN DASHBOARD/i.test(indexHtml)) {
-  throw new Error('Frontend wallet-auth contract failed: returning-member PIN verification must not be skippable');
-}
 const serverSource = readFileSync(path.join(backendDir, 'src', 'server.ts'), 'utf8');
 const emailServiceSource = readFileSync(path.join(backendDir, 'src', 'services', 'email.ts'), 'utf8');
 if (/sendVerificationEmail|VerificationEmailInput/.test(emailServiceSource)) {
-  throw new Error('Email-free registration contract failed: obsolete verification-email sender remains');
+  throw new Error('Wallet-first registration contract failed: obsolete verification-email sender remains');
 }
-if (/\/api\/auth\/register\/resend/.test(serverSource) || /router\.(get|post)\(['"]\/register\/(verify|resend)/.test(authSource)) {
-  throw new Error('Email-free registration contract failed: email-verification or resend route remains active');
-}
-if (/verified_at\s+is\s+not\s+null/i.test(authSource)) {
-  throw new Error('Email-free registration contract failed: wallet handoff still requires email verification');
+if (/\\/api\\/auth\\/register\\/resend/.test(serverSource) || /router\\.(get|post)\\(['"]\\/register\\/(verify|resend)/.test(authSource)) {
+  throw new Error('Wallet-first registration contract failed: email-verification or resend route remains active');
 }
 if (!authSource.includes("router.use('/webauthn'") || !authSource.includes('status(410)')) {
-  throw new Error('PIN-only authentication contract failed: WebAuthn endpoints are not frozen');
+  throw new Error('Wallet-first authentication contract failed: legacy WebAuthn routes are not frozen');
+}
+const walletFirstUiContract = [
+  'WELCOME TO ZENIT PROTOCOL',
+  'Connect your BNB Smart Chain wallet to create your secure ZENIT account',
+  'id="onboardNext">CONNECT WALLET',
+  'Wallet-first entry: registration handoffs and login PIN challenges are retired'
+];
+for (const fragment of walletFirstUiContract) {
+  if (!indexHtml.includes(fragment)) throw new Error('Wallet-first UI contract failed: ' + fragment);
+}
+if (!walletBridgeSource.includes("referralCode: localStorage.getItem('zenitPendingReferral')")) {
+  throw new Error('Wallet-first referral contract failed: referral attribution must be sent with the signed wallet authentication');
+}
+if (!transactionRouteSource.includes('PIN_SETUP_REQUIRED') || !transactionRouteSource.includes('verifyTransactionPin')) {
+  throw new Error('Withdrawal PIN contract failed: PIN must be enforced for withdrawals only');
+}
+if (!meRouteSource.includes('full_name') || !meRouteSource.includes("coalesce(nullif($1,''),username)")) {
+  throw new Error('Optional profile contract failed: member profile fields must remain optional');
 }
 
 const bundledWhatsAppSvg = readFileSync(path.join(frontendDist, 'whatsapp.svg'), 'utf8');
@@ -249,64 +247,6 @@ mkdirSync(bundledFrontendDir, { recursive: true });
 cpSync(frontendDist, bundledFrontendDir, { recursive: true });
 
 console.log(`Frontend bundled into ${path.relative(repoDir, bundledFrontendDir)}`);
-
-
-const returningMemberRecoveryContract = [
-  'const returningMember = (() => {',
-  'localStorage.getItem("zenitAuthMode") === "existing" || localStorage.getItem("zenitKnownMember") === "1" || !!localStorage.getItem("zenitPinChallenge")',
-  'onboarding?.classList.add("hidden-screen")',
-  'id="returningWalletActiveDot"',
-  'id="returningWalletAddress"',
-  'id="verifiedWalletIdentity"',
-  'WALLET VERIFIED',
-  'VERIFY WALLET & CONTINUE TO PIN',
-  'window.zenitRenderReturningWalletState?.(appState.wallet.connected,appState.wallet.address,status)'
-];
-const missingReturningMemberRecovery = returningMemberRecoveryContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingReturningMemberRecovery.length > 0) {
-  throw new Error(`Returning-member no-onboarding contract failed: missing ${missingReturningMemberRecovery.join(', ')}`);
-}
-if (!indexHtml.includes('const returnTarget=""; // Returning members must never navigate back to first-time onboarding.')) {
-  throw new Error('Returning-member no-onboarding contract failed: cancel route can still reveal first-time onboarding');
-}
-
-
-const returningStartupVisibilityContract = [
-  'function showReturningStartupLoading(){',
-  'id="zenitReturningStartupLoading"',
-  'Preparing secure login',
-  'function hideReturningStartupLoading(){'
-];
-const missingReturningStartupVisibility = returningStartupVisibilityContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingReturningStartupVisibility.length > 0) {
-  throw new Error(`Returning-login startup visibility contract failed: missing ${missingReturningStartupVisibility.join(', ')}`);
-}
-
-
-const postPinDashboardContract = [
-  'window.startApp?.();',
-  'window.zenitSetWallet?.(true,data.user?.walletAddress||"");',
-  'try { await window.zenitLoadBackend?.(data.token); }',
-  'Dashboard render failed after authentication',
-  'SECURE SIGN-IN COMPLETE',
-  'RELOAD DASHBOARD'
-];
-const missingPostPinDashboard = postPinDashboardContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingPostPinDashboard.length > 0) {
-  throw new Error(`Post-PIN dashboard visibility contract failed: missing ${missingPostPinDashboard.join(', ')}`);
-}
-
-
-const returningWalletNextStepContract = [
-  'VERIFY WALLET & CONTINUE TO PIN',
-  'Your PIN screen opens after server verification.',
-  'Wallet connected. Select',
-  'WALLET CONNECTED · SIGNATURE REQUIRED'
-];
-const missingReturningWalletNextStep = returningWalletNextStepContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingReturningWalletNextStep.length > 0) {
-  throw new Error(`Returning-wallet next-step contract failed: missing ${missingReturningWalletNextStep.join(', ')}`);
-}
 
 
 const walletSignatureApprovalContract = [
