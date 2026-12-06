@@ -21,8 +21,10 @@ export interface ShadowSettlementEvidenceInput {
  * the existing package settlement transaction commits. Evidence failures
  * must never roll back or block the established financial settlement path.
  *
- * "observed" is not a canonicality/finality claim. Independent block-hash
- * reconciliation is a separate, not-yet-enabled phase.
+ * "observed" is not a canonicality/finality claim. The independent
+ * production monitor later reconciles stored block hashes and successful
+ * receipts after the configured confirmation threshold before marking evidence
+ * canonical. This writer itself never makes a finality claim.
  */
 export async function recordShadowSettlementEvidence(
   client: Pick<PoolClient, 'query'>,
