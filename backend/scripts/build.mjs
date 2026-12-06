@@ -120,7 +120,7 @@ const walletFirstAuthContract = [
 for (const fragment of walletFirstAuthContract) {
   if (!authSource.includes(fragment)) throw new Error(`Wallet-first auth contract failed: missing ${fragment}`);
 }
-if (!indexHtml.includes('WELCOME TO ZENIT PROTOCOL') || !indexHtml.includes('Connect your BNB Smart Chain wallet')) {
+if (!indexHtml.includes('WELCOME · CONNECT WALLET') || !indexHtml.includes('Connect your BNB Smart Chain wallet')) {
   throw new Error('Wallet-first welcome contract failed: the single welcome/connect-wallet screen is missing');
 }
 if (!walletBridgeSource.includes("referralCode: localStorage.getItem('zenitPendingReferral')")) {
@@ -182,7 +182,7 @@ if (!authSource.includes("router.use('/webauthn'") || !authSource.includes('stat
   throw new Error('Wallet-first authentication contract failed: legacy WebAuthn routes are not frozen');
 }
 const walletFirstUiContract = [
-  'WELCOME TO ZENIT PROTOCOL',
+  'WELCOME · CONNECT WALLET',
   'Connect your BNB Smart Chain wallet to create your secure ZENIT account',
   'id="onboardNext">CONNECT WALLET',
   'Wallet-first entry: registration handoffs and login PIN challenges are retired'

@@ -9,7 +9,7 @@ const dashboardCss=readFileSync(resolve(process.cwd(),'src/dashboard-experience.
 assert.ok(html.includes('<div class="splash-logo"><img src="/zenit-logo.png'));
 assert.match(html,/id="onboarding"/);
 assert.match(html,/id="registrationScreen"/);
-assert.match(html,/WELCOME TO ZENIT PROTOCOL/);
+assert.match(html,/WELCOME · CONNECT WALLET/);
 assert.match(html,/Connect your BNB Smart Chain wallet to create your secure ZENIT account/);
 assert.match(html,/id="onboardNext">CONNECT WALLET/);
 assert.match(html,/id="onboardPager"[^>]*style="display:none"/);
@@ -48,6 +48,13 @@ assert.match(walletBridge,/reconcileAppKitAccount\(address\)/);
 assert.ok(html.includes('if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)'), 'Withdrawal amount validation must accept ordinary decimal numbers');
 assert.ok(html.includes('if(!/^\\d{4}$/.test(pin)||pin!==confirmation)'), 'First-withdrawal PIN setup must accept exactly four digits');
 assert.match(html,/RESET WITHDRAWAL PIN/);
+assert.match(html, /id="registrationScreen"[^>]*aria-hidden="true" inert/);
+assert.ok(html.includes("#registrationScreen { display:none !important;"), "Legacy registration must remain visually inaccessible");
+assert.match(html, /zenitFrozenRegistrationGuard/);
+assert.match(html, /data-route="wallet-welcome"/);
+assert.match(html, /WELCOME · CONNECT WALLET/);
+assert.match(html, /Your wallet signature was verified/);
+
 assert.match(html,/PIN is used only to authorize withdrawals/);
 assert.match(walletBridge,/connectorIsReady\(account\)/);
 assert.match(walletBridge,/Date\.now\(\) \+ 30000/);

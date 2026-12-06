@@ -919,6 +919,9 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     .matrix-breakdown .level-payouts{max-height:360px;overflow:auto}
     @media(max-width:1000px){.matrix-breakdown{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:700px){.matrix-viewport{min-height:620px!important}.matrix-canvas,#matrixSvg{min-height:600px!important}.matrix-breakdown{grid-template-columns:minmax(0,1fr)}}
+
+    /* Legacy account registration is retained in source for historical compatibility, but the route is frozen. */
+    #registrationScreen { display:none !important; visibility:hidden !important; pointer-events:none !important; }
 </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
@@ -1079,7 +1082,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
   </script>
 
   <!-- Progressive fallback: keep the welcome screen rendered beneath the splash if JavaScript routing fails. -->
-  <section class="onboarding" id="onboarding" aria-label="Zenit Protocol introduction">
+  <section class="onboarding" id="onboarding" data-route="wallet-welcome" aria-label="ZENIT wallet welcome">
     <div class="onboard-art">
       <div class="onboard-human-scene">
         <img id="onboardHeroImage" src="/zenit-financial-workspace.svg" alt="Dark financial trading workspace with market charts and USDT visuals">
@@ -1095,7 +1098,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     </div>
       <div class="onboard-copy">
       <div class="onboard-brand-text" aria-label="ZENIT Protocol">ZENIT <span>PROTOCOL</span></div>
-      <div class="onboard-step" id="onboardStep">01 / 04 · Welcome</div>
+      <div class="onboard-step" id="onboardStep">WELCOME · CONNECT WALLET</div>
       <h1 id="onboardTitle">A connected decentralized ecosystem on BNB Smart Chain.</h1>
       <p id="onboardText">Explore Zenit's transparent network architecture and matrix structure.</p>
       <div class="wallet-approval-pending" role="status">When your wallet opens, approve one ZENIT ownership signature. That confirms wallet control and takes you straight to your dashboard. No registration form or login PIN is required.</div>
@@ -1130,7 +1133,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     (() => {
       let step = 0;
       const data = [
-        ["WELCOME TO ZENIT PROTOCOL","Your wallet is your member identity.","Connect your BNB Smart Chain wallet to create your secure ZENIT account or return to your existing dashboard. No registration form or login PIN is required.",["Wallet-based member identity","Referral link preserved automatically","Your dashboard opens after wallet verification"],"CONNECT WALLET","/zenit-financial-workspace.svg","Financial workspace with market charts and USDT visuals","YOUR WALLET","ONE WALLET · ONE MEMBER IDENTITY"]
+        ["WELCOME · CONNECT WALLET","Your wallet is your member identity.","Connect your BNB Smart Chain wallet to create your secure ZENIT account or return to your existing dashboard. No registration form or login PIN is required.",["Wallet-based member identity","Referral link preserved automatically","Your dashboard opens after wallet verification"],"CONNECT WALLET","/zenit-financial-workspace.svg","Financial workspace with market charts and USDT visuals","YOUR WALLET","ONE WALLET · ONE MEMBER IDENTITY"]
       ];
       function paint(){
         const d=data[step];
@@ -1142,9 +1145,8 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         set("onboardValueTitle",d[7]); set("onboardValueText",d[8]);
         document.querySelectorAll(".page-dot").forEach((x,i)=>x.classList.toggle("active",i===step));
       }
-      // A QR wallet can resume/reload the browser after the server has issued the
-    // PIN challenge. Reconstruct the required PIN screen from the persisted,
-    // server-issued challenge instead of leaving the app shell and welcome screen hidden.
+      // Legacy registration and PIN-login handoffs are frozen. Wallet signature
+      // verification now creates or restores the member session directly.
 
     function showRegistration(){
         document.getElementById("splash")?.classList.add("done");
@@ -1165,7 +1167,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     })();
   </script>
 
-  <section class="registration-screen hidden-screen" id="registrationScreen" aria-label="Create your ZENIT identity">
+  <section class="registration-screen hidden-screen" id="registrationScreen" aria-label="Legacy registration (frozen)" aria-hidden="true" inert>
     <div class="registration-art">
       <img src="/zenit-logo.png?zenit-official-20260928" alt="ZENIT Protocol official logo">
       <div class="registration-art-scrim"></div>
@@ -1895,7 +1897,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       catch(error) {
         console.error("Dashboard render failed after authentication",error);
         const main=$("#mainContent");
-        if(main) main.innerHTML='<section class="card pad" role="alert" style="max-width:760px;margin:36px auto"><div class="eyebrow">SECURE SIGN-IN COMPLETE</div><h1 style="margin:10px 0">Your dashboard needs to reload.</h1><p class="muted" style="line-height:1.7">Your PIN was accepted. The member workspace encountered a display error while opening. Your authenticated session is preserved; reload the workspace to try again.</p><button class="btn primary" type="button" onclick="window.location.reload()">RELOAD DASHBOARD</button></section>';
+        if(main) main.innerHTML='<section class="card pad" role="alert" style="max-width:760px;margin:36px auto"><div class="eyebrow">SECURE SIGN-IN COMPLETE</div><h1 style="margin:10px 0">Your dashboard needs to reload.</h1><p class="muted" style="line-height:1.7">Your wallet signature was verified. The member workspace encountered a display error while opening. Your authenticated session is preserved; reload the workspace to try again.</p><button class="btn primary" type="button" onclick="window.location.reload()">RELOAD DASHBOARD</button></section>';
       }
     } window.startApp=startApp;
     // The standalone splash bootstrap above owns startup timing.
@@ -2159,6 +2161,43 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
   select.dataset.whatsappFallbackBound = "1";
   select.addEventListener("change", sync);
   sync();
+})();
+</script>
+
+<script id="zenitFrozenRegistrationGuard">
+(() => {
+  const freeze = () => {
+    const screen = document.getElementById("registrationScreen");
+    if (!screen) return;
+    screen.classList.add("hidden-screen");
+    if (screen.getAttribute("aria-hidden") !== "true") screen.setAttribute("aria-hidden", "true");
+    if (!screen.hasAttribute("inert")) screen.setAttribute("inert", "");
+  };
+  freeze();
+  const announce = () => window.zenitToast?.(
+    "Registration is disabled",
+    "Connect your wallet from the welcome page. You can add your profile details later.",
+    "info"
+  );
+  document.addEventListener("submit", event => {
+    if (!event.target?.closest?.("#registrationScreen")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    freeze();
+    announce();
+  }, true);
+  document.addEventListener("click", event => {
+    const action = event.target?.closest?.("[data-action]")?.dataset?.action;
+    if (action !== "registration-submit" && action !== "registration-wallet") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    freeze();
+    announce();
+  }, true);
+  const screen = document.getElementById("registrationScreen");
+  if (screen && typeof MutationObserver === "function") {
+    new MutationObserver(freeze).observe(screen, { attributes: true, attributeFilter: ["class", "style", "aria-hidden", "inert"] });
+  }
 })();
 </script>
 </body>
