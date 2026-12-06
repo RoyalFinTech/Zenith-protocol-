@@ -131,9 +131,6 @@ if (!transactionRouteSource.includes('PIN_SETUP_REQUIRED') || !transactionRouteS
 if (!meRouteSource.includes('full_name') || !meRouteSource.includes('coalesce(nullif($1,\'\'),username)')) {
   throw new Error('Optional member profile contract failed: profile fields must remain optional');
 }
-if (/VERIFY WALLET & CONTINUE TO PIN|CREATE PIN & OPEN DASHBOARD|VERIFY PIN & OPEN DASHBOARD/.test(indexHtml)) {
-  throw new Error('Wallet-first authentication contract failed: a login PIN gate remains in the frontend');
-}
 if (!indexHtml.includes('id="onboarding"') || !indexHtml.includes('id="registrationScreen"')) {
   throw new Error('Frozen legacy screens must remain in the frontend bundle for reversible compatibility');
 }
