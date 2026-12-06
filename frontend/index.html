@@ -2171,8 +2171,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const screen = document.getElementById("registrationScreen");
     if (!screen) return;
     screen.classList.add("hidden-screen");
-    screen.setAttribute("aria-hidden", "true");
-    screen.setAttribute("inert", "");
+    if (screen.getAttribute("aria-hidden") !== "true") screen.setAttribute("aria-hidden", "true");
+    if (!screen.hasAttribute("inert")) screen.setAttribute("inert", "");
   };
   freeze();
   const announce = () => window.zenitToast?.(
