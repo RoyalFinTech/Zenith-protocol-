@@ -1133,7 +1133,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     (() => {
       let step = 0;
       const data = [
-        ["WELCOME TO ZENIT PROTOCOL","Your wallet is your member identity.","Connect your BNB Smart Chain wallet to create your secure ZENIT account or return to your existing dashboard. No registration form or login PIN is required.",["Wallet-based member identity","Referral link preserved automatically","Your dashboard opens after wallet verification"],"CONNECT WALLET","/zenit-financial-workspace.svg","Financial workspace with market charts and USDT visuals","YOUR WALLET","ONE WALLET · ONE MEMBER IDENTITY"]
+        ["WELCOME · CONNECT WALLET","Your wallet is your member identity.","Connect your BNB Smart Chain wallet to create your secure ZENIT account or return to your existing dashboard. No registration form or login PIN is required.",["Wallet-based member identity","Referral link preserved automatically","Your dashboard opens after wallet verification"],"CONNECT WALLET","/zenit-financial-workspace.svg","Financial workspace with market charts and USDT visuals","YOUR WALLET","ONE WALLET · ONE MEMBER IDENTITY"]
       ];
       function paint(){
         const d=data[step];
@@ -1145,9 +1145,8 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         set("onboardValueTitle",d[7]); set("onboardValueText",d[8]);
         document.querySelectorAll(".page-dot").forEach((x,i)=>x.classList.toggle("active",i===step));
       }
-      // A QR wallet can resume/reload the browser after the server has issued the
-    // PIN challenge. Reconstruct the required PIN screen from the persisted,
-    // server-issued challenge instead of leaving the app shell and welcome screen hidden.
+      // Legacy registration and PIN-login handoffs are frozen. Wallet signature
+      // verification now creates or restores the member session directly.
 
     function showRegistration(){
         document.getElementById("splash")?.classList.add("done");
