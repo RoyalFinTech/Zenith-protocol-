@@ -24,7 +24,7 @@ assert.match(html, /function showStartupFallback\(error\)/);
 assert.match(html, /const pendingPinChallenge=localStorage\.getItem\("zenitPinChallenge"\)/);
 assert.match(html, /if\(pendingPinChallenge\)\{[\s\S]*?localStorage\.setItem\("zenitAuthMode","existing"\)[\s\S]*?finishSplash\(\);\s*return;/);
 assert.doesNotMatch(html, /localStorage\.removeItem\("zenitPinChallenge"\);\s*localStorage\.setItem\("zenitAuthMode","existing"\);/);
-assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing"\)\{[\s\S]*?showReturningStartupLoading\(\);[\s\S]*?finishSplash\(\);[\s\S]*?waitForReturningLoginReady[\s\S]*?hideReturningStartupLoading\(\);[\s\S]*?window\.zenitOpenReturningLogin\(\);[\s\S]*?return;/);
+assert.match(html, /if\(localStorage.getItem\("zenitAuthMode"\)==="existing" \|\| localStorage.getItem\("zenitKnownMember"\)==="1"\)\{[\s\S]*?showReturningStartupLoading\(\);[\s\S]*?finishSplash\(\);[\s\S]*?waitForReturningLoginReady[\s\S]*?hideReturningStartupLoading\(\);[\s\S]*?window\.zenitOpenReturningLogin\(\);[\s\S]*?return;/);
 assert.doesNotMatch(html, /if\(localStorage\.getItem\("zenitPinChallenge"\)\)\{finishSplash\(\);return;\}/);
 
 assert.doesNotMatch(html, /SPLASH_DURATION\s*=\s*8000/);
