@@ -362,10 +362,17 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const unknownPrivateKey = `0x${'2'.repeat(64)}` as `0x${string}`;
     const unknownWallet = privateKeyToAccount(unknownPrivateKey);
     try {
-      const response = await signedWalletVerification(unknownWallet.address, unknownPrivateKey, undefined, 'C1C1AABBEE01');
+      const [response, concurrentResponse] = await Promise.all([
+        signedWalletVerification(unknownWallet.address, unknownPrivateKey, undefined, 'C1C1AABBEE01'),
+        signedWalletVerification(unknownWallet.address, unknownPrivateKey, undefined, 'C1C1AABBEE01')
+      ]);
       expect(response.status).toBe(200);
-      const data = await response.json() as { token?: string; user?: { username: string|null; email: string|null; walletAddress: string } };
+      expect(concurrentResponse.status).toBe(200);
+      const data = await response.json() as { token?: string; user?: { id:string; username: string|null; email: string|null; walletAddress: string } };
+      const concurrentData = await concurrentResponse.json() as { token?: string; user?: { id:string } };
       expect(data.token).toBeTruthy();
+      expect(concurrentData.token).toBeTruthy();
+      expect(concurrentData.user?.id).toBe(data.user?.id);
       expect(data.user?.username).toBeNull();
       expect(data.user?.email).toBeNull();
       expect(data.user?.walletAddress.toLowerCase()).toBe(unknownWallet.address.toLowerCase());
