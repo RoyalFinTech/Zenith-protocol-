@@ -176,7 +176,6 @@ router.post('/verify', async (req, res, next) => {
     }
     const referralCode = String(req.body?.referralCode ?? '').trim().toUpperCase();
     if (referralCode && !/^[A-F0-9]{12}$/.test(referralCode)) throw new HttpError(400, 'Invalid referral code');
-    const isNewWalletMember = !user;
     if (!user) {
       const username = registration?.username ?? null;
       const email = registration?.email ?? null;
