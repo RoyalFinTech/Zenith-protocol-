@@ -1410,3 +1410,18 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - This is a display-only frontend change using the existing `GET /api/admin-portal/alerts` permission-checked API. No backend permissions or financial/member records were changed.
 - Main-branch CI run `47580197425` was still in progress at the time of this entry; continue checking it before treating the merge gate as fully closed.
 - Public browser retrieval of the admin portal and backend health endpoint is unavailable through the current verification path. Render reports the static site live, but do not claim a user-session browser acceptance test. Backend Render `healthCheckPath` remains blank and `/health` HTTP smoke verification remains outstanding.
+
+
+## 2026-12-06 16:10 UTC — Wallet-first onboarding and referral flow released
+
+- PR #108 merged to `main` as `7612a0523fde8a785048c40b7918974b2de970d2`.
+- PR validation run `47670973803` passed; main-branch CI run `47671166946` passed for backend and frontend.
+- Supabase production migration `20261206160550_wallet_first_member_identity` was applied and verified. It makes `app_users.username` and `display_name` nullable, adds optional `full_name`, and creates the isolated `member_referrals` attribution table. No existing member rows, wallet identities, PIN hashes, sessions, matrix memberships, purchases, ledger entries, balances, or withdrawals were rewritten.
+- The splash now leads to one wallet-first welcome screen. Legacy onboarding/registration screens remain in the repository but are no longer part of the member entry route.
+- First-time wallet sign-in creates an `app_users` member row after a server-verified wallet signature; username, display name, full name, email, and WhatsApp contact are optional. Existing wallet members receive a session directly after wallet signature verification. The old login PIN challenge and login PIN screen were retired.
+- Existing PIN hashes are preserved. A transaction PIN is checked only for withdrawals. If no PIN exists, the withdrawal API returns `PIN_SETUP_REQUIRED`; the frontend presents a separate create-and-confirm withdrawal PIN screen. Membership and available-balance checks run before asking for PIN setup.
+- Referral links support the canonical 12-character hexadecimal code on both `/r/:code` and the app query handoff. New wallet signups store the first referrer in `member_referrals`; the referrer team/referral and leaderboard counts include wallet signups before matrix placement. Invalid optional referral codes do not block wallet access.
+- Integration coverage includes concurrent first-time sign-ins for the same wallet, immediate returning-wallet sessions with an existing PIN hash, optional profile fields, referral attribution/team visibility, and first-withdrawal PIN setup plus wrong-PIN rejection.
+- Render Royal Workspace API service `srv-dajmafdg1s2s73ba8k5g`: deploy `dep-dcaogrss728c7397cg70`, exact SHA `7612a0523fde8a785048c40b7918974b2de970d2`, status **live** at 2026-12-06 16:10:08 UTC. Runtime log confirms `Zenit API listening on 0.0.0.0:10000`.
+- The client's referral code `7F3DD7B3ED52` was confirmed active in production. Render request logs showed no matching request around the client's reported QUIC failure; the browser's `ERR_QUIC_PROTOCOL_ERROR` remains a separate transport/device-network issue, not an invalid referral code. Public HTTP retrieval of `/health` and `/r/7F3DD7B3ED52` remains unavailable through the current verification path, and real-device/client retest is still required.
+- Render service `healthCheckPath` remains blank; no unrelated Render settings were changed. Do not claim browser acceptance or direct HTTP smoke verification from the Render live status alone.
