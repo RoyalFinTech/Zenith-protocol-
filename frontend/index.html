@@ -1732,7 +1732,6 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
         if(Number(amount)>Number(appState.earnings.available||0)){toast("Insufficient balance","The requested amount is above your current available earnings.","warning");return;}
         if(!/^0x[a-fA-F0-9]{40}$/.test(address)){toast("Invalid destination","Enter a valid BNB Smart Chain EVM address.","warning");return;}
         if(!hasActiveMembership()){toast("Active membership required","The backend requires an active matrix membership before a withdrawal request can be created.","warning");return;}
-        if(!/^\\d{4}$/.test(pin)){toast("Withdrawal PIN required","Enter your 4-digit withdrawal PIN.","warning");return;}
         el.disabled=true;
         try{
           const r=await backendFetch("/api/transactions/withdrawals",{method:"POST",headers:{"content-type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({amount,address,pin})});
@@ -2046,42 +2045,15 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     }
     function showStartupFallback(error){
       hideReturningStartupLoading();
-      // This function is deliberately self-contained: it can run when any later
-      // startup controller failed before its own initialisation completed.
       const splash=document.getElementById("splash");
-      const onboarding=document.getElementById("onboarding");
-      const registration=document.getElementById("registrationScreen");
-      const appShell=document.getElementById("appShell");
-      const returningMember = (() => {
-        try { return localStorage.getItem("zenitAuthMode") === "existing" || localStorage.getItem("zenitKnownMember") === "1" || !!localStorage.getItem("zenitPinChallenge"); }
-        catch (_) { return false; }
-      })();
-      if(splash){splash.classList.add("done");splash.setAttribute("aria-hidden","true");}
-      registration?.classList.add("hidden-screen");
-      appShell?.classList.add("hidden");
-      if(returningMember){
-        onboarding?.classList.add("hidden-screen");
-        if(localStorage.getItem("zenitPinChallenge")){
-          window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
-            challengeId:localStorage.getItem("zenitPinChallenge"),
-            setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
-            address:localStorage.getItem("zenitPinChallengeAddress")||""
-          }}));
-        }else if(typeof window.zenitOpenReturningLogin==="function"){
-          window.zenitOpenReturningLogin();
-        }else{
-          const recovery=document.getElementById("zenitReturningRecovery");
-          if(!recovery)window.dispatchEvent(new CustomEvent("zenit:app-ready"));
-        }
-        document.body?.classList.remove("startup-pending");
-        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
-        console.error("ZENIT returning-login startup recovered without showing onboarding",error||"route timeout");
-        return;
-      }
-      if(onboarding){onboarding.classList.remove("hidden-screen");onboarding.setAttribute("aria-hidden","false");}
+      splash?.classList.add("done");
+      splash?.setAttribute("aria-hidden","true");
+      document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+      document.getElementById("appShell")?.classList.add("hidden");
+      document.getElementById("onboarding")?.classList.remove("hidden-screen");
       document.body?.classList.remove("startup-pending");
       window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
-      console.error("ZENIT startup routing recovered to the welcome screen",error||"returning-login controller did not become ready");
+      console.error("ZENIT welcome startup recovered to wallet-first entry",error||"route timeout");
     }
     function runSplashRouter(){
       void handleSplashReady().catch(error=>showStartupFallback(error));
