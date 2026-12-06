@@ -24,7 +24,7 @@ assert.ok(html.includes('const incomingReferral=new URLSearchParams(window.locat
 assert.ok(html.includes('/^[A-F0-9]{12}$/'));
 assert.match(walletBridge,/signMessage\(adapter\.wagmiConfig, \{ message \}\)/);
 assert.match(walletBridge,/Wallet connection is not the same as application authentication/);
-assert.match(dashboardCss,/\.dashboard/);
+assert.match(dashboardCss,/\.dash-/);
 
 assert.equal((html.match(/<style\b/gi)??[]).length,1);
 assert.match(html,/src="\/zenit-financial-workspace\.svg"/);
