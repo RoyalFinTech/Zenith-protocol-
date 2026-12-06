@@ -33,6 +33,13 @@ router.post('/withdrawals',async(req,res,next)=>{
     const account=(await client.query<{pin_hash:string|null;pin_failed_attempts:number;pin_locked_until:Date|null;account_status:string}>(`select pin_hash,pin_failed_attempts,pin_locked_until,account_status from app_users where id=$1 for update`,[req.auth!.userId])).rows[0];
     if(!account)throw new HttpError(404,'Member account not found');
     if(account.account_status!=='active')throw new HttpError(403,'This account is suspended. Contact Zenith Protocol support.');
+    const activeMembership=await client.query(`select 1 from matrix_memberships where user_id=$1 and status='active' limit 1`,[req.auth!.userId]);
+    if(!activeMembership.rowCount)throw new HttpError(409,'An active matrix membership is required before requesting a withdrawal');
+    const asset=env.primaryAsset;
+    const balance=await client.query<{available:string}>(`select (coalesce(sum(case when type='earned' and status='completed' then amount else 0 end),0)-coalesce(sum(case when type='withdrawal' and status in ('pending','approved','processing','completed') then amount else 0 end),0))::text as available from ledger_transactions where user_id=$1 and asset=$2`,[req.auth!.userId,asset]);
+    const available=balance.rows[0]?.available??'0';
+    const sufficient=(await client.query<{ok:boolean}>(`select $1::numeric >= $2::numeric as ok`,[available,amount])).rows[0]?.ok;
+    if(!sufficient)throw new HttpError(409,'Insufficient available balance');
     if(!account.pin_hash){
       await client.query('rollback');
       res.status(428).json({code:'PIN_SETUP_REQUIRED',error:'Create and confirm a withdrawal PIN to protect your first withdrawal.'});
@@ -51,13 +58,6 @@ router.post('/withdrawals',async(req,res,next)=>{
       return;
     }
     await client.query(`update app_users set pin_failed_attempts=0,pin_locked_until=null where id=$1`,[req.auth!.userId]);
-    const activeMembership=await client.query(`select 1 from matrix_memberships where user_id=$1 and status='active' limit 1`,[req.auth!.userId]);
-    if(!activeMembership.rowCount)throw new HttpError(409,'An active matrix membership is required before requesting a withdrawal');
-    const asset=env.primaryAsset;
-    const balance=await client.query<{available:string}>(`select (coalesce(sum(case when type='earned' and status='completed' then amount else 0 end),0)-coalesce(sum(case when type='withdrawal' and status in ('pending','approved','processing','completed') then amount else 0 end),0))::text as available from ledger_transactions where user_id=$1 and asset=$2`,[req.auth!.userId,asset]);
-    const available=balance.rows[0]?.available??'0';
-    const sufficient=(await client.query<{ok:boolean}>(`select $1::numeric >= $2::numeric as ok`,[available,amount])).rows[0]?.ok;
-    if(!sufficient)throw new HttpError(409,'Insufficient available balance');
     const r=await client.query(`insert into withdrawal_requests(user_id,amount,asset,destination_address,status) values($1,$2,$3,$4,'pending') returning id,amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amount,asset,address]);
     await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address})]);
     await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset})]);
