@@ -85,6 +85,7 @@ assert.match(html, /src="\/zenit-financial-workspace\.svg"/);
 assert.match(html, /badge-mark[^>]*><img src="\/zenit-logo\.png/);
 assert.match(html, /id="restartPinLogin"/);
 assert.doesNotMatch(html, /VERIFY PIN & OPEN DASHBOARD|CREATE PIN & OPEN DASHBOARD/);
+assert.doesNotMatch(html, /zenit:pin-required|loginPinSubmit|forgotPinDuringChallenge/);
 assert.match(html, /Your wallet is your member identity/);
 assert.match(html, /Email confirmation is not required/);
 assert.doesNotMatch(html, /Create your member identity and verify email/i);
