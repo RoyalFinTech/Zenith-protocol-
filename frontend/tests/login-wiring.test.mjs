@@ -47,4 +47,12 @@ assert.match(walletBridge,/Date\.now\(\) \+ 30000/);
 assert.match(walletBridge,/zenit:wallet-ready/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
 
+
+const startupRecovery = html.split('<script id="zenitIndependentStartupRecovery">')[1]?.split('</script>')[0] ?? '';
+assert.ok(startupRecovery.length > 0, 'Independent startup recovery must remain available');
+assert.doesNotMatch(startupRecovery, /zenitKnownMember|zenitPinChallenge|zenitOpenReturningLogin|loginPin|PIN/i, 'Startup recovery must not route returning members into retired PIN login');
+assert.match(startupRecovery, /Restored wallet-first welcome screen/);
+assert.match(startupRecovery, /onboarding\?\.classList\.remove\("hidden-screen"\)/);
+assert.doesNotMatch(walletBridge, /VERIFY WALLET & CONTINUE TO PIN|signature and PIN verification complete|PIN verification is a separate required step/i, 'Wallet-first retry guidance must not refer to the retired login PIN flow');
+
 console.log('✓ wallet-first welcome, referral, and dashboard access regression checks passed');
