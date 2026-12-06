@@ -123,116 +123,33 @@ if (walletBridgeSource.includes('setupWatchers()')) {
 }
 
 
-const returningLoginUiContract = [
-  'id="returningLoginStatus"',
-  'Checking this device for your registered wallet',
-  'Wallet connected. Select “VERIFY WALLET & CONTINUE TO PIN” and approve the ZENIT ownership signature. Your PIN screen opens after server verification.',
-  'VERIFY WALLET & CONTINUE TO PIN',
-  'Your PIN is the only active sign-in verification step'
+const walletFirstAuthContract = [
+  'wallet-first member sessions',
+  'member_referrals',
+  'referralCode',
+  'Wallet ownership is the member sign-in factor',
+  'PIN is retained only for',
 ];
-const missingReturningLoginUi = returningLoginUiContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingReturningLoginUi.length > 0) {
-  throw new Error(`Returning-login UI contract failed: missing ${missingReturningLoginUi.join(', ')}`);
+for (const fragment of walletFirstAuthContract) {
+  if (!authRouteSource.includes(fragment)) throw new Error(`Wallet-first auth contract failed: missing ${fragment}`);
 }
-const returningWalletStartupContract = [
-  'const finishSplash=()=>document.getElementById("splash")?.classList.add("done")',
-  'id="cancelReturningLogin"',
-  'backdrop.classList.add("returning-auth-open","open")',
-  'async function waitForWalletBridgeReady',
-  'async function waitForReturningLoginReady(timeoutMs=8000)',
-  'window.addEventListener("zenit:app-ready",finish,{once:true})',
-  '<script id="zenitIndependentStartupRecovery">',
-  '<section class="onboarding" id="onboarding" aria-label="Zenit Protocol introduction">',
-  'if (visible(onboarding)) {',
-  'const showReturningRecovery = (reason) =>',
-  'const recordStartupFault = (kind, message, file = "", line = 0, column = 0) =>',
-  'First captured fault:',
-  'PIN event: ',
-  'RECEIVED BUT NOT RENDERED',
-  'App controller: ',
-  'Wallet bridge: ',
-  'const pinVisible = Boolean(modalOpen && modal?.querySelector("#loginPin"))',
-  'the PIN/login controller did not produce a visible screen',
-  'RELOAD SECURE LOGIN',
-  'startup route did not become visible within 15 seconds',
-  'armIndependentRecovery(20000)',
-  'Dispatch routing readiness before touching optional browser storage',
-  'window.addEventListener("unhandledrejection", event =>',
-  'window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"))',
-  'function showStartupFallback(error)',
-  'function runSplashRouter()',
-  'handleSplashReady().catch(error=>showStartupFallback(error))',
-  'window.addEventListener("zenit:splash-ready", runSplashRouter, { once: true })',
-  'rel="icon" type="image/png" href="/zenit-logo.png',
-  'rel="apple-touch-icon" href="/zenit-logo.png',
-  'function restorePendingRegistration()',
-  'async function handleSplashReady()',
-  'window.zenitHasRestoredWalletConnection()',
-  'window.zenitOpenReturningLogin()',
-  'zenitWalletHandoffIssuedAt',
-  'const pendingPinChallenge=localStorage.getItem("zenitPinChallenge")',
-  'const savedPinChallenge=localStorage.getItem("zenitPinChallenge")',
-  'localStorage.setItem("zenitPinChallengeSetup",detail.setup?"1":"0")'
-];
-const missingReturningWalletStartup = returningWalletStartupContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingReturningWalletStartup.length > 0) {
-  throw new Error(`Returning-wallet startup contract failed: missing ${missingReturningWalletStartup.join(', ')}`);
+if (!indexHtml.includes('WELCOME TO ZENIT PROTOCOL') || !indexHtml.includes('Connect your BNB Smart Chain wallet')) {
+  throw new Error('Wallet-first welcome contract failed: the single welcome/connect-wallet screen is missing');
 }
-const restoreSessionBody = walletBridgeSource.split('async function restoreSession')[1]?.split('async function authenticate')[0] ?? '';
-if (!restoreSessionBody.includes('const controller = new AbortController()') || !restoreSessionBody.includes('controller.abort()') || !restoreSessionBody.includes('setTimeout(() => controller.abort(), 10000)')) {
-  throw new Error('Returning-wallet recovery contract failed: stale /api/me session restoration must be abortable and time-bounded');
+if (!walletBridgeSource.includes("referralCode: localStorage.getItem('zenitPendingReferral')")) {
+  throw new Error('Wallet-first referral contract failed: referral code is not sent with wallet authentication');
 }
-const boundedReturningWalletSourceContract = [
-  'async function withTimeout<T>',
-  'No wallet signature was received within 90 seconds.',
-  'Wallet verification request timed out.',
-  'withTimeout(syncCurrentAccount(true), 75000'
-];
-boundedReturningWalletSourceContract.push('async function syncCurrentAccount(allowAuthentication = false)', 'if (!allowAuthentication) return', 'syncCurrentAccount(false)', 'zenit:wallet-auth-progress');
-const missingBoundedReturningWalletSource = boundedReturningWalletSourceContract.filter(fragment => !walletBridgeSource.includes(fragment));
-if (missingBoundedReturningWalletSource.length > 0) {
-  throw new Error(`Bounded returning-wallet source contract failed: missing ${missingBoundedReturningWalletSource.join(', ')}`);
+if (!transactionRouteSource.includes('PIN_SETUP_REQUIRED') || !transactionRouteSource.includes('verifyTransactionPin')) {
+  throw new Error('Withdrawal security contract failed: transaction PIN must be enforced only on withdrawals');
 }
-const boundedReturningWalletUiContract = [
-  'Always release the login control after a completed/failed attempt',
-  'if(button && !localStorage.getItem("zenitPinChallenge")'
-];
-const missingBoundedReturningWalletUi = boundedReturningWalletUiContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingBoundedReturningWalletUi.length > 0) {
-  throw new Error(`Bounded returning-wallet UI contract failed: missing ${missingBoundedReturningWalletUi.join(', ')}`);
+if (!meRouteSource.includes('full_name') || !meRouteSource.includes('coalesce(nullif($1,\'\'),username)')) {
+  throw new Error('Optional member profile contract failed: profile fields must remain optional');
 }
-
-// QR-wallet return can close the selector backdrop while leaving an existing
-// PIN input mounted. Re-dispatching the same server-issued challenge must reopen
-// that modal; otherwise the connected wallet lands on a visually blank page.
-const duplicatePinChallengeRecoveryContract = [
-  'if(document.getElementById("loginPin") && localStorage.getItem("zenitPinChallenge")===detail.challengeId){',
-  'document.getElementById("modalBackdrop")?.classList.add("returning-auth-open","open")',
-  'document.getElementById("onboarding")?.classList.add("hidden-screen")'
-];
-const missingDuplicatePinChallengeRecovery = duplicatePinChallengeRecoveryContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingDuplicatePinChallengeRecovery.length > 0) {
-  throw new Error(`Duplicate PIN challenge recovery contract failed: missing ${missingDuplicatePinChallengeRecovery.join(', ')}`);
+if (/VERIFY WALLET & CONTINUE TO PIN|CREATE PIN & OPEN DASHBOARD|VERIFY PIN & OPEN DASHBOARD/.test(indexHtml)) {
+  throw new Error('Wallet-first authentication contract failed: a login PIN gate remains in the frontend');
 }
-
-const pinOnlyAuthContract = [
-  'id="loginPinSubmit"',
-  'id="restartPinLogin"',
-  'VERIFY PIN & OPEN DASHBOARD',
-  'CREATE PIN & OPEN DASHBOARD',
-  'data-action="profile-pin-save"',
-  'id="profilePinConfirm"',
-  '/api/auth/pin/change'
-];
-const missingPinOnlyAuth = pinOnlyAuthContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingPinOnlyAuth.length > 0) {
-  throw new Error(`PIN-only authentication contract failed: missing ${missingPinOnlyAuth.join(', ')}`);
-}
-if (/biometric|passkey|PublicKeyCredential|webauthn|navigator\.credentials/i.test(indexHtml)) {
-  throw new Error('PIN-only authentication contract failed: paused biometric/passkey frontend code remains');
-}
-if (/verify (your )?email|email verification/i.test(indexHtml)) {
-  throw new Error('Email-free registration contract failed: email verification language remains in the frontend');
+if (!indexHtml.includes('id="onboarding"') || !indexHtml.includes('id="registrationScreen"')) {
+  throw new Error('Frozen legacy screens must remain in the frontend bundle for reversible compatibility');
 }
 
 // The Render service's rootDir is backend, but this build intentionally bundles the
