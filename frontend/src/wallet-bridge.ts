@@ -263,7 +263,7 @@ async function authenticate(address: `0x${string}`) {
 
   window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Approve the ZENIT ownership request in the wallet you connected…' } }));
   window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Signature request sent. APPROVE IN YOUR CONNECTED WALLET. If you connected this desktop by scanning a QR code, open the wallet app you scanned with on your phone (for example, MetaMask, Trust Wallet, or another supported wallet) and approve the ZENIT ownership request there. If you are using this site on your phone, switch to the wallet app or wallet browser you connected with and approve the request. A push notification is not guaranteed, so open the wallet manually. Keep this page open; approval can take up to 90 seconds.' } }));
-  const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 90000, 'No wallet signature was received within 90 seconds. Open the wallet you connected with (for example, MetaMask, Trust Wallet, or another supported wallet) and check for the pending ZENIT request. For desktop QR connections, check the phone wallet app; for phone-browser connections, switch to the connected wallet app or wallet browser. Do not rely on a push notification. If no request is visible, cancel any pending request and press VERIFY WALLET & CONTINUE TO PIN to retry.');
+  const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 90000, 'No wallet signature was received within 90 seconds. Open the wallet you connected with (for example, MetaMask, Trust Wallet, or another supported wallet) and check for the pending ZENIT request. For desktop QR connections, check the phone wallet app; for phone-browser connections, switch to the connected wallet app or wallet browser. Do not rely on a push notification. If no request appears, cancel any pending wallet request, return to the ZENIT welcome page and press CONNECT WALLET to retry.');
   let authMode = localStorage.getItem('zenitAuthMode') || 'existing';
   let walletHandoffToken = '';
   if (authMode === 'onboarding') {
@@ -352,7 +352,7 @@ async function reconcileAppKitAccount(address: string, timeoutMs = 20000) {
       (window as any).zenitSetWallet?.(true, address);
       (window as any).zenitToast?.(
         'Wallet connected; sign-in provider still syncing',
-        'Your phone approved the connection, but the browser signing provider has not finished initializing. Keep this page open and retry sign-in; your dashboard remains protected until signature and PIN verification complete.',
+        'Your phone approved the connection, but the browser signing provider has not finished initializing. Keep this page open and retry sign-in; your dashboard remains protected until ZENIT verifies the wallet ownership signature.',
         'warning'
       );
     }
@@ -650,8 +650,8 @@ async function openWallet(onNeedWalletSelector?: () => void) {
         }
         const authenticated = await completeWalletLogin(Math.max(1000, deadline - Date.now()));
         if (authenticated) return true;
-        // PIN verification is a separate required step. Stop wallet polling as soon
-        // as the server issues the challenge; the PIN screen already owns the modal.
+        // Keep the compatibility guard for an older in-flight tab, but the current
+        // wallet-first authentication flow completes with the verified signature.
         if (pinChallengePending) return false;
         if (Date.now() < authRetryAt) return false;
       }
