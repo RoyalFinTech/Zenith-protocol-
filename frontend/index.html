@@ -1148,12 +1148,12 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       <h1 id="onboardTitle">A connected decentralized ecosystem on BNB Smart Chain.</h1>
       <p id="onboardText">Explore Zenit's transparent network architecture and matrix structure.</p>
       <div class="onboard-points" id="onboardPoints"><div class="onboard-point"><span class="check">✓</span>Structural network visualization</div><div class="onboard-point"><span class="check">✓</span>Institutional-grade production interface</div></div>
-      <div class="onboard-actions"><button class="btn primary" id="onboardNext">GET STARTED <span>→</span></button><button class="btn ghost" id="onboardSkip">EXPLORE WORKSPACE</button></div>
-       <div class="onboard-existing" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)">
+      <div class="onboard-actions"><button class="btn primary" id="onboardNext">GET STARTED <span>→</span></button><button class="btn ghost" id="onboardSkip" style="display:none" aria-hidden="true" tabindex="-1">EXPLORE WORKSPACE</button></div>
+       <div class="onboard-existing" style="display:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)">
          <span>Already have a ZENIT account?</span>
          <button type="button" class="btn ghost" id="onboardExistingLogin" data-action="existing-wallet-login" style="margin-left:8px;padding:8px 11px">CONNECT WALLET / LOGIN</button>
        </div>
-      <div class="onboard-pager" id="onboardPager" aria-label="Onboarding steps"><button class="page-dot active" aria-label="Step 1"></button><button class="page-dot" aria-label="Step 2"></button><button class="page-dot" aria-label="Step 3"></button><button class="page-dot" aria-label="Step 4"></button></div>
+      <div class="onboard-pager" id="onboardPager" aria-label="Onboarding steps" style="display:none"><button class="page-dot active" aria-label="Step 1"></button><button class="page-dot" aria-label="Step 2"></button><button class="page-dot" aria-label="Step 3"></button><button class="page-dot" aria-label="Step 4"></button></div>
     </div>
   </section>
 
@@ -1162,10 +1162,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     (() => {
       let step = 0;
       const data = [
-        ["01 / 04 · Welcome","A connected decentralized ecosystem on BNB Smart Chain.","Explore wallet-connected access, blockchain-powered transactions, member programs and transparent on-chain activity across the ZENIT network.",["BNB Smart Chain ecosystem","Wallet-connected participation","On-chain activity"],"GET STARTED","/zenit-financial-workspace.svg","Dark financial trading workspace with market charts and USDT visuals","YOUR JOURNEY","A secure digital wealth workspace"],
-        ["02 / 04 · Wealth","SEE YOUR FUNDS CLEARLY","Follow your digital-asset activity with a clean visual language inspired by markets, USDT and transparent participation.",["USDT-focused workspace","BNB Smart Chain","Clear financial metrics"],"CONTINUE","/zenit-financial-workspace.svg","Financial analytics and market charts","DIGITAL WEALTH","USDT · FUNDS · PARTICIPATION"],
-        ["03 / 04 · Network","SEE THE STRUCTURE CLEARLY","Understand your matrix, team, activity and referral identity through a visual network experience.",["Network visualization","Matrix structure","Live activity"],"CONTINUE","/zenit-financial-workspace.svg","Financial workspace with trading monitors and market data","NETWORK VIEW","STRUCTURE · ACTIVITY · GROWTH"],
-        ["04 / 04 · Ready","READY TO CREATE YOUR IDENTITY","Choose your username, mandatory email and 4-digit PIN. Connect your wallet, then enter the live workspace.",["Username + mandatory email","Optional WhatsApp recovery","Wallet + PIN security"],"CREATE IDENTITY","/zenit-financial-workspace.svg","Modern professional financial workspace","NEXT STEP","IDENTITY → EMAIL → WALLET"]
+        ["WELCOME TO ZENIT PROTOCOL","Your wallet is your member identity.","Connect your BNB Smart Chain wallet to create your secure ZENIT account or return to your existing dashboard. No registration form or login PIN is required.",["Wallet-based member identity","Referral link preserved automatically","Your dashboard opens after wallet verification"],"CONNECT WALLET","/zenit-financial-workspace.svg","Financial workspace with market charts and USDT visuals","YOUR WALLET","ONE WALLET · ONE MEMBER IDENTITY"]
       ];
       function paint(){
         const d=data[step];
@@ -1197,18 +1194,12 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       }
     document.addEventListener("click",async e=>{
         const next=e.target.closest("#onboardNext");
-        const skip=e.target.closest("#onboardSkip");
-        if(next){
-          e.preventDefault(); e.stopImmediatePropagation();
-          step++;
-          if(step>=4){showRegistration();}else{paint();}
-          return;
-        }
-        if(skip){
-          e.preventDefault(); e.stopImmediatePropagation();
-          step=3; paint();
-          return;
-        }
+        if(!next)return;
+        e.preventDefault();e.stopImmediatePropagation();
+        localStorage.setItem("zenitAuthMode","existing");
+        const openWallet=window.zenitOpenWallet;
+        if(typeof openWallet!=="function"){window.zenitToast?.("Wallet is still loading","Please wait a moment and try again.","warning");return;}
+        try{await openWallet();}catch(error){window.zenitToast?.("Wallet unavailable",error instanceof Error?error.message:String(error),"error");}
       },true);
       paint();
     })();
@@ -2127,79 +2118,21 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         localStorage.removeItem("zenitRegistrationVerified");
         localStorage.removeItem("zenitAuthMode");
       }
-      if(restorePendingRegistration()){finishSplash();return;}
-      // Legacy or expired handoffs must not make a returning member appear to be a new signup.
-      if(localStorage.getItem("zenitWalletHandoffToken")){
-        localStorage.removeItem("zenitWalletHandoffToken");
-        localStorage.removeItem("zenitWalletHandoffIssuedAt");
-        localStorage.removeItem("zenitPendingRegistrationDraft");
-        localStorage.removeItem("zenitPendingRegistrationEmail");
-        localStorage.setItem("zenitAuthMode","existing");
+      // Wallet-first entry: registration handoffs and login PIN challenges are retired.
+      // Keep the legacy onboarding DOM in place for compatibility, but expose only
+      // the single welcome/connect-wallet screen.
+      for(const key of ["zenitWalletHandoffToken","zenitWalletHandoffIssuedAt","zenitPendingRegistrationDraft","zenitPendingRegistrationEmail","zenitRegistrationVerified","zenitPinChallenge","zenitPinChallengeSetup","zenitPinChallengeAddress","zenitPinChallengeExpiresAt"]){
+        localStorage.removeItem(key);
       }
-      // A PIN challenge is a server-issued, short-lived continuation of wallet
-      // ownership verification. Preserve it across the QR wallet's browser resume:
-      // the PIN controller below reconstructs its UI from the saved challenge.
-      const pendingPinChallenge=localStorage.getItem("zenitPinChallenge");
-      if(pendingPinChallenge){
-        localStorage.setItem("zenitAuthMode","existing");
-        showReturningStartupLoading();
-        document.getElementById("onboarding")?.classList.add("hidden-screen");
-        document.getElementById("registrationScreen")?.classList.add("hidden-screen");
-        document.getElementById("appShell")?.classList.add("hidden");
-        finishSplash();
-        // Do not wait for the independent 15-second watchdog to redispatch the
-        // saved challenge. Wait only for the PIN listener, then render immediately.
-        if(!await waitForReturningLoginReady()){showStartupFallback(new Error("PIN controller did not become ready"));return;}
-        const expiresAt=Number(localStorage.getItem("zenitPinChallengeExpiresAt")||0);
-        if(expiresAt>0 && Date.now()>=expiresAt){
-          localStorage.removeItem("zenitPinChallenge");
-          localStorage.removeItem("zenitPinChallengeSetup");
-          localStorage.removeItem("zenitPinChallengeAddress");
-          localStorage.removeItem("zenitPinChallengeExpiresAt");
-          window.zenitResetPinChallenge?.();
-          hideReturningStartupLoading();
-          window.zenitOpenReturningLogin?.();
-          window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
-          return;
-        }
-        hideReturningStartupLoading();
-        window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
-          challengeId:pendingPinChallenge,
-          setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
-          address:localStorage.getItem("zenitPinChallengeAddress")||"",
-          expiresAt:expiresAt||undefined
-        }}));
-        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
-        return;
-      }
-      // If the member was already in the returning-login flow, keep that route on reload
-      // even when the wallet provider has not restored its connection yet.
-      if(localStorage.getItem("zenitAuthMode")==="existing" || localStorage.getItem("zenitKnownMember")==="1"){
-        // A browser that has completed a member login must return to secure login
-        // after its session expires, even if its wallet provider is not restored.
-        localStorage.setItem("zenitAuthMode","existing");
-        // Keep a visible, accessible secure-login state while the later controller initializes.
-        showReturningStartupLoading();
-        finishSplash();
-        if(!await waitForReturningLoginReady()){showStartupFallback();return;}
-        hideReturningStartupLoading();
-        window.zenitOpenReturningLogin();
-        return;
-      }
-      try{
-        if(await waitForWalletBridgeReady()&&await window.zenitHasRestoredWalletConnection()){
-          localStorage.setItem("zenitAuthMode","existing");
-          if(!await waitForReturningLoginReady()){showStartupFallback();return;}
-          window.zenitOpenReturningLogin();
-          finishSplash();
-          return;
-        }
-      }catch(error){console.warn("Returning-wallet detection deferred:",error);}
+      localStorage.setItem("zenitAuthMode","existing");
+      document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+      document.getElementById("appShell")?.classList.add("hidden");
       document.getElementById("onboarding")?.classList.remove("hidden-screen");
       finishSplash();
+      document.body?.classList.remove("startup-pending");
       window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
     }
-        window.addEventListener("zenit:splash-ready", runSplashRouter, { once: true });
+    window.addEventListener("zenit:splash-ready", runSplashRouter, { once: true });
     if(window.__zenitSplashReady) runSplashRouter();
   </script>
 <script id="zenitRegistrationQaController">
