@@ -987,13 +987,16 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       let recoveryTimer = 0;
       let routeResolved = false;
       let lastStartupFault = null;
-      let lastPinEvent = null;
       const recordStartupFault = (kind, message, file = "", line = 0, column = 0) => {
-        lastStartupFault = { kind, message: String(message || "Unknown frontend failure").slice(0, 500), file: String(file || "").split("?")[0].slice(-180), line: Number(line || 0), column: Number(column || 0) };
+        lastStartupFault = {
+          kind,
+          message: String(message || "Unknown frontend failure").slice(0, 500),
+          file: String(file || "").split("?")[0].slice(-180),
+          line: Number(line || 0),
+          column: Number(column || 0)
+        };
         console.error("[ZENIT startup diagnostic]", lastStartupFault);
       };
-      // Capture errors before the large application script executes. These details
-      // are rendered in the recovery UI so diagnosis does not depend on DevTools.
       window.addEventListener("error", event => {
         const target = event.target;
         if (target && target !== window && (target.tagName === "SCRIPT" || target.tagName === "LINK")) {
@@ -1006,115 +1009,71 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         const reason = event.reason;
         recordStartupFault("promise-rejection", reason?.stack || reason?.message || String(reason || "Unhandled promise rejection"));
       });
-      const visible = (element) => Boolean(element && !element.classList.contains("hidden-screen") && !element.classList.contains("hidden"));
-      const revealWelcome = (reason) => {
+      const visible = element => Boolean(element && !element.classList.contains("hidden-screen") && !element.classList.contains("hidden"));
+      const revealWelcome = reason => {
         if (routeResolved) return;
         const splash = document.getElementById("splash");
         const onboarding = document.getElementById("onboarding");
         const registration = document.getElementById("registrationScreen");
         const appShell = document.getElementById("appShell");
         const backdrop = document.getElementById("modalBackdrop");
-        // Never cover an active login/PIN modal or a screen that another route rendered.
-        const returningMember = (() => {
-          try { return localStorage.getItem("zenitAuthMode") === "existing" || localStorage.getItem("zenitKnownMember") === "1" || !!localStorage.getItem("zenitPinChallenge"); }
-          catch (_) { return false; }
-        })();
-        if (returningMember) {
-          // Returning members never fall back to first-time onboarding. First try
-          // the main PIN/login controller, then verify that it actually rendered.
-          if (splash) { splash.classList.add("done"); splash.setAttribute("aria-hidden", "true"); }
-          onboarding?.classList.add("hidden-screen");
-          registration?.classList.add("hidden-screen");
-          appShell?.classList.add("hidden");
-          document.body?.classList.remove("startup-pending");
 
-          const showReturningRecovery = (reason) => {
-            let recovery = document.getElementById("zenitReturningRecovery");
-            if (!recovery) {
-              recovery = document.createElement("section");
-              recovery.id = "zenitReturningRecovery";
-              recovery.setAttribute("role", "alert");
-              recovery.setAttribute("aria-live", "assertive");
-              recovery.style.cssText = "position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:#07111f;color:#f2f7fd;font:14px system-ui";
-              recovery.innerHTML = '<div style="width:min(100%,460px);padding:32px;border:1px solid rgba(240,207,114,.3);border-radius:20px;background:#0b1829;text-align:center"><strong style="letter-spacing:.15em;color:#f0cf72">ZENIT PROTOCOL</strong><h1 style="font-size:28px">Secure login needs a refresh</h1><p id="zenitReturningRecoveryReason" style="color:#a9b8ca;line-height:1.7">The login screen did not finish opening. Your account and PIN remain protected.</p><button id="zenitRetryReturningLogin" type="button" style="width:100%;padding:15px;border:0;border-radius:10px;background:#f0cf72;color:#17130a;font-weight:800">RELOAD SECURE LOGIN</button></div>';
-              document.body.appendChild(recovery);
-              recovery.querySelector("#zenitRetryReturningLogin")?.addEventListener("click", () => window.location.reload());
-            }
-            const reasonNode = recovery.querySelector("#zenitReturningRecoveryReason");
-            const diagnostic = [
-              "App controller: " + (window.__zenitAppReady === true ? "READY" : "NOT READY"),
-              "Wallet bridge: " + (typeof window.zenitHasRestoredWalletConnection === "function" ? "READY" : "NOT READY"),
-              "PIN challenge: " + (localStorage.getItem("zenitPinChallenge") ? "PRESENT" : "ABSENT"),
-              "PIN event: " + (lastPinEvent?.received ? (lastPinEvent.rendered ? "RENDERED" : "RECEIVED BUT NOT RENDERED") : "NOT RECEIVED"),
-              lastStartupFault ? "First captured fault: " + lastStartupFault.kind + ": " + lastStartupFault.message + (lastStartupFault.file ? " [" + lastStartupFault.file + ":" + lastStartupFault.line + ":" + lastStartupFault.column + "]" : "") : "No uncaught startup error captured",
-              reason ? "Watchdog: " + String(reason).slice(0, 180) : ""
-            ].filter(Boolean).join(" · ");
-            if (reasonNode) reasonNode.textContent = "Secure login diagnostic: " + diagnostic + ". Reload to retry. Your account and PIN remain protected.";
-            recovery.hidden = false;
-          };
-
-          try {
-            if (typeof window.zenitOpenReturningLogin === "function") window.zenitOpenReturningLogin();
-          } catch (error) {
-            console.error("[ZENIT startup recovery] Returning login controller failed", error);
-          }
-
-          // Do not mark routing complete just because an event was dispatched.
-          // Confirm that a real PIN form or returning-login panel is visible.
-          window.setTimeout(() => {
-            const modal = document.getElementById("modal");
-            const backdrop = document.getElementById("modalBackdrop");
-            const modalOpen = Boolean(backdrop?.classList.contains("open"));
-            const pinVisible = Boolean(modalOpen && modal?.querySelector("#loginPin"));
-            const loginVisible = Boolean(modalOpen && modal?.querySelector(".returning-auth-panel"));
-            if (!pinVisible && !loginVisible) {
-              showReturningRecovery("the PIN/login controller did not produce a visible screen");
-              console.error("[ZENIT startup watchdog] PIN/login event had no visible receiver.", reason || "route timeout");
-            }
-            routeResolved = true;
-            window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
-          }, 250);
+        // Preserve a dashboard or an already-open wallet/authentication surface.
+        if (visible(appShell) || backdrop?.classList.contains("open")) {
+          routeResolved = true;
+          clearTimeout(recoveryTimer);
+          window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
           return;
         }
-        if (visible(onboarding)) {
-          // First-time visitors may see the welcome/onboarding experience.
-          if (splash) { splash.classList.add("done"); splash.setAttribute("aria-hidden", "true"); }
+        if (onboarding && visible(onboarding)) {
+          splash?.classList.add("done");
+          splash?.setAttribute("aria-hidden", "true");
           document.body?.classList.remove("startup-pending");
           routeResolved = true;
+          clearTimeout(recoveryTimer);
+          window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
           return;
         }
-        if (visible(registration) || visible(appShell) || backdrop?.classList.contains("open")) {
-          routeResolved = true;
-          return;
-        }
-        if (splash) { splash.classList.add("done"); splash.setAttribute("aria-hidden", "true"); }
-        if (onboarding) { onboarding.classList.remove("hidden-screen"); onboarding.setAttribute("aria-hidden", "false"); }
+
+        // New and returning members use the same wallet-first entry route.
+        // Old browser markers must never send a member to the retired PIN login.
+        splash?.classList.add("done");
+        splash?.setAttribute("aria-hidden", "true");
+        onboarding?.classList.remove("hidden-screen");
+        onboarding?.setAttribute("aria-hidden", "false");
         registration?.classList.add("hidden-screen");
         appShell?.classList.add("hidden");
         document.body?.classList.remove("startup-pending");
         window.__zenitStartupRecovered = true;
-        console.error("[ZENIT startup watchdog] Restored welcome screen because startup routing did not render.", reason || "route timeout");
+        routeResolved = true;
+        clearTimeout(recoveryTimer);
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+        console.error("[ZENIT startup watchdog] Restored wallet-first welcome screen.", {
+          reason: String(reason || "route timeout").slice(0, 180),
+          firstFault: lastStartupFault
+        });
       };
-      window.addEventListener("zenit:startup-route-ready", () => { routeResolved = true; clearTimeout(recoveryTimer); }, { once: true });
+
+      window.addEventListener("zenit:startup-route-ready", () => {
+        routeResolved = true;
+        clearTimeout(recoveryTimer);
+      }, { once: true });
       window.addEventListener("error", event => {
-        if (routeResolved) return;
-        setTimeout(() => revealWelcome(event.message || "uncaught frontend error"), 0);
+        if (!routeResolved) setTimeout(() => revealWelcome(event.message || "uncaught frontend error"), 0);
       });
       window.addEventListener("unhandledrejection", event => {
-        if (routeResolved) return;
-        setTimeout(() => revealWelcome(event.reason?.message || String(event.reason || "unhandled promise rejection")), 0);
+        if (!routeResolved) setTimeout(() => revealWelcome(event.reason?.message || String(event.reason || "unhandled promise rejection")), 0);
       });
-      const armIndependentRecovery = (delay = 15000) => {
+
+      const armIndependentRecovery = delay => {
         clearTimeout(recoveryTimer);
-        recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within 15 seconds"), delay);
+        recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within the recovery window"), delay);
       };
-      // Arm immediately, not only after the splash event. If the splash bootstrap
-      // itself throws (for example, blocked localStorage), recovery still runs.
       armIndependentRecovery(20000);
       window.addEventListener("zenit:splash-ready", () => armIndependentRecovery(15000), { once: true });
       window.addEventListener("pageshow", () => {
-        if (!routeResolved && !window.__zenitSplashReady) armIndependentRecovery(20000);
-      }, { once: true });
+        if (!routeResolved) armIndependentRecovery(15000);
+      });
     })();
   </script>
 
