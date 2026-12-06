@@ -975,7 +975,14 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
 
   <!-- Independent startup watchdog: this script is intentionally outside the large
        application controller so it still runs if that controller throws at runtime. -->
-  <script id="zenitIndependentStartupRecovery">
+  <script id="zenitWalletFirstLegacyStateCleanup">
+  // Clear legacy PIN/registration routing hints before the independent startup watchdog runs.
+  // A valid server session is preserved; every member now enters through wallet-first routing.
+  try {
+    for (const key of ["zenitAuthMode","zenitKnownMember","zenitWalletHandoffToken","zenitWalletHandoffIssuedAt","zenitPendingRegistrationDraft","zenitPendingRegistrationEmail","zenitPinChallenge","zenitPinChallengeSetup","zenitPinChallengeAddress","zenitPinChallengeExpiresAt"]) localStorage.removeItem(key);
+  } catch (_) {}
+</script>
+<script id="zenitIndependentStartupRecovery">
     (() => {
       let recoveryTimer = 0;
       let routeResolved = false;
