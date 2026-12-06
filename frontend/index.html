@@ -1006,13 +1006,6 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         const reason = event.reason;
         recordStartupFault("promise-rejection", reason?.stack || reason?.message || String(reason || "Unhandled promise rejection"));
       });
-      window.addEventListener("zenit:pin-required", event => {
-        lastPinEvent = { received: true, challengePresent: Boolean(event.detail?.challengeId), rendered: false };
-        window.setTimeout(() => {
-          const modal = document.getElementById("modal");
-          lastPinEvent.rendered = Boolean(document.getElementById("modalBackdrop")?.classList.contains("open") && modal?.querySelector("#loginPin"));
-        }, 0);
-      }, true);
       const visible = (element) => Boolean(element && !element.classList.contains("hidden-screen") && !element.classList.contains("hidden"));
       const revealWelcome = (reason) => {
         if (routeResolved) return;
@@ -1061,16 +1054,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
           };
 
           try {
-            const challengeId = localStorage.getItem("zenitPinChallenge");
-            if (challengeId) {
-              window.dispatchEvent(new CustomEvent("zenit:pin-required", { detail: {
-                challengeId,
-                setup: localStorage.getItem("zenitPinChallengeSetup") === "1",
-                address: localStorage.getItem("zenitPinChallengeAddress") || ""
-              }}));
-            } else if (typeof window.zenitOpenReturningLogin === "function") {
-              window.zenitOpenReturningLogin();
-            }
+            if (typeof window.zenitOpenReturningLogin === "function") window.zenitOpenReturningLogin();
           } catch (error) {
             console.error("[ZENIT startup recovery] Returning login controller failed", error);
           }
@@ -2149,170 +2133,18 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     requestView();backdrop.classList.remove("returning-auth-open");backdrop.classList.add("open");
   }
   function openReturningLogin(){
-    localStorage.setItem("zenitAuthMode","existing");
-    // This is a dedicated returning-member route. Never leave onboarding visible
-    // underneath it, including when a user cancels or the wallet selector closes.
+    // Legacy callers now resolve to the wallet-first welcome screen.
+    $("#modalBackdrop")?.classList.remove("open","returning-auth-open");
     $("#splash")?.classList.add("done");
-    $("#onboarding")?.classList.add("hidden-screen");
     $("#registrationScreen")?.classList.add("hidden-screen");
     $("#appShell")?.classList.add("hidden");
-    localStorage.removeItem("zenitWalletHandoffToken");
-    localStorage.removeItem("zenitWalletHandoffIssuedAt");
-    localStorage.removeItem("zenitPendingRegistrationDraft");
-    localStorage.removeItem("zenitPendingRegistrationEmail");
-    const backdrop=$("#modalBackdrop"),modal=$("#modal");if(!backdrop||!modal)return;
-    const returnTarget=""; // Returning members must never navigate back to first-time onboarding.
-    backdrop.classList.add("returning-auth-open");
-    modal.innerHTML='<div class="returning-auth-page"><section class="returning-auth-panel"><button class="returning-auth-close" type="button" id="cancelReturningLogin" aria-label="Cancel wallet login" title="Cancel">×</button><header class="returning-auth-brand"><img src="/zenit-logo.png" alt="ZENIT Protocol logo"><div><strong>ZENIT <span>PROTOCOL</span></strong><small><a class="royalfintech-link" href="https://royalfintechwebsite.onrender.com/" target="_blank" rel="noopener noreferrer">POWERED BY ROYAL FINTECH ↗</a></small></div></header><div class="returning-auth-eyebrow">RETURNING MEMBER ACCESS</div><h1 class="returning-auth-title">Welcome back.</h1><p class="returning-auth-copy">Connect your registered wallet to verify ownership, then enter your 4-digit security PIN to open your ZENIT dashboard.</p><div class="returning-auth-wallet" id="returningWalletCard"><span class="returning-auth-wallet-mark" aria-hidden="true">◈</span><div class="returning-auth-wallet-copy"><strong><i class="returning-auth-active-dot" id="returningWalletActiveDot" aria-hidden="true"></i><span id="returningWalletLabel">Wallet connection</span></strong><small id="returningWalletAddress" class="mono">Checking this device…</small><small id="returningLoginStatus">Checking whether your registered wallet is already connected…</small></div></div><button class="returning-auth-action" type="button" id="connectReturningWallet">CHECKING WALLET…</button><p class="returning-auth-note">Your wallet confirms account ownership. Your PIN is the only active sign-in verification step.</p><button class="returning-auth-link" type="button" id="forgotPinAccess">FORGOT YOUR PIN? GET ACCESS HELP</button><button class="returning-auth-link" type="button" id="closeReturningLogin">BACK TO WELCOME</button><footer class="returning-auth-footer">ZENIT PROTOCOL · <a class="royalfintech-link" href="https://royalfintechwebsite.onrender.com/" target="_blank" rel="noopener noreferrer">POWERED BY ROYAL FINTECH ↗</a></footer></section></div>';
-    backdrop.classList.remove("open");requestAnimationFrame(()=>backdrop.classList.add("open"));
-    const button=$("#connectReturningWallet"),status=$("#returningLoginStatus");
-    const walletCard=$("#returningWalletCard"),walletLabel=$("#returningWalletLabel"),walletAddress=$("#returningWalletAddress"),walletDot=$("#returningWalletActiveDot");
-    const renderWalletState=(connected,address)=>{
-      const valid=!!connected&&/^0x[a-fA-F0-9]{40}$/.test(String(address||""));
-      walletCard?.classList.toggle("is-connected",valid);
-      if(walletDot)walletDot.setAttribute("aria-label",valid?"Wallet connected; ownership verification required":"Wallet not connected");
-      if(walletLabel)walletLabel.textContent=valid?"WALLET CONNECTED · SIGNATURE REQUIRED":"WALLET NOT CONNECTED";
-      if(walletAddress){walletAddress.textContent=valid?String(address).slice(0,8)+"…"+String(address).slice(-4):"Connect your registered wallet";walletAddress.classList.toggle("returning-auth-wallet-address",valid);}
-      // The wallet bridge updates this card as soon as QR/mobile approval is
-      // observed. Keep the action and explanation in sync with that same event.
-      // A connection is not ownership verification: this action explicitly asks
-      // the member to approve the signature before the backend issues an application session.
-      if(button&&!button.disabled){
-        button.textContent=valid?"VERIFY WALLET & OPEN DASHBOARD →":"CONNECT REGISTERED WALLET →";
-      }
-      if(status&&!button?.disabled){
-        status.textContent=valid
-          ?"Wallet connected. Approve one ZENIT ownership signature to open your dashboard. No login PIN is required."
-          :"No active wallet connection found. Connect the wallet already registered to your ZENIT account.";
-      }
-    };
-    window.zenitRenderReturningWalletState=renderWalletState;
-    renderWalletState(appState.wallet.connected,appState.wallet.address);
-    const onWalletAuthProgress=(event)=>{if(status&&event.detail?.message){status.textContent=event.detail.message;status.classList.add("wallet-approval-pending");status.setAttribute("aria-live","assertive");status.setAttribute("role","status");}};
-    window.addEventListener("zenit:wallet-auth-progress",onWalletAuthProgress);
-    let probeInFlight=false;
-    const setState=(state)=>{
-      if(!button||!status)return;
-      button.disabled=false;button.removeAttribute("aria-busy");
-      if(state==="authenticated"){backdrop.classList.remove("open","returning-auth-open");return;}
-      if(state==="connected"){
-        button.textContent="VERIFY WALLET & CONTINUE TO PIN →";
-        status.textContent="Wallet connected. Select “VERIFY WALLET & CONTINUE TO PIN” and approve the ZENIT ownership signature. Your PIN screen opens after server verification.";status.classList.remove("wallet-approval-pending");
-        renderWalletState(true,appState.wallet.address);
-      }else{
-        button.textContent="CONNECT REGISTERED WALLET →";
-        status.textContent="No active wallet connection found. Connect the wallet already registered to your ZENIT account.";status.classList.remove("wallet-approval-pending");
-        renderWalletState(false,"");
-      }
-    };
-    const checkExisting=async()=>{
-      if(probeInFlight)return;probeInFlight=true;
-      if(button){button.disabled=true;button.setAttribute("aria-busy","true");button.textContent="CHECKING WALLET…";}
-      if(status)status.textContent="Checking this device for your registered wallet…";
-      let probeTimer=0;
-      try{
-        const probe=window.zenitTryExistingWalletLogin;
-        if(typeof probe!=="function"){setState("disconnected");return;}
-        const result=await Promise.race([
-          probe(),
-          new Promise(resolve=>{probeTimer=window.setTimeout(()=>resolve("timeout"),14000);})
-        ]);
-        if(result==="timeout"){
-          setState(appState.wallet.connected?"connected":"disconnected");
-          if(status)status.textContent="Wallet check timed out. You can still press Connect Registered Wallet to retry.";
-          toast("Wallet check timed out","The wallet service did not finish initializing. Retry when ready; no signature or PIN was requested.","warning");
-        }else{
-          const detectedAddress=result==="connected"
-            ? (window.zenitGetConnectedWalletAddress?.()||appState.wallet.address||"")
-            : "";
-          if(result==="connected" && /^0x[a-fA-F0-9]{40}$/.test(String(detectedAddress))){
-            window.zenitSetWallet?.(true,detectedAddress);
-          }
-          setState(result==="authenticated"?"authenticated":result==="connected"?"connected":"disconnected");
-        }
-      }catch(error){
-        setState(appState.wallet.connected?"connected":"disconnected");
-        if(status)status.textContent="Wallet check could not finish. Press Connect Registered Wallet to retry.";
-        toast("Wallet check incomplete",error?.message||"Use the wallet button to try again.","info");
-      }finally{if(probeTimer)clearTimeout(probeTimer);probeInFlight=false;}
-    };
-    const cancelReturningLogin=()=>{
-      window.removeEventListener("zenit:wallet-auth-progress",onWalletAuthProgress);
-      if(localStorage.getItem("zenitPinChallenge")){toast("PIN verification required","Complete your PIN verification to access your dashboard.","warning");return;}
-      // Returning members must not be sent back through first-time onboarding.
-      // Dismiss the login modal into a small, explicit cancelled state instead.
-      localStorage.removeItem("zenitAuthMode");
-      backdrop.classList.remove("open","returning-auth-open");
-      document.getElementById("zenitLoginCancelled")?.remove();
-      const cancelled=document.createElement("section");
-      cancelled.id="zenitLoginCancelled";
-      cancelled.setAttribute("role","status");
-      cancelled.setAttribute("aria-live","polite");
-      cancelled.style.cssText="position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at 50% 12%,rgba(202,166,82,.16),transparent 38%),linear-gradient(145deg,#070d16,#101923 58%,#090d13);color:#f2f7fd;font:14px system-ui";
-      cancelled.innerHTML='<div style="width:min(100%,480px);padding:30px;border:1px solid rgba(240,207,114,.25);border-radius:20px;background:#0b1829;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.4)"><strong style="color:#f0cf72;letter-spacing:.16em">ZENIT PROTOCOL</strong><h1 style="font-size:29px;margin:18px 0 9px">Sign-in paused</h1><p style="color:#a9b8ca;line-height:1.7">Your login was cancelled. Your wallet and account remain unchanged. You can return to secure sign-in whenever you are ready.</p><button id="retryCancelledLogin" type="button" style="width:100%;min-height:48px;margin-top:14px;border:0;border-radius:10px;background:linear-gradient(180deg,#f0d17a,#b68e3d);color:#1b160b;font-weight:900">RETURN TO SECURE LOGIN →</button></div>';
-      document.body.appendChild(cancelled);
-      cancelled.querySelector("#retryCancelledLogin")?.addEventListener("click",()=>{
-        cancelled.remove();
-        openReturningLogin();
-      });
-    };
-    $("#cancelReturningLogin")?.addEventListener("click",cancelReturningLogin);
-    $("#closeReturningLogin")?.addEventListener("click",cancelReturningLogin);
-    button?.addEventListener("click",async()=>{
-      if(probeInFlight)return;
-      const walletLogin=window.zenitOpenWallet;
-      if(typeof walletLogin!=="function"){toast("Wallet login is loading","Wait a moment and try again.","warning");return;}
-      if(button){button.disabled=true;button.setAttribute("aria-busy","true");button.textContent="CONTINUING…";}
-      if(status)status.textContent="Verifying your wallet ownership before requesting your security PIN…";
-      try{
-        await walletLogin(()=>{
-          // The provider selector may temporarily cover this screen, but onboarding
-          // must not become the fallback behind it for an existing member.
-          document.getElementById("onboarding")?.classList.add("hidden-screen");
-          document.getElementById("registrationScreen")?.classList.add("hidden-screen");
-          backdrop.classList.remove("open","returning-auth-open");
-        });
-        const pendingChallenge=localStorage.getItem("zenitPinChallenge");
-        if(pendingChallenge){
-          // Do not assume the PIN event was rendered just because its ID was saved.
-          // Re-dispatch after wallet handoff if the PIN form is not actually in the DOM.
-          if(!document.getElementById("loginPin")){
-            window.dispatchEvent(new CustomEvent("zenit:pin-required",{detail:{
-              challengeId:pendingChallenge,
-              setup:localStorage.getItem("zenitPinChallengeSetup")==="1",
-              address:localStorage.getItem("zenitPinChallengeAddress")||""
-            }}));
-          }
-          return;
-        }
-        if(document.getElementById("loginPin"))return;
-        if(!$("#appShell")?.classList.contains("hidden")){backdrop.classList.remove("open","returning-auth-open");return;}
-        setState(appState.wallet.connected?"connected":"disconnected");
-        if(status)status.textContent=appState.wallet.connected
-          ?"Wallet connected. Select “VERIFY WALLET & CONTINUE TO PIN” and approve the ZENIT ownership signature. Your PIN screen opens after server verification."
-          :"Wallet connection was not completed. You can cancel or retry with your registered wallet.";
-        backdrop.classList.add("returning-auth-open","open");
-      }catch(error){
-        setState(appState.wallet.connected?"connected":"disconnected");
-        toast("Wallet login failed",error?.message||String(error),"error");
-      }finally{
-        // Always release the login control after a completed/failed attempt.
-        // The wallet selector intentionally hides the returning-login backdrop,
-        // so checking only backdrop.open can leave the detached/hidden button stuck.
-        if(button && !localStorage.getItem("zenitPinChallenge") && $("#appShell")?.classList.contains("hidden")){
-          button.disabled=false;
-          button.removeAttribute("aria-busy");
-          if(!backdrop.classList.contains("open"))backdrop.classList.add("returning-auth-open","open");
-        }
-      }
-    });
-    $("#forgotPinAccess")?.addEventListener("click",()=>openPinRecoveryModal(()=>window.zenitOpenReturningLogin?.()));
-    void checkExisting();
+    $("#onboarding")?.classList.remove("hidden-screen");
+    document.body?.classList.remove("startup-pending");
+    window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
   }
   window.zenitOpenReturningLogin=openReturningLogin;
   window.zenitOpenExistingLogin=()=>openReturningLogin();
   document.addEventListener("input",(event)=>{const target=event.target;if(target instanceof HTMLInputElement&&["registrationUsername","registrationEmail","registrationDisplayName"].includes(target.id))schedule();},true);
-  window.addEventListener("zenit:pin-required",()=>setTimeout(()=>addPinToggle("loginPin"),0));
   document.addEventListener("DOMContentLoaded",bindPinInputs);
     bindPinInputs();
   window.__zenitAppReady=true;
