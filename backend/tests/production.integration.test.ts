@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Server } from 'node:http';
 import { issueSession } from '../src/services/jwt.js';
 import { adminLogin, hashAdminPassword } from '../src/services/admin-auth.js';
-import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { privateKeyToAccount } from 'viem/accounts';
 
 const integrationEnvironmentReady = Boolean(process.env.DATABASE_URL && process.env.JWT_SECRET);
@@ -254,6 +254,40 @@ describeProduction('production API against a real PostgreSQL test database', () 
       'select count(*)::int as count from user_sessions where user_id=$1', [userId]
     );
     expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+  });
+
+  it('resets only the withdrawal PIN and never creates or revokes a wallet session', async () => {
+    const challengeId = randomUUID();
+    const recoveryCode = '246810';
+    const otpHash = createHash('sha256').update(recoveryCode).digest('hex');
+    const before = await database.pool.query<{count:number}>(
+      'select count(*)::int as count from user_sessions where user_id=$1 and revoked_at is null', [userId]
+    );
+    await database.pool.query(
+      `insert into pin_reset_challenges(id,user_id,whatsapp_number,otp_hash,expires_at)
+       values($1,$2,'+15555550123',$3,now()+interval '10 minutes')`,
+      [challengeId,userId,otpHash]
+    );
+    try {
+      const response = await request('/api/auth/pin/reset/verify', {
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({challengeId,code:recoveryCode,newPin:'5731'})
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({updated:true,purpose:'withdrawal_pin'});
+      const after = await database.pool.query<{count:number}>(
+        'select count(*)::int as count from user_sessions where user_id=$1 and revoked_at is null', [userId]
+      );
+      expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+      const savedPin = await database.pool.query<{pin_hash:string|null}>(
+        'select pin_hash from app_users where id=$1', [userId]
+      );
+      expect(savedPin.rows[0]?.pin_hash).toMatch(/^scrypt\\$/);
+    } finally {
+      await database.pool.query('delete from pin_reset_challenges where id=$1',[challengeId]);
+      await database.pool.query('update app_users set pin_hash=null where id=$1',[userId]);
+    }
   });
 
   it('issues a wallet-authenticated session immediately for a returning member and preserves the stored transaction PIN', async () => {
