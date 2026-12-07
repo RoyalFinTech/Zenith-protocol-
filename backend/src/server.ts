@@ -15,7 +15,6 @@ import { env } from './config.js';
 import { healthcheck } from './db.js';
 import { HttpError } from './utils/http.js';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
-import { renderReferralPreviewHtml } from './utils/referral-preview.js';
 import { recordApiFailure, recordRateLimitedAuth, startAdminAlertMonitor } from './services/admin-alerts.js';
 
 const app=express();
@@ -71,24 +70,15 @@ app.use('/api/admin',(_req,res)=>res.status(410).json({error:'Legacy admin API r
 app.use('/api/admin-portal',adminPortalRoutes); app.use('/api/packages',packageRoutes); app.use('/api',mutationRoutes);
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const frontend=path.resolve(__dirname,'../frontend-dist');
-// Server-render metadata so social link unfurlers receive the official logo.
-// Existing shared links use /?ref=CODE. Keep those links branded too.
-app.get('/',(req,res,next)=>{
-  if(req.query.continue==='1' || typeof req.query.ref!=='string') return next();
-  try {
-    const html=renderReferralPreviewHtml(req.query.ref,env.appOrigin);
-    if(!html) return next(new HttpError(404,'Referral invitation not found'));
-    res.setHeader('Cache-Control','public, max-age=300, s-maxage=300');
-    res.type('html').send(html);
-  } catch(error) { next(error); }
-});
+// Referral URLs must enter through the same application shell as every other
+// visit. The splash is the first visible screen; the welcome screen appears only
+// after the splash-ready router runs. Keep the referral code in the query string
+// so wallet authentication can attribute it after the user connects.
 app.get('/r/:code',(req,res,next)=>{
-  try {
-    const html=renderReferralPreviewHtml(String(req.params.code ?? ''),env.appOrigin);
-    if(!html) return next(new HttpError(404,'Referral invitation not found'));
-    res.setHeader('Cache-Control','public, max-age=300, s-maxage=300');
-    res.type('html').send(html);
-  } catch(error) { next(error); }
+  const code=String(req.params.code ?? '').trim().toUpperCase();
+  if(!/^[A-F0-9]{12}$/.test(code)) return next(new HttpError(404,'Referral invitation not found'));
+  res.setHeader('Cache-Control','no-store');
+  res.redirect(302,'/?ref='+encodeURIComponent(code)+'&continue=1');
 });
 app.use(express.static(frontend,{index:'index.html',fallthrough:true}));
 app.use((req,res,next)=>{if(req.path.startsWith('/api/')||req.path==='/health'||req.path==='/config/public')return next(new HttpError(404,'Route not found'));const index=path.join(frontend,'index.html');res.sendFile(index,err=>err?next(new HttpError(404,'Frontend build not found; run npm run build')):undefined);});

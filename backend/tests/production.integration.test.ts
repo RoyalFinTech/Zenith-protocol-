@@ -70,6 +70,18 @@ describeProduction('production API against a real PostgreSQL test database', () 
     return fetch(`${baseUrl}${path}`, init);
   }
 
+  it('redirects referral links into the splash-first application route while preserving the code', async () => {
+    const response = await request('/r/a1b2c3d4e5f6', { redirect: 'manual' });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/?ref=A1B2C3D4E5F6&continue=1');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('rejects malformed referral links without rendering a pre-splash welcome page', async () => {
+    const response = await request('/r/not-a-valid-code', { redirect: 'manual' });
+    expect(response.status).toBe(404);
+  });
+
   async function signedWalletVerification(address: `0x${string}`, privateKey: `0x${string}`, walletHandoffToken?: string, referralCode?: string) {
     const account = privateKeyToAccount(privateKey);
     const nonceResponse = await request('/api/auth/nonce', {
