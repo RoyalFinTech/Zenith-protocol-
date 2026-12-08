@@ -96,6 +96,10 @@ describe('public communication and notification controls', () => {
     expect(publicHtml).toContain('href="/notifications.html"');
     expect(publicHtml).not.toContain('id="notificationMenu"');
     expect(publicHtml).toContain('zenitReadAnnouncementsV1');
+    expect(publicNotificationsPage).toContain('/api/public/announcements');
+    expect(publicNotificationsPage).toContain('Contact support');
+    expect(memberContactPage).toContain('/api/me/support-messages');
+    expect(memberContactPage).toContain('Feedback or review');
   });
   it('includes admin notification and support inbox pages with sign out in the hamburger menu', () => {
     expect(html).toContain('data-tab="notifications"');
