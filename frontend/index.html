@@ -2208,9 +2208,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
   }
 })();
 </script>
-</body>
-</html>
-
 <script>
 (()=>{const bell=document.getElementById('publicNotificationBell');if(!bell)return;const api=window.location.origin,readKey='zenitReadAnnouncementsV1';const readSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(readKey)||'[]'))}catch{return new Set()}};async function refresh(){try{const r=await fetch(api+'/api/public/announcements?limit=50',{cache:'no-store'});if(!r.ok)return;const items=(await r.json()).announcements||[],read=readSet();let unread=items.some(x=>!read.has(x.id));const token=localStorage.getItem('zenitToken');if(token){const p=await fetch(api+'/api/me/notifications?limit=50',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(p.ok){const notes=(await p.json()).notifications||[];unread=unread||notes.some(x=>!x.read_at)}}bell.classList.toggle('has-unread',unread)}catch{}}refresh();setInterval(refresh,45000);window.addEventListener('focus',refresh);})();
 </script>
+</body>
+</html>
