@@ -1998,3 +1998,13 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - The browser screenshot supplied on 2026-12-07 showed the splash loader stalled at 41%. Source review found that the splash's completion and recovery deadlines were all JavaScript timers. A blocked JavaScript main thread can stall those timers, leaving the splash visible indefinitely. A follow-up CSS compositor-driven emergency fade-out is being prepared in PR #116, with a 10-second failsafe and regression assertions. This is a fallback, not a claim that the actual device-side cause has been conclusively reproduced.
 - Production browser access remains unavailable from the execution environment; real referral URL, splash-to-welcome, wallet modal, and dashboard acceptance on the user's device is still required. Do not claim the splash issue fully resolved until this is verified.
 - No member, referral, wallet, PIN, session, or financial records were modified by PR #115 or the planned CSS-only failsafe.
+
+
+## 2026-12-08 19:10 UTC — Splash failsafe live; public notification/support work in PR #117
+
+- PR #116 merged to main as `b0aecb81b6f86a9e62a54ed3047e1a625ad6e433`; frontend and backend CI both passed (run `48133617526`).
+- Render service `srv-dajmafdg1s2s73ba8k5g` deployed exact SHA `b0aecb81b6f86a9e62a54ed3047e1a625ad6e433` as deploy `dep-dcc5b9ec6qcc73ccbclg`; status **live** at 2026-12-08 19:10:25 UTC. Build succeeded and API logged listening on port 10000.
+- The splash now has a CSS compositor-driven 10-second emergency fade-out independent of JavaScript timers. This reduces the risk of an indefinite splash if the main thread stalls; it does not prove the user's exact device issue is reproduced or fully resolved. Real browser/device test remains required.
+- PR #117 adds the public top notification bell with red unread state, a full notifications page (not dropdown), public navigation, general announcement feed, personal member notifications, authenticated member-to-admin messages/feedback, admin notification controls, admin support inbox, admin notification totals, and sign-out in admin hamburger navigation. Includes a new migration with RLS and revokes. PR #117 is open and its latest CI run is pending; do not merge/deploy until all gates pass.
+- The existing Blockchain monitor page remains in the admin portal with RPC health, persisted telemetry/history, settlement evidence and alert links. Render is still Free tier; in-process monitoring is not guaranteed to be continuous during service sleep. No always-on worker/cost change has been authorized.
+- No production member, wallet, referral, PIN, ledger, purchase, withdrawal, or settlement records were changed by PR #116. PR #117's migration creates communication tables only.
