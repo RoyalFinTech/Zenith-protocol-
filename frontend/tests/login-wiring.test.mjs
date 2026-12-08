@@ -70,3 +70,7 @@ assert.match(startupRecovery, /onboarding\?\.classList\.remove\("hidden-screen"\
 assert.doesNotMatch(walletBridge, /VERIFY WALLET & CONTINUE TO PIN|signature and PIN verification complete|PIN verification is a separate required step/i, 'Wallet-first retry guidance must not refer to the retired login PIN flow');
 
 console.log('✓ wallet-first welcome, referral, and dashboard access regression checks passed');
+
+
+assert.match(html,/splash-emergency-exit \.8s ease 10s forwards/, 'CSS must dismiss the splash even if JavaScript timers stall');
+assert.match(html,/@keyframes splash-emergency-exit[^}]*visibility: hidden/, 'Emergency splash exit must uncover the wallet-first fallback');
