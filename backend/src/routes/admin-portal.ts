@@ -354,7 +354,8 @@ router.get('/notifications',async(req,res,next)=>{try{
     query(`select n.id,n.title,n.message,n.created_at,n.read_at,u.id as user_id,u.username,u.wallet_address from notifications n join app_users u on u.id=n.user_id order by n.created_at desc limit 100`),
     query(`select (select count(*)::int from notifications where read_at is null) as unread_personal,
       (select count(*)::int from public_announcements where status='published') as published_announcements,
-      (select count(*)::int from member_support_messages where status in ('open','in_progress')) as open_messages`)
+      (select count(*)::int from member_support_messages where status in ('open','in_progress')) as open_messages,
+      (select count(*)::int from admin_alerts where status<>'resolved') as open_admin_alerts`)
   ]);
   res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0]});
 }catch(e){next(e)}});
