@@ -348,10 +348,10 @@ router.get('/audit',async(req,res,next)=>{try{
 
 
 router.get('/notifications',async(req,res,next)=>{try{
-  if(!['super_admin','admin','support','operations','compliance'].includes(req.admin!.role)) throw new HttpError(403,'Notification centre access denied');
+  const canReadPersonal=['super_admin','admin','support'].includes(req.admin!.role);
   const [announcements,personal,counts]=await Promise.all([
     query(`select id,title,body,status,created_at,updated_at,published_at from public_announcements order by created_at desc limit 100`),
-    query(`select n.id,n.title,n.message,n.created_at,n.read_at,u.id as user_id,u.username,u.wallet_address from notifications n join app_users u on u.id=n.user_id order by n.created_at desc limit 100`),
+    canReadPersonal?query(`select n.id,n.title,n.message,n.created_at,n.read_at,u.id as user_id,u.username,u.wallet_address from notifications n join app_users u on u.id=n.user_id order by n.created_at desc limit 100`):Promise.resolve({rows:[]}),
     query(`select (select count(*)::int from notifications where read_at is null) as unread_personal,
       (select count(*)::int from public_announcements where status='published') as published_announcements,
       (select count(*)::int from member_support_messages where status in ('open','in_progress')) as open_messages,
