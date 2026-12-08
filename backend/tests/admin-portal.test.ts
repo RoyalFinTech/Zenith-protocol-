@@ -77,3 +77,31 @@ describe('admin portal static application', () => {
     expect(html).toContain('Member access changes are restricted to the Super Admin');
   });
 });
+
+
+describe('public communication and notification controls', () => {
+  it('exposes general announcements and member support endpoints', () => {
+    expect(adminRouteSource).toContain("router.post('/notifications'");
+    expect(adminRouteSource).toContain("mode==='general'");
+    expect(adminRouteSource).toContain("mode==='personal'");
+    expect(adminRouteSource).toContain("Only Super Admin or Admin can publish general announcements");
+    expect(adminRouteSource).toContain("router.get('/support-messages'");
+    expect(adminRouteSource).toContain("router.patch('/support-messages/:messageId'");
+    expect(serverSource).toContain("app.use('/api/public',publicRoutes)");
+  });
+  it('keeps notification pages separate from dropdown UI and provides a public top bell', () => {
+    const publicHtml = readFileSync(fileURLToPath(new URL('../../frontend/index.html', import.meta.url)), 'utf8');
+    expect(publicHtml).toContain('id="publicNotificationBell"');
+    expect(publicHtml).toContain('href="/notifications.html"');
+    expect(publicHtml).not.toContain('id="notificationMenu"');
+    expect(publicHtml).toContain('zenitReadAnnouncementsV1');
+  });
+  it('includes admin notification and support inbox pages with sign out in the hamburger menu', () => {
+    expect(html).toContain('data-tab="notifications"');
+    expect(html).toContain('data-tab="support"');
+    expect(html).toContain('id="menuSignout"');
+    expect(html).toContain('🚪 Sign out');
+    expect(html).toContain('notificationComposer');
+    expect(html).toContain('data-support-save');
+  });
+});
