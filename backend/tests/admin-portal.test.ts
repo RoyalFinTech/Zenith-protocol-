@@ -93,6 +93,7 @@ describe('public communication and notification controls', () => {
   it('keeps notification pages separate from dropdown UI and provides a public top bell', () => {
     const publicHtml = readFileSync(fileURLToPath(new URL('../../frontend/index.html', import.meta.url)), 'utf8');
     expect(publicHtml).toContain('id="publicNotificationBell"');
+    expect(publicHtml).toContain('id="publicTopbarBell"');
     expect(publicHtml).toContain('href="/notifications.html"');
     expect(publicHtml).not.toContain('id="notificationMenu"');
     expect(publicHtml).toContain('zenitReadAnnouncementsV1');
