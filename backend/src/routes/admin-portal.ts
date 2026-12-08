@@ -348,6 +348,7 @@ router.get('/audit',async(req,res,next)=>{try{
 
 
 router.get('/notifications',async(req,res,next)=>{try{
+  if(!['super_admin','admin','support','operations','compliance'].includes(req.admin!.role)) throw new HttpError(403,'Notification centre access denied');
   const [announcements,counts]=await Promise.all([
     query(`select id,title,body,status,created_at,updated_at,published_at from public_announcements order by created_at desc limit 100`),
     query(`select (select count(*)::int from notifications where read_at is null) as unread_personal,
@@ -361,6 +362,7 @@ router.post('/notifications',async(req,res,next)=>{const client=await pool.conne
   const mode=String(req.body?.mode??'').trim().toLowerCase();
   const title=String(req.body?.title??'').trim(),body=String(req.body?.body??'').trim();
   if(!['general','personal'].includes(mode)) throw new HttpError(400,'Choose general or personal notification');
+  if(mode==='general'&&!['super_admin','admin'].includes(req.admin!.role)) throw new HttpError(403,'Only Super Admin or Admin can publish general announcements');
   if(title.length<3||title.length>120) throw new HttpError(400,'Title must be 3 to 120 characters');
   if(body.length<5||body.length>3000) throw new HttpError(400,'Message must be 5 to 3,000 characters');
   await client.query('begin');
@@ -387,6 +389,7 @@ router.post('/notifications',async(req,res,next)=>{const client=await pool.conne
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/support-messages',async(req,res,next)=>{try{
+  if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'Support inbox access denied');
   const limit=parseLimit(req.query.limit,100,300);
   const r=await query(`select m.id,m.category,m.subject,m.message,m.status,m.created_at,m.updated_at,
     m.admin_note,m.responded_at,u.id as user_id,u.username,u.display_name,u.wallet_address
@@ -396,6 +399,7 @@ router.get('/support-messages',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 
 router.patch('/support-messages/:messageId',async(req,res,next)=>{const client=await pool.connect();try{
+  if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'Support inbox access denied');
   const id=String(req.params.messageId),status=String(req.body?.status??'').trim().toLowerCase();
   const note=String(req.body?.adminNote??'').trim();
   if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid message ID');
