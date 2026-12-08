@@ -49,6 +49,9 @@
     }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
     .hidden { display: none !important; }
+    .public-menu-toggle{position:fixed;z-index:95;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));width:46px;height:46px;border:1px solid rgba(240,207,114,.4);border-radius:50%;background:rgba(11,24,41,.94);color:#f0cf72;font-size:20px;box-shadow:0 8px 28px rgba(0,0,0,.35)}.public-menu-panel{position:fixed;z-index:96;top:68px;left:16px;width:min(280px,calc(100vw - 32px));padding:12px;border:1px solid var(--line);border-radius:14px;background:#0b1829;box-shadow:0 20px 50px rgba(0,0,0,.45);display:none}.public-menu-panel.open{display:grid;gap:7px}.public-menu-panel a{padding:12px;border-radius:9px;color:var(--text);text-decoration:none;font-size:12px}.public-menu-panel a:hover{background:rgba(240,207,114,.1);color:var(--gold-bright)}.public-notification-bell{position:fixed;z-index:95;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));width:46px;height:46px;display:grid;place-items:center;border:1px solid rgba(240,207,114,.48);border-radius:50%;background:rgba(11,24,41,.94);color:#f0cf72;box-shadow:0 8px 28px rgba(0,0,0,.35);text-decoration:none;backdrop-filter:blur(12px)}
+    .public-notification-bell svg{width:21px;height:21px}body:has(#appShell:not(.hidden)) .public-notification-bell,body:has(#appShell:not(.hidden)) .public-menu-toggle{display:none}.public-topbar-notifications{position:relative}.public-topbar-notifications.has-unread::after{content:"";position:absolute;right:3px;top:3px;width:9px;height:9px;border-radius:50%;background:#ef4444;border:2px solid #0b1829}.public-notification-bell .unread-dot{position:absolute;right:2px;top:2px;width:11px;height:11px;border:2px solid #0b1829;border-radius:50%;background:#ef4444;display:none}.public-notification-bell.has-unread .unread-dot{display:block}
+
     .brand-mark { display: flex; align-items: center; justify-content: center; width: 52px; height: 38px; flex: 0 0 auto; overflow: hidden; }
     .logo-img { display: block; width: 100%; height: 100%; object-fit: contain; }
     .brand-mark img, .mobile-brand img, .onboard-brand img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -927,6 +930,11 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
 </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
+  <button class="public-menu-toggle" id="publicMenuToggle" aria-label="Open website menu" aria-expanded="false">☰</button><nav class="public-menu-panel" id="publicMenuPanel" aria-label="Public website navigation"><a href="/">⌂ Home / Wallet access</a><a href="/notifications.html">♧ Notifications</a><a href="/contact-admin.html">✉ Contact Zenith team</a><a href="https://royalfintechwebsite.onrender.com/" target="_blank" rel="noopener noreferrer">Royal FinTech ↗</a></nav>
+  <a class="public-notification-bell" id="publicNotificationBell" href="/notifications.html" aria-label="Open notifications" title="Notifications">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span class="unread-dot" aria-hidden="true"></span>
+  </a>
+
 
 
   <section class="splash" id="splash" aria-label="Loading Zenit Protocol">
@@ -1227,7 +1235,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
        <div class="topbar-left"><button class="icon-btn mobile-menu" id="mobileMenu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button><div class="mobile-brand"><img data-logo alt="Zenit Protocol logo"></div><div class="crumb">Workspace <span class="muted">/</span> <strong id="crumb">Dashboard</strong></div></div>
         <div class="topbar-right">
           <div class="network-chip"><span class="status-dot"></span>BNB SMART CHAIN <span class="muted">·</span> USDT</div>
-          <div class="notification-wrap"><button class="icon-btn" id="notificationButton" aria-label="Show notifications">♧<sup id="notificationBadge" class="hidden" style="color:var(--gold-bright);font-size:9px"></sup></button><div class="notification-menu hidden" id="notificationMenu"><h3 style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>Notifications</span><button class="btn" data-action="notifications-read-all" style="padding:4px 7px;font-size:8px">Mark all read</button></h3><div id="notificationPushState"></div><div id="notificationList"><div class="muted" style="padding:12px 0;font-size:10px">No notifications yet.</div></div></div></div>
+          <a class="icon-btn public-topbar-notifications" id="publicTopbarBell" href="/notifications.html" aria-label="Open notifications" title="Notifications">🔔</a>
           <button class="avatar" style="border:0" data-profile-avatar data-page="profile" aria-label="Open profile">ZM</button>
         </div>
       </header>
@@ -1648,7 +1656,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     }
     function render(){applyTheme(appState.preferences.theme,false);syncChrome();renderPage();syncChrome();}
     window.zenitRender=render;
-    function navigate(page){appState.currentPage=page; $("#sidebar").classList.remove("open"); $("#notificationMenu").classList.add("hidden"); render(); window.scrollTo({top:0,behavior:"smooth"});}
+    function navigate(page){appState.currentPage=page; $("#sidebar").classList.remove("open");  render(); window.scrollTo({top:0,behavior:"smooth"});}
     function openModal(content){$("#modal").innerHTML=content;$("#modalBackdrop").classList.add("open");setTimeout(()=>$(".modal [data-autofocus]")?.focus(),30);}
     function closeModal(){if(localStorage.getItem("zenitPinChallenge"))return;$("#modalBackdrop").classList.remove("open","returning-auth-open");}
     function purchaseModal(programKey = appState.selectedProgram) {
@@ -1735,8 +1743,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&window.innerWidth<=820&&$("#sidebar")?.classList.contains("open")){$("#sidebar").classList.remove("open");syncChrome();}});
     $$(".nav-link").forEach(link=>link.addEventListener("click",()=>{if(window.innerWidth<=820)$("#sidebar")?.classList.remove("open");}));
     document.addEventListener("click",e=>{if(window.innerWidth<=820&&!e.target.closest("#sidebar")&&!e.target.closest("#mobileMenu")){if($("#sidebar")?.classList.contains("open")){$("#sidebar").classList.remove("open");syncChrome();}}});
-    navigator.serviceWorker?.addEventListener("message",event=>{const data=event.data||{};if(data.type==="zenit:push-notification"){const token=localStorage.getItem("zenitToken");if(token)void loadNotifications(token);const note=data.notification||{};if(document.visibilityState==="visible"&&note.title)toast(note.title,note.body||"You have a new Zenit notification.","info");}if(data.type==="zenit:push-subscription-change"){const token=localStorage.getItem("zenitToken");if(token)void loadPushState(token,{sync:true});}});window.zenitForgetPushSubscription=forgetPushSubscription;$("#notificationButton").addEventListener("click",e=>{e.stopPropagation();$("#notificationMenu").classList.toggle("hidden");renderNotificationMenu();});
-    document.addEventListener("click",e=>{if(!e.target.closest(".notification-wrap"))$("#notificationMenu").classList.add("hidden");});
+    navigator.serviceWorker?.addEventListener("message",event=>{const data=event.data||{};if(data.type==="zenit:push-notification"){const token=localStorage.getItem("zenitToken");if(token)void loadNotifications(token);const note=data.notification||{};if(document.visibilityState==="visible"&&note.title)toast(note.title,note.body||"You have a new Zenit notification.","info");}if(data.type==="zenit:push-subscription-change"){const token=localStorage.getItem("zenitToken");if(token)void loadPushState(token,{sync:true});}});window.zenitForgetPushSubscription=forgetPushSubscription;
     document.addEventListener("click",e=>{const item=e.target.closest("[data-notification-id]");if(!item)return;const id=item.dataset.notificationId,token=localStorage.getItem("zenitToken");if(!token)return;backendFetch('/api/me/notifications/'+encodeURIComponent(id)+'/read',{method:'PATCH',headers:{Authorization:`Bearer ${token}`}}).then(()=>loadNotifications(token));}); $("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")closeModal();});
 
     async function consumeNotificationLink(token){const id=new URLSearchParams(location.search).get("notification");if(!id||!token)return;try{await backendFetch("/api/me/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH",headers:{Authorization:`Bearer ${token}`}});await loadNotifications(token);}catch(_){}history.replaceState({},document.title,location.pathname+location.hash);}
@@ -2201,6 +2208,9 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     new MutationObserver(freeze).observe(screen, { attributes: true, attributeFilter: ["class", "style", "aria-hidden", "inert"] });
   }
 })();
+</script>
+<script>
+(()=>{const menuButton=document.getElementById('publicMenuToggle'),menu=document.getElementById('publicMenuPanel');menuButton?.addEventListener('click',()=>{const open=menu.classList.toggle('open');menuButton.setAttribute('aria-expanded',String(open))});document.addEventListener('click',e=>{if(!e.target.closest('#publicMenuPanel')&&!e.target.closest('#publicMenuToggle')){menu?.classList.remove('open');menuButton?.setAttribute('aria-expanded','false')}});const bell=document.getElementById('publicNotificationBell');if(!bell)return;const api=window.location.origin,readKey='zenitReadAnnouncementsV1';const readSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(readKey)||'[]'))}catch{return new Set()}};async function refresh(){try{const r=await fetch(api+'/api/public/announcements?limit=50',{cache:'no-store'});if(!r.ok)return;const items=(await r.json()).announcements||[],read=readSet();let unread=items.some(x=>!read.has(x.id));const token=localStorage.getItem('zenitToken');if(token){const p=await fetch(api+'/api/me/notifications?limit=50',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(p.ok){const notes=(await p.json()).notifications||[];unread=unread||notes.some(x=>!x.read_at)}}bell.classList.toggle('has-unread',unread);document.getElementById('publicTopbarBell')?.classList.toggle('has-unread',unread)}catch{}}refresh();setInterval(refresh,45000);window.addEventListener('focus',refresh);})();
 </script>
 </body>
 </html>

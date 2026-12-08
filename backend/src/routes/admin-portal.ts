@@ -7,6 +7,7 @@ import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/
 import { createPublicClient, http } from 'viem';
 import { env } from '../config.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
+import { sendUserPushNotification } from '../services/notifications.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
@@ -344,5 +345,76 @@ router.get('/audit',async(req,res,next)=>{try{
  ) events order by created_at desc limit $1`,[limit]);
  res.json({logs:r.rows});
 }catch(e){next(e)}});
+
+
+router.get('/notifications',async(req,res,next)=>{try{
+  const canReadPersonal=['super_admin','admin','support'].includes(req.admin!.role);
+  const [announcements,personal,counts]=await Promise.all([
+    query(`select id,title,body,status,created_at,updated_at,published_at from public_announcements order by created_at desc limit 100`),
+    canReadPersonal?query(`select n.id,n.title,n.message,n.created_at,n.read_at,u.id as user_id,u.username,u.wallet_address from notifications n join app_users u on u.id=n.user_id order by n.created_at desc limit 100`):Promise.resolve({rows:[]}),
+    query(`select (select count(*)::int from notifications where read_at is null) as unread_personal,
+      (select count(*)::int from public_announcements where status='published') as published_announcements,
+      (select count(*)::int from member_support_messages where status in ('open','in_progress')) as open_messages,
+      (select count(*)::int from admin_alerts where status<>'resolved') as open_admin_alerts`)
+  ]);
+  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0]});
+}catch(e){next(e)}});
+
+router.post('/notifications',async(req,res,next)=>{const client=await pool.connect();try{
+  const mode=String(req.body?.mode??'').trim().toLowerCase();
+  const title=String(req.body?.title??'').trim(),body=String(req.body?.body??'').trim();
+  if(!['general','personal'].includes(mode)) throw new HttpError(400,'Choose general or personal notification');
+  if(mode==='general'&&!['super_admin','admin'].includes(req.admin!.role)) throw new HttpError(403,'Only Super Admin or Admin can publish general announcements');
+  if(title.length<3||title.length>120) throw new HttpError(400,'Title must be 3 to 120 characters');
+  if(body.length<5||body.length>3000) throw new HttpError(400,'Message must be 5 to 3,000 characters');
+  await client.query('begin');
+  if(mode==='general'){
+    const r=await client.query(`insert into public_announcements(title,body,status,created_by,published_at)
+      values($1,$2,'published',$3,now()) returning id,title,body,status,created_at`,[title,body,req.admin!.id]);
+    await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+      values($1,'announcement.published',$2::jsonb)`,[req.admin!.id,JSON.stringify({announcement_id:r.rows[0].id,title})]);
+    await client.query('commit');
+    res.status(201).json({mode,announcement:r.rows[0]});
+    return;
+  }
+  if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'This staff role cannot send personal notifications');
+  const userId=String(req.body?.userId??'').trim();
+  if(!/^[0-9a-f-]{36}$/i.test(userId)) throw new HttpError(400,'Choose a valid member account');
+  const member=(await client.query(`select id from app_users where id=$1 and account_status='active'`,[userId])).rows[0];
+  if(!member) throw new HttpError(404,'Active member account not found');
+  const r=await client.query(`insert into notifications(user_id,title,message) values($1,$2,$3) returning id,title,message,created_at,read_at`,[userId,title,body]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+    values($1,'notification.personal_sent',$2::jsonb)`,[req.admin!.id,JSON.stringify({notification_id:r.rows[0].id,user_id:userId,title})]);
+  await client.query('commit');
+  void sendUserPushNotification(userId,title,body,r.rows[0].id).catch(()=>{});
+  res.status(201).json({mode,notification:r.rows[0]});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
+
+router.get('/support-messages',async(req,res,next)=>{try{
+  if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'Support inbox access denied');
+  const limit=parseLimit(req.query.limit,100,300);
+  const r=await query(`select m.id,m.category,m.subject,m.message,m.status,m.created_at,m.updated_at,
+    m.admin_note,m.responded_at,u.id as user_id,u.username,u.display_name,u.wallet_address
+    from member_support_messages m join app_users u on u.id=m.user_id
+    order by case m.status when 'open' then 0 when 'in_progress' then 1 else 2 end,m.created_at desc limit $1`,[limit]);
+  res.json({messages:r.rows});
+}catch(e){next(e)}});
+
+router.patch('/support-messages/:messageId',async(req,res,next)=>{const client=await pool.connect();try{
+  if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'Support inbox access denied');
+  const id=String(req.params.messageId),status=String(req.body?.status??'').trim().toLowerCase();
+  const note=String(req.body?.adminNote??'').trim();
+  if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid message ID');
+  if(!['open','in_progress','resolved','closed'].includes(status)) throw new HttpError(400,'Choose a valid message status');
+  if(note.length>2000) throw new HttpError(400,'Admin note must be 2,000 characters or fewer');
+  const r=await client.query(`update member_support_messages set status=$2,admin_note=$3,
+    responded_at=case when $2 in ('resolved','closed') then coalesce(responded_at,now()) else responded_at end,
+    updated_at=now() where id=$1 returning id,status,admin_note,updated_at,responded_at`,[id,status,note||null]);
+  if(!r.rowCount) throw new HttpError(404,'Member message not found');
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+    values($1,'member_message.updated',$2::jsonb)`,[req.admin!.id,JSON.stringify({message_id:id,status})]);
+  res.json({message:r.rows[0]});
+}catch(e){next(e)}finally{client.release()}});
+
 
 export default router;

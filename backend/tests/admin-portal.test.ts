@@ -9,6 +9,8 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
 const adminRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/admin-portal.ts', import.meta.url)), 'utf8');
 const serverSource = readFileSync(fileURLToPath(new URL('../src/server.ts', import.meta.url)), 'utf8');
 const adminAlertServiceSource = readFileSync(fileURLToPath(new URL('../src/services/admin-alerts.ts', import.meta.url)), 'utf8');
+const publicNotificationsPage = readFileSync(fileURLToPath(new URL('../../frontend/notifications.html', import.meta.url)), 'utf8');
+const memberContactPage = readFileSync(fileURLToPath(new URL('../../frontend/contact-admin.html', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
   it('contains a syntactically valid browser application script', () => {
@@ -75,5 +77,39 @@ describe('admin portal static application', () => {
     expect(html).toContain('@media(max-width:900px)');
     expect(html).toContain('admin?.role==="super_admin"');
     expect(html).toContain('Member access changes are restricted to the Super Admin');
+  });
+});
+
+
+describe('public communication and notification controls', () => {
+  it('exposes general announcements and member support endpoints', () => {
+    expect(adminRouteSource).toContain("router.post('/notifications'");
+    expect(adminRouteSource).toContain("mode==='general'");
+    expect(adminRouteSource).toContain("notification.personal_sent");
+    expect(adminRouteSource).toContain("insert into notifications(user_id,title,message)");
+    expect(adminRouteSource).toContain("Only Super Admin or Admin can publish general announcements");
+    expect(adminRouteSource).toContain("router.get('/support-messages'");
+    expect(adminRouteSource).toContain("router.patch('/support-messages/:messageId'");
+    expect(serverSource).toContain("app.use('/api/public',publicRoutes)");
+  });
+  it('keeps notification pages separate from dropdown UI and provides a public top bell', () => {
+    const publicHtml = readFileSync(fileURLToPath(new URL('../../frontend/index.html', import.meta.url)), 'utf8');
+    expect(publicHtml).toContain('id="publicNotificationBell"');
+    expect(publicHtml).toContain('id="publicTopbarBell"');
+    expect(publicHtml).toContain('href="/notifications.html"');
+    expect(publicHtml).not.toContain('id="notificationMenu"');
+    expect(publicHtml).toContain('zenitReadAnnouncementsV1');
+    expect(publicNotificationsPage).toContain('/api/public/announcements');
+    expect(publicNotificationsPage).toContain('Contact support');
+    expect(memberContactPage).toContain('/api/me/support-messages');
+    expect(memberContactPage).toContain('Feedback or review');
+  });
+  it('includes admin notification and support inbox pages with sign out in the hamburger menu', () => {
+    expect(html).toContain('data-tab="notifications"');
+    expect(html).toContain('data-tab="support"');
+    expect(html).toContain('id="menuSignout"');
+    expect(html).toContain('🚪 Sign out');
+    expect(html).toContain('notificationComposer');
+    expect(html).toContain('data-support-save');
   });
 });
