@@ -83,7 +83,8 @@ describe('public communication and notification controls', () => {
   it('exposes general announcements and member support endpoints', () => {
     expect(adminRouteSource).toContain("router.post('/notifications'");
     expect(adminRouteSource).toContain("mode==='general'");
-    expect(adminRouteSource).toContain("mode==='personal'");
+    expect(adminRouteSource).toContain("notification.personal_sent");
+    expect(adminRouteSource).toContain("insert into notifications(user_id,title,message)");
     expect(adminRouteSource).toContain("Only Super Admin or Admin can publish general announcements");
     expect(adminRouteSource).toContain("router.get('/support-messages'");
     expect(adminRouteSource).toContain("router.patch('/support-messages/:messageId'");
