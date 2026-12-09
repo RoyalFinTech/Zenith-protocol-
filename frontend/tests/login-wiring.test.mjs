@@ -72,5 +72,9 @@ assert.doesNotMatch(walletBridge, /VERIFY WALLET & CONTINUE TO PIN|signature and
 console.log('✓ wallet-first welcome, referral, and dashboard access regression checks passed');
 
 
-assert.match(html,/splash-emergency-exit \.8s ease 10s forwards/, 'CSS must dismiss the splash even if JavaScript timers stall');
-assert.match(html,/@keyframes splash-emergency-exit[^}]*visibility: hidden/, 'Emergency splash exit must uncover the wallet-first fallback');
+assert.match(html,/splash-emergency-exit \.6s ease 7s forwards/, 'CSS must dismiss the splash quickly even if JavaScript timers stall');
+assert.match(html,/@keyframes splash-emergency-exit[^}]*display: none/, 'Emergency splash exit must remove the splash from hit testing and layout');
+assert.match(html,/\.splash\.done \{ display: none !important; opacity: 0 !important; visibility: hidden !important;/, 'The completed splash must not be kept visible by a running CSS animation');
+assert.match(html,/armIndependentRecovery\(10000\)/, 'Independent route recovery must have a bounded initial timeout');
+assert.match(html,/armIndependentRecovery\(8000\)/, 'Independent route recovery must restore the welcome page promptly after splash readiness');
+assert.match(html,/event\.animationName === "splash-emergency-exit"/, 'The CSS failsafe must also trigger wallet-first route recovery');
