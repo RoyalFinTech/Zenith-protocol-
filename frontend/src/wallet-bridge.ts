@@ -39,25 +39,39 @@ async function withTimeout<T>(operation: Promise<T>, timeoutMs: number, message:
 
 async function loadPublicConfig() {
   const base = API || window.location.origin;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
-  try {
-    const response = await fetch(`${base}/config/public`, {
-      headers: { accept: 'application/json' },
-      signal: controller.signal
-    });
-    if (!response.ok) throw new Error('Unable to load wallet configuration');
-    return await response.json() as {
-      chainId: number;
-      walletConnectProjectId: string;
-      metadata: { name: string; description: string; url: string; icons: string[] };
-    };
-  } catch (error) {
-    if (controller.signal.aborted) throw new Error('Wallet configuration request timed out. Check the connection and retry.');
-    throw error;
-  } finally {
-    clearTimeout(timer);
+  let lastError: unknown;
+  // The API runs on Render's free tier and may be waking from sleep. Give it
+  // enough time to return the public Reown project ID, then make one bounded
+  // retry. A failed wake-up must produce a visible error, never a dead button.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    try {
+      const response = await fetch(`${base}/config/public`, {
+        headers: { accept: 'application/json' },
+        signal: controller.signal,
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error(`Wallet configuration request failed (HTTP ${response.status})`);
+      const config = await response.json() as {
+        chainId: number;
+        walletConnectProjectId: string;
+        metadata: { name: string; description: string; url: string; icons: string[] };
+      };
+      if (!PROJECT_ID && !config.walletConnectProjectId) {
+        throw new Error('WalletConnect is not configured on the ZENIT server. Please contact support.');
+      }
+      return config;
+    } catch (error) {
+      lastError = controller.signal.aborted
+        ? new Error('The wallet service is taking too long to wake up. Please retry Connect Wallet.')
+        : error;
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 700));
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw lastError instanceof Error ? lastError : new Error('Unable to prepare the wallet connection. Please retry.');
 }
 
 async function init() {
@@ -65,7 +79,9 @@ async function init() {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const cfg = await loadPublicConfig().catch(() => null);
+    // A build-time public project ID is sufficient; do not make wallet opening
+    // depend on a sleeping backend when the frontend already has configuration.
+    const cfg = PROJECT_ID ? null : await loadPublicConfig();
     const projectId = PROJECT_ID || cfg?.walletConnectProjectId || '';
     if (!projectId) throw new Error('Reown project ID is not configured');
 
@@ -466,17 +482,20 @@ async function syncCurrentAccount(allowAuthentication = false) {
 let walletOpenInFlight = false;
 
 function setWalletButtonsBusy(busy: boolean) {
-  document.querySelectorAll<HTMLElement>('[data-action="wallet"]').forEach(button => {
+  document.querySelectorAll<HTMLElement>('[data-action="wallet"], #onboardNext').forEach(button => {
     const el = button as HTMLButtonElement;
     if (busy) {
-      if (!el.dataset.walletLabel) el.dataset.walletLabel = el.textContent || 'Connect wallet';
+      if (!el.dataset.walletMarkup) el.dataset.walletMarkup = el.innerHTML;
       el.disabled = true;
       el.setAttribute('aria-busy', 'true');
-      el.textContent = 'CHECKING WALLET…';
+      el.textContent = 'PREPARING WALLET…';
     } else {
       el.disabled = false;
       el.removeAttribute('aria-busy');
-      if (el.dataset.walletLabel) el.textContent = el.dataset.walletLabel;
+      if (el.dataset.walletMarkup) {
+        el.innerHTML = el.dataset.walletMarkup;
+        delete el.dataset.walletMarkup;
+      }
     }
   });
 }
@@ -586,6 +605,11 @@ async function openWallet(onNeedWalletSelector?: () => void) {
   if (walletOpenInFlight) return appHandoffComplete;
   walletOpenInFlight = true;
   setWalletButtonsBusy(true);
+  (window as any).zenitToast?.(
+    'Preparing wallet connection',
+    'Starting the secure wallet selector. If the wallet service is waking up, this may take a moment.',
+    'info'
+  );
   try {
     await init();
 
