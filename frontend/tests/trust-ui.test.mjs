@@ -216,21 +216,21 @@ assert.match(adminPortal, /Confirm new password/);
 assert.match(adminPortal, /The new passwords do not match/);
 
 // Splash dismissal must be controlled by .done during normal startup.
-const splashRule = html.match(/\\.splash \\{[^}]+\\}/)?.[0] || "";
-assert.match(splashRule, /splash-bg \\.6s ease, splash-emergency-exit \\.8s ease 10s forwards/);
-assert.doesNotMatch(splashRule, /splash-bg \\.6s ease both/, "The splash intro animation must not retain opacity:1 over .splash.done");
-assert.match(html, /\\.splash\\.done \\{ opacity: 0; visibility: hidden; pointer-events: none; \\}/);
-assert.match(html, /window\\.dispatchEvent\\(new CustomEvent\\("zenit:splash-ready"\\)\\)/);
+const splashRule = html.split("\n").find(line => line.trim().startsWith(".splash {")) || "";
+assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .8s ease 10s forwards"));
+assert.ok(!splashRule.includes("splash-bg .6s ease both"), "The splash intro animation must not retain opacity:1 over .splash.done");
+assert.ok(html.includes(".splash.done { opacity: 0; visibility: hidden; pointer-events: none; }"));
+assert.ok(html.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))'));
 
 const walletBridge = readFileSync(resolve(process.cwd(), 'src/wallet-bridge.ts'), 'utf8');
-assert.match(walletBridge, /signMessage\\(adapter\\.wagmiConfig, \\{ message \\}\\)/, "Wallet ownership must be explicitly signed");
-assert.match(walletBridge, /api\\/auth\\/nonce/);
-assert.match(walletBridge, /api\\/auth\\/verify/);
-assert.match(walletBridge, /api\\/wallets\\/bind/);
-assert.match(walletBridge, /new CustomEvent\\('zenit:authenticated'/, "Verified wallet auth must hand off to the dashboard");
-assert.match(walletBridge, /function completeWalletLogin/);
-assert.match(walletBridge, /if \\(allowAuthentication\\)/);
-assert.doesNotMatch(walletBridge, /api\\/auth\\/pin\\/verify/, "A login PIN must not be required for wallet sign-in");
+assert.ok(walletBridge.includes("signMessage(adapter.wagmiConfig, { message })"), "Wallet ownership must be explicitly signed");
+assert.ok(walletBridge.includes("/api/auth/nonce"));
+assert.ok(walletBridge.includes("/api/auth/verify"));
+assert.ok(walletBridge.includes("/api/wallets/bind"));
+assert.ok(walletBridge.includes("new CustomEvent('zenit:authenticated'"), "Verified wallet auth must hand off to the dashboard");
+assert.ok(walletBridge.includes("function completeWalletLogin"));
+assert.ok(walletBridge.includes("if (!allowAuthentication) return;"));
+assert.ok(!walletBridge.includes("/api/auth/pin/verify"), "A login PIN must not be required for wallet sign-in");
 console.log('✓ trust UI regression checks passed');
 
 
