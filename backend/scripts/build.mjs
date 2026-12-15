@@ -41,15 +41,15 @@ const indexHtml = readFileSync(builtIndex, 'utf8');
 // Render watches only backend/ because the production service rootDir is backend.
 // This release gate makes frontend splash changes part of the backend deployment
 // contract and prevents a frontend-only splash fix from silently missing production.
-const splashRule = indexHtml.match(/\\.splash\\s*\\{[^}]*\\}/)?.[0] ?? '';
-const splashDoneRule = indexHtml.match(/\\.splash\\.done\\s*\\{[^}]*\\}/)?.[0] ?? '';
+const splashRule = indexHtml.match(/\.splash\s*\{[^}]*\}/)?.[0] ?? '';
+const splashDoneRule = indexHtml.match(/\.splash\.done\s*\{[^}]*\}/)?.[0] ?? '';
 const splashAnimationIsSafe =
-  /animation:\\s*splash-bg\\s+\\.6s\\s+ease\\s*,\\s*splash-emergency-exit\\s+\\.8s\\s+ease\\s+10s\\s+forwards/.test(splashRule) &&
-  !/splash-bg\\s+\\.6s\\s+ease\\s+both/.test(splashRule);
+  /animation:\s*splash-bg\s+\.6s\s+ease\s*,\s*splash-emergency-exit\s+\.8s\s+ease\s+10s\s+forwards/.test(splashRule) &&
+  !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
 if (!splashAnimationIsSafe ||
-    !/opacity:\\s*0/.test(splashDoneRule) ||
-    !/visibility:\\s*hidden/.test(splashDoneRule) ||
-    !/pointer-events:\\s*none/.test(splashDoneRule) ||
+    !/opacity:\s*0/.test(splashDoneRule) ||
+    !/visibility:\s*hidden/.test(splashDoneRule) ||
+    !/pointer-events:\s*none/.test(splashDoneRule) ||
     !indexHtml.includes('zenit:splash-ready')) {
   throw new Error('Splash release contract failed: normal dismissal and readiness handoff must be present in the production frontend bundle');
 }
