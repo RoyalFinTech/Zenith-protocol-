@@ -80,6 +80,14 @@ app.get('/r/:code',(req,res,next)=>{
   res.setHeader('Cache-Control','no-store');
   res.redirect(302,'/?ref='+encodeURIComponent(code)+'&continue=1');
 });
+app.use((req,res,next)=>{
+  if(req.method==='GET'&&(req.path==='/'||req.path==='/index.html'||!path.extname(req.path)||req.path==='/sw.js')){
+    res.setHeader('Cache-Control','no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma','no-cache');
+    res.setHeader('Expires','0');
+  }
+  next();
+});
 app.use(express.static(frontend,{index:'index.html',fallthrough:true}));
 app.use((req,res,next)=>{if(req.path.startsWith('/api/')||req.path==='/health'||req.path==='/config/public')return next(new HttpError(404,'Route not found'));const index=path.join(frontend,'index.html');res.sendFile(index,err=>err?next(new HttpError(404,'Frontend build not found; run npm run build')):undefined);});
 app.use((_req,_res,next)=>next(new HttpError(404,'Route not found')));
