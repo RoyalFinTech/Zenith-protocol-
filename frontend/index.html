@@ -63,7 +63,7 @@
     .frontend-ribbon .dot { width: 6px; height: 6px; background: var(--gold); border-radius: 50%; box-shadow: 0 0 0 4px rgba(202,166,82,.1); }
 
     /* Splash and onboarding */
-    .splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0b0d0f; transition: opacity .7s ease, visibility .7s ease; animation: splash-bg .6s ease, splash-emergency-exit .8s ease 10s forwards; }
+    .splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0b0d0f; transition: opacity .35s ease, visibility .35s ease; animation: splash-bg .6s ease, splash-emergency-exit .8s linear 5s forwards; will-change: opacity; transform: translateZ(0); backface-visibility: hidden; }
     .splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
     .splash-grid, .splash-glow { display: none; }
     .splash-content { position: relative; width: min(90vw, 600px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -1977,7 +1977,11 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       if(window.__zenitSplashHandled)return;
       window.__zenitSplashHandled=true;
       const finishSplash=()=>document.getElementById("splash")?.classList.add("done");
-      const token=localStorage.getItem("zenitToken");
+      // Reveal the wallet-first screen before any optional storage read or session request.
+      // A slow API or privacy-restricted storage must never keep the splash above the UI.
+      finishSplash();
+      let token="";
+      try { token=localStorage.getItem("zenitToken") || ""; } catch (_) {}
       if(token){
         try{
           const response=await fetch(`${backendBase()}/api/me`,{headers:{Authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});

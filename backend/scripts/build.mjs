@@ -44,7 +44,9 @@ const indexHtml = readFileSync(builtIndex, 'utf8');
 const splashRule = indexHtml.match(/\.splash\s*\{[^}]*\}/)?.[0] ?? '';
 const splashDoneRule = indexHtml.match(/\.splash\.done\s*\{[^}]*\}/)?.[0] ?? '';
 const splashAnimationIsSafe =
-  /animation:\s*splash-bg\s+\.6s\s+ease\s*,\s*splash-emergency-exit\s+\.8s\s+ease\s+10s\s+forwards/.test(splashRule) &&
+  /animation:\s*splash-bg\s+\.6s\s+ease\s*,\s*splash-emergency-exit\s+\.8s\s+linear\s+5s\s+forwards/.test(splashRule) &&
+  /will-change:\s*opacity/.test(splashRule) &&
+  /transform:\s*translateZ\(0\)/.test(splashRule) &&
   !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
 if (!splashAnimationIsSafe ||
     !/opacity:\s*0/.test(splashDoneRule) ||

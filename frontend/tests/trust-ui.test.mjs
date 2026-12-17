@@ -217,9 +217,11 @@ assert.match(adminPortal, /The new passwords do not match/);
 
 // Splash dismissal must be controlled by .done during normal startup.
 const splashRule = html.split("\n").find(line => line.trim().startsWith(".splash {")) || "";
-assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .8s ease 10s forwards"));
+assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .8s linear 5s forwards"));
+assert.ok(splashRule.includes("will-change: opacity") && splashRule.includes("transform: translateZ(0)"), "The emergency splash fade must be promoted to a compositor layer");
 assert.ok(!splashRule.includes("splash-bg .6s ease both"), "The splash intro animation must not retain opacity:1 over .splash.done");
 assert.ok(html.includes(".splash.done { opacity: 0; visibility: hidden; pointer-events: none; }"));
+assert.ok(html.includes("Reveal the wallet-first screen before any optional storage read or session request"));
 assert.ok(html.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))'));
 
 const walletBridge = readFileSync(resolve(process.cwd(), 'src/wallet-bridge.ts'), 'utf8');
