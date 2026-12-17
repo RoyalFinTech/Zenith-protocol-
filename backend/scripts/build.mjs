@@ -43,10 +43,12 @@ const indexHtml = readFileSync(builtIndex, 'utf8');
 // contract and prevents a frontend-only splash fix from silently missing production.
 const splashRule = indexHtml.match(/\.splash\s*\{[^}]*\}/)?.[0] ?? '';
 const splashDoneRule = indexHtml.match(/\.splash\.done\s*\{[^}]*\}/)?.[0] ?? '';
+const reducedMotionSplashRule = indexHtml.match(/html\\[data-reduced-motion="true"\\] \.splash:not\\(\.done\\)\\s*\\{[^}]*\\}/)?.[0] ?? '';
 const splashAnimationIsSafe =
   /animation:\s*splash-bg\s+\.6s\s+ease\s*,\s*splash-emergency-exit\s+\.8s\s+linear\s+5s\s+forwards/.test(splashRule) &&
   /will-change:\s*opacity/.test(splashRule) &&
   /transform:\s*translateZ\(0\)/.test(splashRule) &&
+  /animation:\s*splash-emergency-exit\s+\.8s\s+linear\s+5s\s+forwards\s*!important/.test(reducedMotionSplashRule) &&
   !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
 if (!splashAnimationIsSafe ||
     !/opacity:\s*0/.test(splashDoneRule) ||
