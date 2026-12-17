@@ -72,5 +72,5 @@ assert.doesNotMatch(walletBridge, /VERIFY WALLET & CONTINUE TO PIN|signature and
 console.log('✓ wallet-first welcome, referral, and dashboard access regression checks passed');
 
 
-assert.match(html,/splash-emergency-exit \.8s ease 10s forwards/, 'CSS must dismiss the splash even if JavaScript timers stall');
+assert.match(html,/splash-emergency-exit \.8s linear 5s forwards/, 'CSS must dismiss the splash even if JavaScript timers stall');
 assert.match(html,/@keyframes splash-emergency-exit[^}]*visibility: hidden/, 'Emergency splash exit must uncover the wallet-first fallback');
