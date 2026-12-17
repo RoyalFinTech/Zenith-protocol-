@@ -133,6 +133,7 @@ for (const action of staticActions) {
 assert.match(html, /data-action="motion-toggle"/);
 assert.match(html, /data-density="compact"/);
 assert.match(html, /data-reduced-motion="true"/);
+assert.match(html, /html\[data-reduced-motion="true"\] \.splash:not\(\.done\) \{ animation: splash-emergency-exit \.8s linear 5s forwards !important; \}/, "Reduced-motion preferences must not disable the splash emergency exit");
 
 
 const inlineScripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
