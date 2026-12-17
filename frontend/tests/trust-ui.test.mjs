@@ -281,3 +281,9 @@ assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > strong\s*\{
 
 // All wallet brand marks are served locally to avoid broken third-party CDN images.
 assert.ok(html.includes("/wallet-icons/walletconnect.svg"), "Wallet page must use its self-hosted WalletConnect brand mark");
+
+// Splash progress must be CSS-driven so a stalled JavaScript timer cannot freeze it at 42%.
+assert.ok(html.includes("@keyframes splash-loader-fill { from { width:0%; } to { width:100%; } }"));
+assert.ok(html.includes("animation:splash-loader-fill 4.2s linear forwards"));
+assert.ok(html.includes("Preparing wallet access"));
+assert.ok(html.includes("animation-delay: 0s, 5s !important"));
