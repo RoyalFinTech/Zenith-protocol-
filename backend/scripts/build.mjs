@@ -49,6 +49,8 @@ const splashAnimationIsSafe =
   /will-change:\s*opacity/.test(splashRule) &&
   /transform:\s*translateZ\(0\)/.test(splashRule) &&
   /animation:\s*splash-emergency-exit\s+\.8s\s+linear\s+5s\s+forwards\s*!important/.test(reducedMotionSplashRule) &&
+  /animation:splash-loader-fill\s+4\.2s\s+linear\s+forwards/.test(indexHtml) &&
+  /animation-delay:\s*0s,\s*5s\s*!important/.test(indexHtml) &&
   !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
 if (!splashAnimationIsSafe ||
     !/opacity:\s*0/.test(splashDoneRule) ||
