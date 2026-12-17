@@ -50,6 +50,10 @@ const splashAnimationIsSafe =
   /transform:\s*translateZ\(0\)/.test(splashRule) &&
   /animation:\s*splash-emergency-exit\s+\.8s\s+linear\s+5s\s+forwards\s*!important/.test(reducedMotionSplashRule) &&
   /animation:splash-loader-fill\s+4\.2s\s+linear\s+forwards/.test(indexHtml) &&
+  /@keyframes splash-loader-fill \\{ from \\{ transform:scaleX\\(0\\); \\} to \\{ transform:scaleX\\(1\\); \\} \\}/.test(indexHtml) &&
+  /@keyframes splash-loader-jet \\{ from \\{ transform:translate3d\\(0,-52%,0\\); \\} to \\{ transform:translate3d\\(calc\\(min\\(88vw, 520px\\) - 34px\\),-52%,0\\); \\} \\}/.test(indexHtml) &&
+  !/@keyframes splash-loader-fill \\{ from \\{ width:/.test(indexHtml) &&
+  !/@keyframes splash-loader-jet \\{ from \\{ left:/.test(indexHtml) &&
   /animation-delay:\s*0s,\s*5s\s*!important/.test(indexHtml) &&
   !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
 if (!splashAnimationIsSafe ||
@@ -196,6 +200,9 @@ if (!indexHtml.includes('function countryFlagUrl(iso)') || !indexHtml.includes('
 }
 
 const serverSource = readFileSync(path.join(backendDir, 'src', 'server.ts'), 'utf8');
+if (!serverSource.includes("Cache-Control','no-store, no-cache, must-revalidate'") || !serverSource.includes("req.path==='/sw.js'")) {
+  throw new Error('Frontend cache contract failed: HTML shell and service-worker script must not be cached between releases');
+}
 const emailServiceSource = readFileSync(path.join(backendDir, 'src', 'services', 'email.ts'), 'utf8');
 if (/sendVerificationEmail|VerificationEmailInput/.test(emailServiceSource)) {
   throw new Error('Wallet-first registration contract failed: obsolete verification-email sender remains');
