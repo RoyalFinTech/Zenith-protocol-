@@ -57,10 +57,13 @@ const splashAnimationIsSafe =
   /animation-delay:\s*0s,\s*5s\s*!important/.test(indexHtml) &&
   !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
 if (!splashAnimationIsSafe ||
+    !/display:\s*none\s*!important/.test(splashDoneRule) ||
     !/opacity:\s*0/.test(splashDoneRule) ||
     !/visibility:\s*hidden/.test(splashDoneRule) ||
     !/pointer-events:\s*none/.test(splashDoneRule) ||
-    !indexHtml.includes('zenit:splash-ready')) {
+    !indexHtml.includes('zenit:splash-ready') ||
+    !indexHtml.includes('armIndependentRecovery(8000)') ||
+    !indexHtml.includes('setProperty("display","none","important")')) {
   throw new Error('Splash release contract failed: normal dismissal and readiness handoff must be present in the production frontend bundle');
 }
 const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-bridge.ts'), 'utf8');
