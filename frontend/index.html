@@ -64,7 +64,7 @@
 
     /* Splash and onboarding */
     .splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0b0d0f; transition: opacity .35s ease, visibility .35s ease; animation: splash-bg .6s ease, splash-emergency-exit .8s linear 5s forwards; will-change: opacity; transform: translateZ(0); backface-visibility: hidden; }
-    .splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash.done { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; }
     .splash-grid, .splash-glow { display: none; }
     .splash-content { position: relative; width: min(90vw, 600px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
     .splash-logo { display: flex; align-items: center; justify-content: center; width: clamp(150px, 14vw, 190px); aspect-ratio: 3 / 2; margin: 0 auto 26px; overflow: visible; opacity: 0; animation: splash-logo-in .6s ease .6s forwards; }
@@ -1033,6 +1033,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         }
         if (onboarding && visible(onboarding)) {
           splash?.classList.add("done");
+          if (splash) splash.style.setProperty("display", "none", "important");
           splash?.setAttribute("aria-hidden", "true");
           document.body?.classList.remove("startup-pending");
           routeResolved = true;
@@ -1044,6 +1045,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         // New and returning members use the same wallet-first entry route.
         // Old browser markers must never send a member to a retired authentication route.
         splash?.classList.add("done");
+        if (splash) splash.style.setProperty("display", "none", "important");
         splash?.setAttribute("aria-hidden", "true");
         onboarding?.classList.remove("hidden-screen");
         onboarding?.setAttribute("aria-hidden", "false");
@@ -1075,8 +1077,8 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         clearTimeout(recoveryTimer);
         recoveryTimer = window.setTimeout(() => revealWelcome("startup route did not become visible within the recovery window"), delay);
       };
-      armIndependentRecovery(20000);
-      window.addEventListener("zenit:splash-ready", () => armIndependentRecovery(15000), { once: true });
+      armIndependentRecovery(8000);
+      window.addEventListener("zenit:splash-ready", () => armIndependentRecovery(8000), { once: true });
       window.addEventListener("pageshow", () => {
         if (!routeResolved) armIndependentRecovery(15000);
       });
@@ -1976,7 +1978,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     async function handleSplashReady(){
       if(window.__zenitSplashHandled)return;
       window.__zenitSplashHandled=true;
-      const finishSplash=()=>document.getElementById("splash")?.classList.add("done");
+      const finishSplash=()=>{const splash=document.getElementById("splash");if(splash){splash.classList.add("done");splash.style.setProperty("display","none","important");splash.setAttribute("aria-hidden","true");}};
       // Reveal the wallet-first screen before any optional storage read or session request.
       // A slow API or privacy-restricted storage must never keep the splash above the UI.
       finishSplash();
