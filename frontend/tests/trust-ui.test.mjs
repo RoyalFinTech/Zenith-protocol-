@@ -283,7 +283,11 @@ assert.match(dashboardCss, /#appShell \.matrix-command-stats > div > strong\s*\{
 assert.ok(html.includes("/wallet-icons/walletconnect.svg"), "Wallet page must use its self-hosted WalletConnect brand mark");
 
 // Splash progress must be CSS-driven so a stalled JavaScript timer cannot freeze it at 42%.
-assert.ok(html.includes("@keyframes splash-loader-fill { from { width:0%; } to { width:100%; } }"));
+assert.ok(html.includes("@keyframes splash-loader-fill { from { transform:scaleX(0); } to { transform:scaleX(1); } }"));
+assert.ok(html.includes("@keyframes splash-loader-jet { from { transform:translate3d(0,-52%,0); } to { transform:translate3d(calc(min(88vw, 520px) - 34px),-52%,0); } }"));
+assert.ok(html.includes("transform-origin:left center") && html.includes("will-change:transform"), "Loader progress must animate on the compositor using transforms, not layout-bound width/left");
+assert.ok(!html.includes("@keyframes splash-loader-fill { from { width:0%; } to { width:100%; } }"));
+assert.ok(!html.includes("@keyframes splash-loader-jet { from { left:0%; } to { left:100%; } }"));
 assert.ok(html.includes("animation:splash-loader-fill 4.2s linear forwards"));
 assert.ok(html.includes("Preparing wallet access"));
 assert.ok(html.includes("animation-delay: 0s, 5s !important"));
