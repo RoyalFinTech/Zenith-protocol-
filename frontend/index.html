@@ -958,19 +958,30 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         if(ready)return;
         ready=true;
         window.__zenitSplashReady=true;
-        document.getElementById("splash")?.classList.add("done");
+        var splash=document.getElementById("splash");
+        if(splash){
+          splash.classList.add("done");
+          splash.style.setProperty("display","none","important");
+          splash.style.setProperty("visibility","hidden","important");
+          splash.style.setProperty("pointer-events","none","important");
+          splash.setAttribute("aria-hidden","true");
+        }
+        document.body?.classList.remove("startup-pending");
+        // Release the overlay first. Routing must never be allowed to keep it visible.
         // Dispatch routing readiness before touching optional browser storage.
-        // Storage can be blocked by privacy settings; it must never strand the app
-        // after the splash has already been hidden.
-        window.dispatchEvent(new CustomEvent("zenit:splash-ready"));
+    window.dispatchEvent(new CustomEvent("zenit:splash-ready"));
       }
       function tick(){
         var elapsed=Date.now()-started;
-        var p=Math.min(100,(elapsed/maximum)*100);
+        var percent=Math.min(100,Math.round((elapsed/maximum)*100));
+        var label=document.getElementById("loaderPercent");
+        if(label)label.textContent=percent+"%";
         if(elapsed>=maximum){finish();return;}
         if(elapsed>=minimum && window.__zenitAppReady===true){finish();return;}
         setTimeout(tick,80);
       }
+      // Independent bootstrap failsafe: never wait for the app controller or API.
+      window.setTimeout(finish,5000);
       window.addEventListener("zenit:app-ready",function(){
         window.__zenitAppReady=true;
         if(Date.now()-started>=minimum)finish();
