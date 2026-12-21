@@ -320,7 +320,11 @@ async function authenticate(address: `0x${string}`) {
   // Transaction PINs are requested only by the withdrawal endpoint.
   await (window as any).zenitLoadBackend?.(authToken);
   appHandoffComplete = true;
+  // Complete the authenticated UI transition directly as well as broadcasting
+  // the event. This makes the wallet-to-dashboard handoff resilient if the
+  // page-level event listener was delayed or missed during startup recovery.
   window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));
+  (window as any).startApp?.();
 
 }
 
