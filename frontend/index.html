@@ -1077,6 +1077,19 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         routeResolved = true;
         clearTimeout(recoveryTimer);
       }, { once: true });
+      // A verified wallet session outranks every delayed startup fallback. Without
+      // this latch, a late startup error can hide the dashboard and restore welcome.
+      window.addEventListener("zenit:authenticated", () => {
+        window.__zenitAuthenticatedHandoff = true;
+        routeResolved = true;
+        clearTimeout(recoveryTimer);
+        document.getElementById("splash")?.classList.add("done");
+        document.getElementById("onboarding")?.classList.add("hidden-screen");
+        document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+        document.getElementById("appShell")?.classList.remove("hidden");
+        document.body?.classList.remove("startup-pending");
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+      });
       window.addEventListener("error", event => {
         if (!routeResolved) setTimeout(() => revealWelcome(event.message || "uncaught frontend error"), 0);
       });
@@ -1938,6 +1951,16 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       });
     }
     function showStartupFallback(error){
+      if(window.__zenitAuthenticatedHandoff || localStorage.getItem("zenitToken")){
+        window.__zenitAuthenticatedHandoff = true;
+        document.getElementById("splash")?.classList.add("done");
+        document.getElementById("onboarding")?.classList.add("hidden-screen");
+        document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+        document.getElementById("appShell")?.classList.remove("hidden");
+        document.body?.classList.remove("startup-pending");
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+        return;
+      }
       hideReturningStartupLoading();
       const splash=document.getElementById("splash");
       splash?.classList.add("done");
