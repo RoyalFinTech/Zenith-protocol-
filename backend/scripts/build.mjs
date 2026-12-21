@@ -118,6 +118,15 @@ const connectedWalletResumeContract = [
   "window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));",
   '(window as any).startApp?.();'
 ];
+const walletHydrationNonBlockingContract = [
+  'Profile, matrix and notification requests are dashboard hydration, not authentication.',
+  "void Promise.resolve().then(() => (window as any).zenitLoadBackend?.(authToken))",
+  'Dashboard hydration failed after wallet authentication'
+];
+const missingWalletHydrationContract = walletHydrationNonBlockingContract.filter(fragment => !walletBridgeSource.includes(fragment));
+if (missingWalletHydrationContract.length > 0) {
+  throw new Error(`Wallet dashboard handoff contract failed: missing ${missingWalletHydrationContract.join(', ')}`);
+}
 const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingWalletResumeContract.length > 0) {
   throw new Error(`Connected-wallet login contract failed: missing ${missingWalletResumeContract.join(', ')}`);

@@ -230,7 +230,9 @@ async function restoreSession(address: `0x${string}`) {
 
     lastAddress = address;
     (window as any).zenitSetWallet?.(true, address);
-    await withTimeout(Promise.resolve((window as any).zenitLoadBackend?.(authToken)), 15000, 'Your account profile did not finish loading. Please retry sign-in.');
+    // Profile, matrix and notification requests are dashboard hydration, not authentication.
+    // Do not hold a verified session behind these optional requests.
+    void Promise.resolve().then(() => (window as any).zenitLoadBackend?.(authToken)).catch(error => console.warn('Dashboard hydration failed after session restore', error));
     // Restoring an existing authenticated session must also reveal the dashboard;
     // do not rely on the original splash-startup event having already run.
     appHandoffComplete = true;
@@ -316,15 +318,17 @@ async function authenticate(address: `0x${string}`) {
 
   lastAddress = address;
   (window as any).zenitSetWallet?.(true, address);
-  // A valid wallet signature is sufficient to open the member dashboard.
+  // A valid wallet signature plus successful server-side wallet binding is sufficient
+  // to open the member dashboard. Profile/matrix hydration must never gate this handoff.
   // Transaction PINs are requested only by the withdrawal endpoint.
-  await (window as any).zenitLoadBackend?.(authToken);
   appHandoffComplete = true;
   // Complete the authenticated UI transition directly as well as broadcasting
   // the event. This makes the wallet-to-dashboard handoff resilient if the
   // page-level event listener was delayed or missed during startup recovery.
   window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));
   (window as any).startApp?.();
+  // Load optional dashboard data after the authenticated shell is already visible.
+  void Promise.resolve().then(() => (window as any).zenitLoadBackend?.(authToken)).catch(error => console.warn('Dashboard hydration failed after wallet authentication', error));
 
 }
 
