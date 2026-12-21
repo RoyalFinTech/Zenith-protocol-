@@ -171,6 +171,17 @@ if (!meRouteSource.includes('full_name') || !meRouteSource.includes('coalesce(nu
 if (!indexHtml.includes('id="onboarding"') || !indexHtml.includes('id="registrationScreen"')) {
   throw new Error('Frozen legacy screens must remain in the frontend bundle for reversible compatibility');
 }
+const authenticatedStartupGuardContract = [
+  'window.addEventListener("zenit:authenticated", () => {',
+  'window.__zenitAuthenticatedHandoff = true;',
+  'if(window.__zenitAuthenticatedHandoff || localStorage.getItem("zenitToken"))',
+  'document.getElementById("appShell")?.classList.remove("hidden");'
+];
+for (const fragment of authenticatedStartupGuardContract) {
+  if (!indexHtml.includes(fragment)) {
+    throw new Error(`Authenticated startup guard contract failed: missing ${fragment}`);
+  }
+}
 
 // The Render service's rootDir is backend, but this build intentionally bundles the
 // sibling frontend directory. Guard that the registration WhatsApp country picker
