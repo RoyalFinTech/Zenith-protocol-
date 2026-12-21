@@ -114,7 +114,9 @@ const connectedWalletResumeContract = [
   'reconcileAppKitAccount(address).catch(() => undefined)',
   'const modalOpenResult = kit.open();',
   'Promise.resolve(modalOpenResult).catch(error =>',
-  'const deadline = Date.now() + 30000'
+  'const deadline = Date.now() + 30000',
+  "window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));",
+  '(window as any).startApp?.();'
 ];
 const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingWalletResumeContract.length > 0) {
