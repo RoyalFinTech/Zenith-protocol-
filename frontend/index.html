@@ -1346,12 +1346,26 @@ async function loadProtocolCatalog(token){
 async function loadBackendState(token){
       try {
         const headers={Authorization:`Bearer ${token}`};
-        const [meR,summaryR,teamR,refR,txR,notificationsR,leaderboardR,m24R,m26R]=await Promise.all([
-          backendFetch('/api/me',{headers}), backendFetch('/api/dashboard/summary',{headers}), backendFetch('/api/dashboard/team',{headers}),
-          backendFetch('/api/dashboard/referrals',{headers}), backendFetch('/api/transactions',{headers}), backendFetch('/api/me/notifications?limit=20',{headers}), backendFetch('/api/dashboard/leaderboard',{headers}), backendFetch('/api/dashboard/matrix/2x4',{headers}), backendFetch('/api/dashboard/matrix/2x6',{headers})
+        // Critical path: fetch identity and headline summary first, then paint the dashboard.
+        const [meR,summaryR]=await Promise.all([
+          backendFetch('/api/me',{headers}), backendFetch('/api/dashboard/summary',{headers})
         ]);
-        if([meR,summaryR,teamR,refR,txR,notificationsR,leaderboardR,m24R,m26R].some(r=>r.status===401)) throw new Error('Session expired; please reconnect your wallet');
-        const [me,summary,team,ref,txs,notifications,leaderboard,m24,m26]=await Promise.all([meR.json(),summaryR.json(),teamR.json(),refR.json(),txR.json(),notificationsR.json(),leaderboardR.json(),m24R.json(),m26R.json()]);
+        if(meR.status===401||summaryR.status===401) throw new Error('Session expired; please reconnect your wallet');
+        const [me,summary]=await Promise.all([meR.json(),summaryR.json()]);
+        if(!meR.ok||!summaryR.ok) throw new Error('Your account overview is temporarily unavailable');
+        if(me.user){appState.currentUser={...appState.currentUser,name:me.user.display_name||me.user.full_name||'Zenit Member',displayName:me.user.display_name||'',fullName:me.user.full_name||'',username:me.user.username||'',email:me.user.email||'',whatsappNumber:me.user.whatsapp_number||'',whatsappUpdatesEnabled:me.user.whatsapp_updates_enabled!==false,hasPin:me.user.has_pin===true,id:me.user.id,role:me.user.role||'Member',joinedAt:new Date(me.user.created_at).toLocaleDateString(),avatarData:me.user.avatar_url||''};}
+        const headline=summary.earnings||{total:'0',pending:'0',withdrawn:'0'};
+        appState.earnings={total:String(headline.total||'0'),pending:String(headline.pending||'0'),available:String(Math.max(0,Number(headline.total||0)-Number(headline.reserved||headline.withdrawn||0))),withdrawn:String(headline.withdrawn||'0'),reserved:String(headline.reserved||headline.withdrawn||'0')};
+        appState.backendLoaded=true; appState.backendError=''; render();
+        // Secondary panels hydrate independently after the first useful dashboard paint.
+        const [teamR,refR,txR,notificationsR,leaderboardR,m24R,m26R]=await Promise.all([
+          backendFetch('/api/dashboard/team',{headers}), backendFetch('/api/dashboard/referrals',{headers}),
+          backendFetch('/api/transactions',{headers}), backendFetch('/api/me/notifications?limit=20',{headers}),
+          backendFetch('/api/dashboard/leaderboard',{headers}), backendFetch('/api/dashboard/matrix/2x4',{headers}),
+          backendFetch('/api/dashboard/matrix/2x6',{headers})
+        ]);
+        if([teamR,refR,txR,notificationsR,leaderboardR,m24R,m26R].some(r=>r.status===401)) throw new Error('Session expired; please reconnect your wallet');
+        const [team,ref,txs,notifications,leaderboard,m24,m26]=await Promise.all([teamR.json(),refR.json(),txR.json(),notificationsR.json(),leaderboardR.json(),m24R.json(),m26R.json()]);
         if(me.user){appState.currentUser={...appState.currentUser,name:me.user.display_name||me.user.full_name||'Zenit Member',displayName:me.user.display_name||'',fullName:me.user.full_name||'',username:me.user.username||'',email:me.user.email||'',whatsappNumber:me.user.whatsapp_number||'',whatsappUpdatesEnabled:me.user.whatsapp_updates_enabled!==false,hasPin:me.user.has_pin===true,id:me.user.id,role:me.user.role||'Member',joinedAt:new Date(me.user.created_at).toLocaleDateString(),avatarData:me.user.avatar_url||''};} const hn=document.getElementById('headerName'); const hr=document.getElementById('headerRole'); if(hn) hn.textContent=appState.currentUser.name; if(hr) hr.textContent=appState.currentUser.role;
         const p=me.preference||{}; appState.preferences={theme:p.theme||'dark',compactDensity:p.compact_density!==false,activityNotifications:p.activity_notifications!==false,reducedMotion:p.reduced_motion===true}; applyTheme(appState.preferences.theme,false);
         const totals=summary.earnings||{total:'0',pending:'0',withdrawn:'0'};

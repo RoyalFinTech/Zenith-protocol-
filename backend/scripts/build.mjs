@@ -118,6 +118,15 @@ const connectedWalletResumeContract = [
   "window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));",
   '(window as any).startApp?.();'
 ];
+const progressiveDashboardHydrationContract = [
+  'Critical path: fetch identity and headline summary first, then paint the dashboard.',
+  'Secondary panels hydrate independently after the first useful dashboard paint.',
+  "appState.backendLoaded=true; appState.backendError=''; render();"
+];
+const missingProgressiveDashboardHydration = progressiveDashboardHydrationContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingProgressiveDashboardHydration.length > 0) {
+  throw new Error(`Progressive dashboard hydration contract failed: missing ${missingProgressiveDashboardHydration.join(', ')}`);
+}
 const walletHydrationNonBlockingContract = [
   'Profile, matrix and notification requests are dashboard hydration, not authentication.',
   "void Promise.resolve().then(() => (window as any).zenitLoadBackend?.(authToken))",
