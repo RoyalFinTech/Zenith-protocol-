@@ -603,34 +603,19 @@ async function openWallet(onNeedWalletSelector?: () => void) {
   walletOpenInFlight = true;
   setWalletButtonsBusy(true);
   try {
-    await init();
+    // AppKit is prewarmed on page load. Only await initialization when it has
+    // genuinely not completed; an unconditional await here loses the Android
+    // browser's transient user activation before the external wallet can open.
+    if (!appKit || !adapter) await init();
 
-    // First try the currently connected/reconnecting wallet. Calling AppKit's
-    // modal while already connected can produce an "already connected" view and
-    // leave the member stranded when they cancel it.
-    let existing = await waitForConnectedAccount(1800);
-    let reopenConnectView = false;
-    if ((!existing?.isConnected || !existing.address) && hasAppKitConnection()) {
-      existing = await waitForConnectedAccount(5000);
-      if (!existing?.isConnected || !existing.address) {
-        // AppKit can retain a connected address after a mobile app switch while
-        // Wagmi's signing connector is unavailable. Do not strand the member
-        // behind a "syncing" message: reopen the explicit Connect view so they
-        // can restore/select the wallet from this browser.
-        reopenConnectView = true;
-        (window as any).zenitToast?.(
-          'Reconnect your wallet',
-          'The wallet session was detected, but its signing provider did not return. Choose your wallet again to continue securely.',
-          'info'
-        );
-      }
-    }
+    // Read the already-hydrated Wagmi state synchronously. Never wait 1.8–6.8s
+    // before opening the selector: those polling delays both feel frozen and can
+    // expire the browser user gesture needed to launch a mobile wallet app.
+    const existing = currentWalletAccount();
+    const reopenConnectView = hasAppKitConnection() && (!existing?.isConnected || !existing.address);
     if (existing?.isConnected && existing.address) {
       const authenticated = await completeWalletLogin();
       if (authenticated) return true;
-
-      // Wallet was detected; never launch a second connect modal here. A future
-      // explicit click retries verification against the same connection.
       return false;
     }
 
