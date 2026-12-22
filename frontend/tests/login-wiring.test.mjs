@@ -67,7 +67,7 @@ assert.match(walletBridge,/void init\(\)\.catch/);
 assert.match(walletBridge,/const existing = currentWalletAccount\(\)/);
 assert.match(walletBridge,/if \(!appKit \|\| !adapter\) await init\(\)/);
 assert.doesNotMatch(walletBridge,/let existing = await waitForConnectedAccount\(1800\)/);
-assert.match(walletBridge,/browser user gesture before the external wallet can open/);
+assert.match(walletBridge,/transient user activation/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
 
 
