@@ -58,7 +58,7 @@ assert.match(html, /Your wallet signature was verified/);
 assert.match(html,/PIN is used only to authorize withdrawals/);
 assert.match(walletBridge,/connectorIsReady\(account\)/);
 assert.match(walletBridge,/Date\.now\(\) \+ 120000/);
-assert.match(walletBridge,/if \(PROJECT_ID\) \? null : await loadPublicConfig\(\)/);
+assert.match(walletBridge,/const cfg = PROJECT_ID \? null : await loadPublicConfig/);
 assert.match(walletBridge,/if \(allowAuthentication && !appHandoffComplete\) return syncCurrentAccount\(true\)/);
 assert.match(walletBridge,/105000/);
 assert.match(walletBridge,/zenit:wallet-ready/);
