@@ -64,7 +64,10 @@ assert.match(walletBridge,/105000/);
 assert.match(walletBridge,/zenit:wallet-ready/);
 assert.match(walletBridge,/document\.querySelectorAll<HTMLElement>\('\[data-action="wallet"\], #onboardNext'\)/);
 assert.match(walletBridge,/void init\(\)\.catch/);
-assert.match(walletBridge,/const existing = currentWalletAccount\(\)/);\nassert.match(walletBridge,/if \(!appKit \|\| !adapter\) await init\(\)/);\nassert.doesNotMatch(walletBridge,/let existing = await waitForConnectedAccount\(1800\)/);\nassert.match(walletBridge,/browser user gesture before the external wallet can open/);
+assert.match(walletBridge,/const existing = currentWalletAccount\(\)/);
+assert.match(walletBridge,/if \(!appKit \|\| !adapter\) await init\(\)/);
+assert.doesNotMatch(walletBridge,/let existing = await waitForConnectedAccount\(1800\)/);
+assert.match(walletBridge,/browser user gesture before the external wallet can open/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
 
 
