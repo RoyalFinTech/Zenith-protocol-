@@ -113,7 +113,7 @@ const connectedWalletResumeContract = [
   'async function reconcileAppKitAccount(address: string, timeoutMs = 20000)',
   'reconcileAppKitAccount(address).catch(() => undefined)',
   "const modalOpenResult = kit.open(reopenConnectView ? { view: 'Connect' } : undefined);",
-  "document.querySelectorAll<HTMLElement>('[data-action=\\\"wallet\\\"], #onboardNext')",
+  '[data-action="wallet"], #onboardNext',
   'void init().catch',
   'reopenConnectView = true',
   'Promise.resolve(modalOpenResult).catch(error =>',
