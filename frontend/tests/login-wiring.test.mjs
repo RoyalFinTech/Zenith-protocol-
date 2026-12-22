@@ -64,7 +64,10 @@ assert.match(walletBridge,/105000/);
 assert.match(walletBridge,/zenit:wallet-ready/);
 assert.match(walletBridge,/document\.querySelectorAll<HTMLElement>\('\[data-action="wallet"\], #onboardNext'\)/);
 assert.match(walletBridge,/void init\(\)\.catch/);
-assert.match(walletBridge,/reopenConnectView = true/);
+assert.match(walletBridge,/const existing = currentWalletAccount\(\)/);
+assert.match(walletBridge,/if \(!appKit \|\| !adapter\) await init\(\)/);
+assert.doesNotMatch(walletBridge,/let existing = await waitForConnectedAccount\(1800\)/);
+assert.match(walletBridge,/transient user activation/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
 
 
