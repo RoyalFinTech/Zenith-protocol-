@@ -61,7 +61,10 @@ assert.match(walletBridge,/Date\.now\(\) \+ 120000/);
 assert.match(walletBridge,/const cfg = PROJECT_ID \? null : await loadPublicConfig/);
 assert.match(walletBridge,/if \(allowAuthentication && !appHandoffComplete\) return syncCurrentAccount\(true\)/);
 assert.match(walletBridge,/105000/);
-assert.match(walletBridge,/zenit:wallet-ready/);\nassert.match(walletBridge,/document\.querySelectorAll<HTMLElement>\('\[data-action="wallet"\], #onboardNext'\)/);\nassert.match(walletBridge,/void init\(\)\.catch/);\nassert.match(walletBridge,/reopenConnectView = true/);
+assert.match(walletBridge,/zenit:wallet-ready/);
+assert.match(walletBridge,/document\.querySelectorAll<HTMLElement>\('\[data-action="wallet"\], #onboardNext'\)/);
+assert.match(walletBridge,/void init\(\)\.catch/);
+assert.match(walletBridge,/reopenConnectView = true/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
 
 
