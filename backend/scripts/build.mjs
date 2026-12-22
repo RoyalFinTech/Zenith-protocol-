@@ -106,7 +106,7 @@ const connectedWalletResumeContract = [
   'async function tryExistingWalletLogin()',
   'const existing = currentWalletAccount();',
   'if (!appKit || !adapter) await init();',
-  'browser user gesture before the external wallet can open',
+  'transient user activation before the external wallet can open',
   'if (appHandoffComplete) return true;',
   'async function hasRestoredWalletConnection(): Promise<boolean>',
   'zenitGetConnectedWalletAddress = () =>',
