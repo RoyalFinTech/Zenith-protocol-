@@ -481,7 +481,7 @@ async function syncCurrentAccount(allowAuthentication = false) {
 let walletOpenInFlight = false;
 
 function setWalletButtonsBusy(busy: boolean) {
-  document.querySelectorAll<HTMLElement>('[data-action="wallet"]').forEach(button => {
+  document.querySelectorAll<HTMLElement>('[data-action="wallet"], #onboardNext').forEach(button => {
     const el = button as HTMLButtonElement;
     if (busy) {
       if (!el.dataset.walletLabel) el.dataset.walletLabel = el.textContent || 'Connect wallet';
@@ -609,15 +609,20 @@ async function openWallet(onNeedWalletSelector?: () => void) {
     // modal while already connected can produce an "already connected" view and
     // leave the member stranded when they cancel it.
     let existing = await waitForConnectedAccount(1800);
+    let reopenConnectView = false;
     if ((!existing?.isConnected || !existing.address) && hasAppKitConnection()) {
       existing = await waitForConnectedAccount(5000);
       if (!existing?.isConnected || !existing.address) {
+        // AppKit can retain a connected address after a mobile app switch while
+        // Wagmi's signing connector is unavailable. Do not strand the member
+        // behind a "syncing" message: reopen the explicit Connect view so they
+        // can restore/select the wallet from this browser.
+        reopenConnectView = true;
         (window as any).zenitToast?.(
-          'Wallet connection is syncing',
-          'Your wallet is already connected. The secure signing provider is still initializing; retry shortly.',
+          'Reconnect your wallet',
+          'The wallet session was detected, but its signing provider did not return. Choose your wallet again to continue securely.',
           'info'
         );
-        return false;
       }
     }
     if (existing?.isConnected && existing.address) {
@@ -642,7 +647,7 @@ async function openWallet(onNeedWalletSelector?: () => void) {
     // Open AppKit synchronously from the user's click, but do not await its
     // modal lifecycle promise. Some mobile/QR handoffs keep that promise pending
     // while the browser regains focus; wallet state is observed independently.
-    const modalOpenResult = kit.open();
+    const modalOpenResult = kit.open(reopenConnectView ? { view: 'Connect' } : undefined);
     if (modalOpenResult && typeof modalOpenResult.then === 'function') {
       Promise.resolve(modalOpenResult).catch(error => {
         (window as any).zenitToast?.(
@@ -833,6 +838,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('DOMContentLoaded', () => {
+  // Prewarm AppKit as soon as the page is ready, not after the member taps.
+  // This removes configuration/provider initialization from the critical tap path.
+  void init().catch((error) => {
+    (window as any).__zenitWalletInitError = error instanceof Error ? error.message : String(error);
+  });
   document.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
 
