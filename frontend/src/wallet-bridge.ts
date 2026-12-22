@@ -65,7 +65,9 @@ async function init() {
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    const cfg = await loadPublicConfig().catch(() => null);
+    // The public config is only a fallback when no Reown project ID is baked into this build.
+    // Avoid a network round-trip before opening the wallet selector when it is already configured.
+    const cfg = PROJECT_ID ? null : await loadPublicConfig().catch(() => null);
     const projectId = PROJECT_ID || cfg?.walletConnectProjectId || '';
     if (!projectId) throw new Error('Reown project ID is not configured');
 
@@ -375,7 +377,12 @@ async function syncCurrentAccount(allowAuthentication = false) {
   // Wallet authentication is valid for both new registrations and returning
   // members. The auth mode decides whether the one-time registration handoff
   // is attached to the wallet verification request.
-  if (syncInFlight) return syncInFlight;
+  if (syncInFlight) {
+    await syncInFlight;
+    // A passive focus/pageshow sync must not swallow an explicit sign-in tap.
+    if (allowAuthentication && !appHandoffComplete) return syncCurrentAccount(true);
+    return;
+  }
 
   syncInFlight = (async () => {
     const account = getAccount(adapter!.wagmiConfig);
@@ -523,7 +530,8 @@ async function completeWalletLogin(timeoutMs = 12000) {
       return false;
     }
 
-    await withTimeout(syncCurrentAccount(true), 75000, 'Wallet sign-in timed out. Open the wallet you connected with and check for the ownership-signature request, then retry.');
+    // Allow the complete 90-second wallet signature window plus provider hydration.
+    await withTimeout(syncCurrentAccount(true), 105000, 'Wallet sign-in is still pending. Return to your connected wallet and approve the ZENIT ownership request, then come back to this page.');
     if (appHandoffComplete) return true;
     if (pinChallengePending) return false;
 
@@ -648,7 +656,9 @@ async function openWallet(onNeedWalletSelector?: () => void) {
     // Wallet connection is not the same as application authentication. Continue
     // polling until the backend session/profile has been loaded and the app
     // has received its authenticated handoff—not merely until an address appears.
-    const deadline = Date.now() + 30000;
+    // Keep observing mobile wallet handoffs through the complete signature window.
+    // The old 30-second selector deadline could expire while a valid wallet prompt was open.
+    const deadline = Date.now() + 120000;
     while (Date.now() < deadline) {
       const account = currentWalletAccount();
       if (account?.isConnected && account.address) {

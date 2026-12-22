@@ -114,7 +114,10 @@ const connectedWalletResumeContract = [
   'reconcileAppKitAccount(address).catch(() => undefined)',
   'const modalOpenResult = kit.open();',
   'Promise.resolve(modalOpenResult).catch(error =>',
-  'const deadline = Date.now() + 30000',
+  'const deadline = Date.now() + 120000',
+  'const cfg = PROJECT_ID ? null : await loadPublicConfig',
+  'if (allowAuthentication && !appHandoffComplete) return syncCurrentAccount(true)',
+  'withTimeout(syncCurrentAccount(true), 105000',
   "window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));",
   '(window as any).startApp?.();'
 ];
