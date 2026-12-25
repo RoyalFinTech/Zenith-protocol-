@@ -217,13 +217,9 @@ assert.match(adminPortal, /Confirm new password/);
 assert.match(adminPortal, /The new passwords do not match/);
 
 // Splash dismissal must be controlled by .done during normal startup.
-const splashRule = html.split("\n").find(line => line.trim().startsWith(".splash {")) || "";
-assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .6s linear 2.2s forwards"));
-assert.ok(splashRule.includes("will-change: opacity") && splashRule.includes("transform: translateZ(0)"), "The emergency splash fade must be promoted to a compositor layer");
-assert.ok(!splashRule.includes("splash-bg .6s ease both"), "The splash intro animation must not retain opacity:1 over .splash.done");
-assert.ok(html.includes(".splash.done { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; }"), "The completed splash must be removed from layout, not merely faded out");
-assert.ok(html.includes("Reveal the wallet-first screen before any optional storage read or session request"));
-assert.ok(html.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))'));
+assert.ok(html.includes(".splash { display: none !important; }"), "Splash must never cover the wallet-first screen");
+assert.ok(html.includes('window.__zenitSplashReady=true'), "Splash readiness is published synchronously");
+assert.ok(html.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))'), "Wallet-first route receives immediate readiness");
 
 const walletBridge = readFileSync(resolve(process.cwd(), 'src/wallet-bridge.ts'), 'utf8');
 assert.ok(walletBridge.includes("signMessage(adapter.wagmiConfig, { message })"), "Wallet ownership must be explicitly signed");
