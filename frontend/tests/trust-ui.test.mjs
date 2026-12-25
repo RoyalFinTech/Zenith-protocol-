@@ -308,3 +308,12 @@ const splashRouter = html.slice(splashRouterStart, splashRouterEnd);
 assert.ok(splashRouter.indexOf('showWalletWelcome();') < splashRouter.indexOf('await fetch('));
 assert.ok(splashRouter.includes('AbortController'));
 assert.ok(splashRouter.includes('setTimeout(()=>controller.abort(),4500)'));
+
+
+// The welcome route is exposed by a small post-markup script, independent of the app controller.
+const immediateRoute = html.indexOf('<script id="zenitImmediateWalletRoute">');
+const welcomeMarkup = html.indexOf('<section class="onboarding" id="onboarding"');
+const referralMarkup = html.indexOf('<script id="zenitWelcomeReferralPreview">');
+assert.ok(immediateRoute > welcomeMarkup && immediateRoute < referralMarkup);
+assert.ok(html.slice(immediateRoute, referralMarkup).includes('welcome?.classList.remove("hidden-screen")'));
+assert.ok(html.slice(immediateRoute, referralMarkup).includes('window.__zenitImmediateWalletRouteReady = true'));
