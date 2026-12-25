@@ -88,7 +88,7 @@ const connectedWalletResumeContract = [
   'async function tryExistingWalletLogin()',
   'const existing = currentWalletAccount();',
   "if (!appKit || !adapter) throw new Error('Wallet selector is still preparing.",
-  'loses transient user activation and can prevent',
+  'transient user activation and can prevent',
   'if (appHandoffComplete) return true;',
   'async function hasRestoredWalletConnection(): Promise<boolean>',
   'zenitGetConnectedWalletAddress = () =>',
