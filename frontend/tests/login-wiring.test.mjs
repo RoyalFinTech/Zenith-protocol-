@@ -67,7 +67,7 @@ assert.match(walletBridge,/void init\(\)\s*\.then\(\(\) =>/);
 assert.match(walletBridge,/const existing = currentWalletAccount\(\)/);
 assert.match(walletBridge,/if \(!appKit \|\| !adapter\) throw new Error\('Wallet selector is still preparing/);
 assert.doesNotMatch(walletBridge,/let existing = await waitForConnectedAccount\(1800\)/);
-assert.match(walletBridge,/loses transient user activation/);
+assert.match(walletBridge,/transient user activation and can prevent/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
 
 
