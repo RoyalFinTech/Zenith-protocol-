@@ -23,6 +23,9 @@ if (!existsSync(path.join(frontendDir, 'package.json'))) {
 }
 
 run(npm, ['install', '--no-package-lock', '--no-audit', '--no-fund'], frontendDir);
+// Inject the server-managed WalletConnect project ID into Vite at build time.
+// This removes the /config/public network round-trip before the selector opens.
+process.env.VITE_REOWN_PROJECT_ID ||= process.env.WALLETCONNECT_PROJECT_ID || '';
 run(npm, ['run', 'build'], frontendDir);
 
 const builtIndex = path.join(frontendDist, 'index.html');
@@ -99,6 +102,12 @@ const connectedWalletResumeContract = [
   'Promise.resolve(modalOpenResult).catch(error =>',
   'const deadline = Date.now() + 120000',
   'const cfg = PROJECT_ID ? null : await loadPublicConfig',
+  "if (!appKit || !adapter) throw new Error('Wallet selector is still preparing.",
+  "setWalletButtonsBusy(true, 'PREPARING WALLET…')",
+  "void reconcileAppKitAccount(address)",
+  'Built and powered by',
+  'http://royalfintechwebsite.onrender.com'
+
   'if (allowAuthentication && !appHandoffComplete) return syncCurrentAccount(true)',
   'withTimeout(syncCurrentAccount(true), 105000',
   "window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));",
