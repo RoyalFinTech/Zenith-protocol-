@@ -299,3 +299,12 @@ assert.ok(html.includes('overflow-y:scroll !important;'));
 assert.ok(html.includes('-webkit-overflow-scrolling:touch !important;'));
 assert.ok(html.includes('grid-template-rows:auto auto !important;'));
 assert.ok(html.includes('overflow-y:visible !important;'));
+
+
+// A saved-session API request cannot delay the wallet-first entry screen.
+const splashRouterStart = html.indexOf('async function handleSplashReady(){');
+const splashRouterEnd = html.indexOf('window.addEventListener("zenit:splash-ready", runSplashRouter', splashRouterStart);
+const splashRouter = html.slice(splashRouterStart, splashRouterEnd);
+assert.ok(splashRouter.indexOf('showWalletWelcome();') < splashRouter.indexOf('await fetch('));
+assert.ok(splashRouter.includes('AbortController'));
+assert.ok(splashRouter.includes('setTimeout(()=>controller.abort(),4500)'));
