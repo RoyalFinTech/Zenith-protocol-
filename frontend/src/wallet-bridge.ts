@@ -133,7 +133,9 @@ async function init() {
       // WalletConnect mobile/QR sessions can publish AppKit account state before
       // Wagmi has hydrated the matching signing connector. Reconcile until the
       // exact account and connector are ready instead of making a one-shot sync.
-      reconcileAppKitAccount(address).catch(() => undefined);
+      void reconcileAppKitAccount(address)
+        .then(() => syncCurrentAccount(false))
+        .catch(() => undefined);
     });
 
     window.addEventListener('zenit:wallet-select', () => {
@@ -480,14 +482,14 @@ async function syncCurrentAccount(allowAuthentication = false) {
 
 let walletOpenInFlight = false;
 
-function setWalletButtonsBusy(busy: boolean) {
+function setWalletButtonsBusy(busy: boolean, busyLabel = 'CHECKING WALLET…') {
   document.querySelectorAll<HTMLElement>('[data-action="wallet"], #onboardNext').forEach(button => {
     const el = button as HTMLButtonElement;
     if (busy) {
       if (!el.dataset.walletLabel) el.dataset.walletLabel = el.textContent || 'Connect wallet';
       el.disabled = true;
       el.setAttribute('aria-busy', 'true');
-      el.textContent = 'CHECKING WALLET…';
+      el.textContent = busyLabel;
     } else {
       el.disabled = false;
       el.removeAttribute('aria-busy');
@@ -603,10 +605,10 @@ async function openWallet(onNeedWalletSelector?: () => void) {
   walletOpenInFlight = true;
   setWalletButtonsBusy(true);
   try {
-    // AppKit is prewarmed on page load. Only await initialization when it has
-    // genuinely not completed; an unconditional await here loses the Android
-    // browser's transient user activation before the external wallet can open.
-    if (!appKit || !adapter) await init();
+    // The selector is prewarmed before the button becomes interactive. Never
+    // await provider/config initialization from a mobile tap: doing so loses
+    // transient user activation and can prevent the external wallet app opening.
+    if (!appKit || !adapter) throw new Error('Wallet selector is still preparing. Please wait for the button to become ready, then tap again.');
 
     // Read the already-hydrated Wagmi state synchronously. Never wait 1.8–6.8s
     // before opening the selector: those polling delays both feel frozen and can
@@ -822,13 +824,21 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && adapter) syncCurrentAccount(false).catch(() => undefined);
 });
 
-window.addEventListener('DOMContentLoaded', () => {
-  // Prewarm AppKit as soon as the page is ready, not after the member taps.
-  // This removes configuration/provider initialization from the critical tap path.
-  void init().catch((error) => {
+// Begin AppKit setup as soon as this module is evaluated. The connect controls
+// remain visibly in a preparation state until the modal is ready, ensuring that
+// a tap always opens the selector synchronously inside the user's gesture.
+setWalletButtonsBusy(true, 'PREPARING WALLET…');
+void init()
+  .then(() => {
+    setWalletButtonsBusy(false);
+    (window as any).__zenitWalletInitError = '';
+  })
+  .catch((error) => {
+    setWalletButtonsBusy(false);
     (window as any).__zenitWalletInitError = error instanceof Error ? error.message : String(error);
+    (window as any).zenitToast?.('Wallet setup unavailable', (window as any).__zenitWalletInitError, 'error');
   });
-  document.addEventListener('click', (event) => {
+document.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
 
     if (target.closest('[data-action="wallet"]')) {
@@ -848,8 +858,4 @@ window.addEventListener('DOMContentLoaded', () => {
       event.stopImmediatePropagation();
       disconnect().catch((error) => console.error(error));
     }
-  }, true);
-
-  init()
-    .catch((error) => console.warn('Wallet initialization deferred:', error));
-});
+}, true);
