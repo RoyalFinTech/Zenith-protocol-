@@ -1471,3 +1471,12 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - Public HTTP/browser smoke verification is unavailable from this environment. User-device acceptance is still required for splash → welcome → wallet connect/signature → dashboard and referral attribution.
 - Admin dashboard currently uses the visible action label `Lock portal`; its click handler posts `/logout` and clears/locks the portal. User requested a clear `Sign out` label; this UI wording/visibility audit remains outstanding. Public announcement notifications and member-to-admin messages/feedback remain follow-up work pending endpoint and UI audit.
 - Render service remains on Free plan; in-process blockchain monitoring is not guaranteed to run continuously while service sleeps. No worker/cost change has been authorized.
+
+
+## 2026-12-08 — Splash recovery release and communication feature branch
+
+- PR #116 commit `b0aecb81b6f86a9e62a54ed3047e1a625ad6e433` is live on Render deploy `dep-dcc5b9ec6qcc73ccbclg` at 2026-12-08 19:10:25 UTC. Render build succeeded and the API started successfully.
+- Splash emergency exit uses a CSS compositor animation at 10 seconds to uncover the wallet welcome fallback even if JavaScript timers are blocked. User-device/browser acceptance is still required to confirm splash → referral welcome → wallet connection/signature → dashboard and first-time wallet creation.
+- PR #117 is open and adds public top notification bell/page, general announcements, personal notifications, member support/feedback, admin notification center and totals, support inbox, and admin hamburger sign-out. New database migration is communication-only; CI on latest commit remains pending. It is not deployed.
+- The admin Blockchain monitor tab exists and shows live RPC probe, telemetry history and settlement evidence. Free-tier in-process monitoring is not continuous when the web service sleeps; a dedicated worker would require an approved paid/always-on infrastructure decision.
+- Admin sign-out is now labeled clearly and placed in the admin hamburger menu in PR #117; PR #117 still requires passing CI and production deployment.
