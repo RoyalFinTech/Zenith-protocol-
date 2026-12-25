@@ -216,7 +216,7 @@ assert.match(adminPortal, /Unallocated direct/);
 assert.match(adminPortal, /Confirm new password/);
 assert.match(adminPortal, /The new passwords do not match/);
 
-// Splash dismissal must be controlled by .done during normal startup.
+// Splash is removed from the critical rendering path entirely.
 assert.ok(html.includes(".splash { display: none !important; }"), "Splash must never cover the wallet-first screen");
 assert.ok(html.includes('window.__zenitSplashReady=true'), "Splash readiness is published synchronously");
 assert.ok(html.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))'), "Wallet-first route receives immediate readiness");
