@@ -106,13 +106,20 @@ const connectedWalletResumeContract = [
   "if (!appKit || !adapter) throw new Error('Wallet selector is still preparing.",
   "setWalletButtonsBusy(true, 'PREPARING WALLET…')",
   "void reconcileAppKitAccount(address)",
-  'Built and powered by',
-  'http://royalfintechwebsite.onrender.com',
   'if (allowAuthentication && !appHandoffComplete) return syncCurrentAccount(true)',
   'withTimeout(syncCurrentAccount(true), 105000',
   "window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));",
   '(window as any).startApp?.();'
 ];
+const royalFinTechFooterContract = [
+  'Built and powered by',
+  'href="http://royalfintechwebsite.onrender.com"',
+  'class="welcome-footer"'
+];
+const missingRoyalFinTechFooter = royalFinTechFooterContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingRoyalFinTechFooter.length) {
+  throw new Error(`Royal FinTech footer contract failed: missing ${missingRoyalFinTechFooter.join(', ')}`);
+}
 const progressiveDashboardHydrationContract = [
   'Critical path: fetch identity and headline summary first, then paint the dashboard.',
   'Secondary panels hydrate independently after the first useful dashboard paint.',
