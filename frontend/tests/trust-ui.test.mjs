@@ -218,7 +218,7 @@ assert.match(adminPortal, /The new passwords do not match/);
 
 // Splash dismissal must be controlled by .done during normal startup.
 const splashRule = html.split("\n").find(line => line.trim().startsWith(".splash {")) || "";
-assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .8s linear 5s forwards"));
+assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .6s linear 2.2s forwards"));
 assert.ok(splashRule.includes("will-change: opacity") && splashRule.includes("transform: translateZ(0)"), "The emergency splash fade must be promoted to a compositor layer");
 assert.ok(!splashRule.includes("splash-bg .6s ease both"), "The splash intro animation must not retain opacity:1 over .splash.done");
 assert.ok(html.includes(".splash.done { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; }"), "The completed splash must be removed from layout, not merely faded out");
