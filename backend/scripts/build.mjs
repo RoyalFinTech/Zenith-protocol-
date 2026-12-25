@@ -396,3 +396,15 @@ const nonBlockingWalletRouteContract = [
 ];
 const missingNonBlockingWalletRoute = nonBlockingWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
 if (missingNonBlockingWalletRoute.length) throw new Error(`Non-blocking wallet route contract failed: missing ${missingNonBlockingWalletRoute.join(', ')}`);
+
+
+// Guarantee the wallet welcome DOM is exposed before the large app controller runs.
+const immediateWalletRouteContract = [
+  '<script id="zenitImmediateWalletRoute">',
+  'const welcome = document.getElementById("onboarding");',
+  'welcome?.classList.remove("hidden-screen");',
+  'splash.style.setProperty("display", "none", "important");',
+  'window.__zenitImmediateWalletRouteReady = true;'
+];
+const missingImmediateWalletRoute = immediateWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingImmediateWalletRoute.length) throw new Error(`Immediate wallet route contract failed: missing ${missingImmediateWalletRoute.join(', ')}`);
