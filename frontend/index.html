@@ -2092,39 +2092,44 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       if(window.__zenitSplashHandled)return;
       window.__zenitSplashHandled=true;
       const finishSplash=()=>{const splash=document.getElementById("splash");if(splash){splash.classList.add("done");splash.style.setProperty("display","none","important");splash.setAttribute("aria-hidden","true");}};
-      // Reveal the wallet-first screen before any optional storage read or session request.
-      // A slow API or privacy-restricted storage must never keep the splash above the UI.
-      finishSplash();
+      const showWalletWelcome=()=>{
+        document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+        document.getElementById("appShell")?.classList.add("hidden");
+        document.getElementById("onboarding")?.classList.remove("hidden-screen");
+        document.getElementById("onboarding")?.setAttribute("aria-hidden","false");
+        document.body?.classList.remove("startup-pending");
+        finishSplash();
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+      };
+      // Always reveal a usable wallet entry immediately. Session restoration is
+      // an enhancement and must never own or block the initial screen transition.
+      showWalletWelcome();
       let token="";
       try { token=localStorage.getItem("zenitToken") || ""; } catch (_) {}
-      if(token){
+      if(!token)return;
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),4500);
+      try{
+        const response=await fetch(`${backendBase()}/api/me`,{
+          headers:{Authorization:"Bearer "+token,accept:"application/json"},
+          cache:"no-store",
+          signal:controller.signal
+        });
+        if(!response.ok)throw new Error("Saved session is no longer valid");
+        const data=await response.json();
+        // Only the backend-validated token may promote a returning member.
+        startApp();
+        window.dispatchEvent(new CustomEvent("zenit:authenticated",{detail:data.user||{}}));
+      }catch(error){
+        if(error?.name!=="AbortError")console.warn("Returning wallet session was not restored; wallet sign-in remains available.",error);
         try{
-          const response=await fetch(`${backendBase()}/api/me`,{headers:{Authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
-          if(response.ok){
-            const data=await response.json().catch(()=>({}));
-            startApp();
-            window.dispatchEvent(new CustomEvent("zenit:authenticated",{detail:data.user||{}}));
-            return;
-          }
+          localStorage.removeItem("zenitToken");
+          localStorage.removeItem("zenitRegistrationVerified");
+          localStorage.removeItem("zenitAuthMode");
         }catch(_){}
-        localStorage.removeItem("zenitToken");
-        localStorage.removeItem("zenitRegistrationVerified");
-        localStorage.removeItem("zenitAuthMode");
+      }finally{
+        clearTimeout(timeout);
       }
-      // Wallet-first entry: registration handoffs and login PIN challenges are retired.
-      // Keep the legacy onboarding DOM in place for compatibility, but expose only
-      // the single welcome/connect-wallet screen.
-      for(const key of ["zenitWalletHandoffToken","zenitWalletHandoffIssuedAt","zenitPendingRegistrationDraft","zenitPendingRegistrationEmail","zenitRegistrationVerified","zenitPinChallenge","zenitPinChallengeSetup","zenitPinChallengeAddress","zenitPinChallengeExpiresAt"]){
-        localStorage.removeItem(key);
-      }
-      localStorage.removeItem("zenitAuthMode");
-      localStorage.removeItem("zenitKnownMember");
-      document.getElementById("registrationScreen")?.classList.add("hidden-screen");
-      document.getElementById("appShell")?.classList.add("hidden");
-      document.getElementById("onboarding")?.classList.remove("hidden-screen");
-      finishSplash();
-      document.body?.classList.remove("startup-pending");
-      window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
     }
     window.addEventListener("zenit:splash-ready", runSplashRouter, { once: true });
     if(window.__zenitSplashReady) runSplashRouter();
