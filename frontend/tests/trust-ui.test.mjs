@@ -293,3 +293,9 @@ assert.ok(html.includes('grid-template-rows:auto auto !important;'));
 assert.ok(html.includes('#onboarding .onboard-copy {'));
 assert.ok(html.includes('overflow-y:visible !important;'));
 assert.ok(html.includes('env(safe-area-inset-bottom, 0px)'));
+
+// The welcome page has one dedicated touch-scroll container; inner copy does not trap swipes.
+assert.ok(html.includes('overflow-y:scroll !important;'));
+assert.ok(html.includes('-webkit-overflow-scrolling:touch !important;'));
+assert.ok(html.includes('grid-template-rows:auto auto !important;'));
+assert.ok(html.includes('overflow-y:visible !important;'));
