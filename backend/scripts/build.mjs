@@ -39,34 +39,13 @@ if (!existsSync(builtIndex)) {
 const indexHtml = readFileSync(builtIndex, 'utf8');
 
 // Render watches only backend/ because the production service rootDir is backend.
-// This release gate makes frontend splash changes part of the backend deployment
-// contract and prevents a frontend-only splash fix from silently missing production.
-const splashRule = indexHtml.match(/\.splash\s*\{[^}]*\}/)?.[0] ?? '';
-const splashDoneRule = indexHtml.match(/\.splash\.done\s*\{[^}]*\}/)?.[0] ?? '';
-const reducedMotionSplashRule = indexHtml.match(/html\[data-reduced-motion="true"\] \.splash:not\(\.done\)\s*\{[^}]*\}/)?.[0] ?? '';
-const splashAnimationIsSafe =
-  /animation:\s*splash-bg\s+\.6s\s+ease\s*,\s*splash-emergency-exit\s+\.6s\s+linear\s+2\.2s\s+forwards/.test(splashRule) &&
-  /will-change:\s*opacity/.test(splashRule) &&
-  /transform:\s*translateZ\(0\)/.test(splashRule) &&
-  /animation:\s*splash-emergency-exit\s+\.6s\s+linear\s+2\.2s\s+forwards\s*!important/.test(reducedMotionSplashRule) &&
-  /animation:splash-loader-fill\s+2\.4s\s+linear\s+forwards/.test(indexHtml) &&
-  indexHtml.includes("@keyframes splash-loader-fill { from { transform:scaleX(0); } to { transform:scaleX(1); } }") &&
-  indexHtml.includes("@keyframes splash-loader-jet { from { transform:translate3d(0,-52%,0); } to { transform:translate3d(calc(min(88vw, 520px) - 34px),-52%,0); } }") &&
-  !indexHtml.includes("@keyframes splash-loader-fill { from { width:") &&
-  !indexHtml.includes("@keyframes splash-loader-jet { from { left:") &&
-  /animation-delay:\s*0s,\s*2\.2s\s*!important/.test(indexHtml) &&
-  !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
-if (!splashAnimationIsSafe ||
-    !/display:\s*none\s*!important/.test(splashDoneRule) ||
-    !/opacity:\s*0/.test(splashDoneRule) ||
-    !/visibility:\s*hidden/.test(splashDoneRule) ||
-    !/pointer-events:\s*none/.test(splashDoneRule) ||
-    !indexHtml.includes('zenit:splash-ready') ||
-    !indexHtml.includes('armIndependentRecovery(8000)') ||
-    !indexHtml.includes('window.setTimeout(finish,2800)') ||
-    !indexHtml.includes('label.textContent=percent+"%"') ||
-    !indexHtml.includes('setProperty("display","none","important")')) {
-  throw new Error('Splash release contract failed: normal dismissal and readiness handoff must be present in the production frontend bundle');
+// The wallet-first welcome screen must never be hidden behind a splash animation,
+// timer, service worker, wallet provider, or API request.
+if (!/\.splash\s*\{[^}]*display:\s*none\s*!important/.test(indexHtml) ||
+    !indexHtml.includes('window.__zenitSplashReady=true') ||
+    !indexHtml.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))') ||
+    !indexHtml.includes('document.body?.classList.remove("startup-pending")')) {
+  throw new Error('Wallet-first startup contract failed: splash must be hidden and routing readiness dispatched synchronously');
 }
 const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-bridge.ts'), 'utf8');
 const dashboardCssSource = readFileSync(path.join(frontendDir, 'src', 'dashboard-experience.css'), 'utf8');
