@@ -83,3 +83,9 @@ console.log('✓ wallet-first welcome, referral, and dashboard access regression
 
 assert.match(html,/splash-emergency-exit \.8s linear 5s forwards/, 'CSS must dismiss the splash even if JavaScript timers stall');
 assert.match(html,/@keyframes splash-emergency-exit[^}]*visibility: hidden/, 'Emergency splash exit must uncover the wallet-first fallback');
+
+// Splash must release independently of wallet/API startup in under three seconds.
+const splashBootstrap = indexHtml.slice(indexHtml.indexOf('<script id="zenitSplashBootstrap">'), indexHtml.indexOf('</script>', indexHtml.indexOf('<script id="zenitSplashBootstrap">')));
+assert.match(splashBootstrap, /minimum=900, maximum=2400/);
+assert.match(splashBootstrap, /window.setTimeout\(finish,2800\)/);
+assert.match(indexHtml, /splash-emergency-exit \.6s linear 2\.2s forwards/);
