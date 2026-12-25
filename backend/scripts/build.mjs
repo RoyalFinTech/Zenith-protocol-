@@ -23,6 +23,9 @@ if (!existsSync(path.join(frontendDir, 'package.json'))) {
 }
 
 run(npm, ['install', '--no-package-lock', '--no-audit', '--no-fund'], frontendDir);
+// Inject the server-managed WalletConnect project ID into Vite at build time.
+// This removes the /config/public network round-trip before the selector opens.
+process.env.VITE_REOWN_PROJECT_ID ||= process.env.WALLETCONNECT_PROJECT_ID || '';
 run(npm, ['run', 'build'], frontendDir);
 
 const builtIndex = path.join(frontendDist, 'index.html');
@@ -84,26 +87,39 @@ const connectedWalletResumeContract = [
   'function hasAppKitConnection()',
   'async function tryExistingWalletLogin()',
   'const existing = currentWalletAccount();',
-  'if (!appKit || !adapter) await init();',
-  'transient user activation before the external wallet can open',
+  "if (!appKit || !adapter) throw new Error('Wallet selector is still preparing.",
+  'transient user activation and can prevent',
   'if (appHandoffComplete) return true;',
   'async function hasRestoredWalletConnection(): Promise<boolean>',
   'zenitGetConnectedWalletAddress = () =>',
   '(window as any).zenitTryExistingWalletLogin = () => tryExistingWalletLogin();',
   '(window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();',
   'async function reconcileAppKitAccount(address: string, timeoutMs = 20000)',
-  'reconcileAppKitAccount(address).catch(() => undefined)',
+  'void reconcileAppKitAccount(address)',
+  'void syncCurrentAccount(false).catch(() => undefined)',
   "const modalOpenResult = kit.open(reopenConnectView ? { view: 'Connect' } : undefined);",
   '[data-action="wallet"], #onboardNext',
-  'void init().catch',
+  'void init()\n  .then(() => {',
   'Promise.resolve(modalOpenResult).catch(error =>',
   'const deadline = Date.now() + 120000',
   'const cfg = PROJECT_ID ? null : await loadPublicConfig',
+  "if (!appKit || !adapter) throw new Error('Wallet selector is still preparing.",
+  "setWalletButtonsBusy(true, 'PREPARING WALLET…')",
+  "void reconcileAppKitAccount(address)",
   'if (allowAuthentication && !appHandoffComplete) return syncCurrentAccount(true)',
   'withTimeout(syncCurrentAccount(true), 105000',
   "window.dispatchEvent(new CustomEvent('zenit:authenticated', { detail: data.user }));",
   '(window as any).startApp?.();'
 ];
+const royalFinTechFooterContract = [
+  'Built and powered by',
+  'href="http://royalfintechwebsite.onrender.com"',
+  'class="welcome-footer"'
+];
+const missingRoyalFinTechFooter = royalFinTechFooterContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingRoyalFinTechFooter.length) {
+  throw new Error(`Royal FinTech footer contract failed: missing ${missingRoyalFinTechFooter.join(', ')}`);
+}
 const progressiveDashboardHydrationContract = [
   'Critical path: fetch identity and headline summary first, then paint the dashboard.',
   'Secondary panels hydrate independently after the first useful dashboard paint.',

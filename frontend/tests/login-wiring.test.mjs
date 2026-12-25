@@ -63,11 +63,11 @@ assert.match(walletBridge,/if \(allowAuthentication && !appHandoffComplete\) ret
 assert.match(walletBridge,/105000/);
 assert.match(walletBridge,/zenit:wallet-ready/);
 assert.match(walletBridge,/document\.querySelectorAll<HTMLElement>\('\[data-action="wallet"\], #onboardNext'\)/);
-assert.match(walletBridge,/void init\(\)\.catch/);
+assert.match(walletBridge,/void init\(\)\s*\.then\(\(\) =>/);
 assert.match(walletBridge,/const existing = currentWalletAccount\(\)/);
-assert.match(walletBridge,/if \(!appKit \|\| !adapter\) await init\(\)/);
+assert.match(walletBridge,/if \(!appKit \|\| !adapter\) throw new Error\('Wallet selector is still preparing/);
 assert.doesNotMatch(walletBridge,/let existing = await waitForConnectedAccount\(1800\)/);
-assert.match(walletBridge,/transient user activation/);
+assert.match(walletBridge,/transient user activation and can prevent/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
 
 
@@ -86,3 +86,9 @@ const splashBootstrap = html.slice(html.indexOf('<script id="zenitSplashBootstra
 assert.match(splashBootstrap,/window.__zenitSplashReady=true/);
 assert.match(splashBootstrap,/window.dispatchEvent\(new CustomEvent\("zenit:splash-ready"\)\)/);
 assert.doesNotMatch(splashBootstrap,/setTimeout|requestAnimationFrame|fetch\(/, 'Splash readiness must not wait for timers, frames, or network requests');
+
+assert.match(walletBridge,/setWalletButtonsBusy\(true, 'PREPARING WALLET…'\)/);
+assert.match(walletBridge,/void reconcileAppKitAccount\(address\)[\s\S]*?syncCurrentAccount\(false\)/);
+assert.match(walletBridge,/void syncCurrentAccount\(false\)\.catch\(\(\) => undefined\)/);
+assert.match(html,/Built and powered by <a class="royalfintech-link" href="http:\/\/royalfintechwebsite\.onrender\.com"/);
+assert.match(html,/class="welcome-footer"/);
