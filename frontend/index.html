@@ -2101,6 +2101,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         finishSplash();
         window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
       };
+      // Wallet-first entry: registration handoffs and login PIN challenges are retired.
       // Always reveal a usable wallet entry immediately. Session restoration is
       // an enhancement and must never own or block the initial screen transition.
       showWalletWelcome();
