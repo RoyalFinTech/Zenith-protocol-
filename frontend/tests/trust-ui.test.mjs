@@ -287,3 +287,9 @@ assert.ok(!html.includes("@keyframes splash-loader-jet { from { left:0%; } to { 
 assert.ok(html.includes("animation:splash-loader-fill 2.4s linear forwards"));
 assert.ok(html.includes("Preparing wallet access"));
 assert.ok(html.includes("animation-delay: 0s, 2.2s !important"));
+
+// Mobile wallet welcome must scroll as one document, not nested touch areas.
+assert.ok(html.includes('grid-template-rows:auto auto !important;'));
+assert.ok(html.includes('#onboarding .onboard-copy {'));
+assert.ok(html.includes('overflow-y:visible !important;'));
+assert.ok(html.includes('env(safe-area-inset-bottom, 0px)'));
