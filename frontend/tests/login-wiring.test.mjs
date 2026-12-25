@@ -85,7 +85,7 @@ assert.match(html,/splash-emergency-exit \.6s linear 2.2s forwards/, 'CSS must d
 assert.match(html,/@keyframes splash-emergency-exit[^}]*visibility: hidden/, 'Emergency splash exit must uncover the wallet-first fallback');
 
 // Splash must release independently of wallet/API startup in under three seconds.
-const splashBootstrap = indexHtml.slice(indexHtml.indexOf('<script id="zenitSplashBootstrap">'), indexHtml.indexOf('</script>', indexHtml.indexOf('<script id="zenitSplashBootstrap">')));
+const splashBootstrap = html.slice(html.indexOf('<script id="zenitSplashBootstrap">'), html.indexOf('</script>', html.indexOf('<script id="zenitSplashBootstrap">')));
 assert.match(splashBootstrap, /minimum=900, maximum=2400/);
 assert.match(splashBootstrap, /window.setTimeout\(finish,2800\)/);
-assert.match(indexHtml, /splash-emergency-exit \.6s linear 2\.2s forwards/);
+assert.match(html, /splash-emergency-exit \.6s linear 2\.2s forwards/);
