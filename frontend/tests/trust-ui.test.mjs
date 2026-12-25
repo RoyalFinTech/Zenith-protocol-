@@ -172,7 +172,7 @@ for (const route of expectedBackendPaths) {
 }
 
 
-assert.match(html, /http:\\/\\/royalfintechwebsite\\.onrender\\.com/);
+assert.match(html, /http:\/\/royalfintechwebsite\.onrender\.com/);
 assert.match(html, /class="royalfintech-link"/);
 assert.match(html, /Built and powered by <a class="royalfintech-link"/);
 assert.doesNotMatch(html, /data-page="admin"/, "Staff admin must not appear in member workspace navigation");
