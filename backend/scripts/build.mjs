@@ -369,3 +369,17 @@ const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment =
 if (missingMobileWelcomeScroll.length) {
   throw new Error(`Mobile wallet welcome scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
 }
+
+// Mobile welcome scroll contract: one fixed, touch-scrollable onboarding container.
+const mobileWelcomeScrollContract = [
+  '#onboarding {',
+  'position:fixed !important;',
+  'overflow-y:scroll !important;',
+  '-webkit-overflow-scrolling:touch !important;',
+  'grid-template-rows:auto auto !important;',
+  '#onboarding .onboard-copy {',
+  'overflow-y:visible !important;',
+  'env(safe-area-inset-bottom, 0px)'
+];
+const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingMobileWelcomeScroll.length) throw new Error(`Mobile welcome scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
