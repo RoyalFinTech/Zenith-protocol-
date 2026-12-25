@@ -1206,6 +1206,28 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     </div>
   </section>
 
+  <script id="zenitImmediateWalletRoute">
+    // Expose the welcome route as soon as its DOM exists, independent of the app controller.
+    (() => {
+      const splash = document.getElementById("splash");
+      const welcome = document.getElementById("onboarding");
+      const registration = document.getElementById("registrationScreen");
+      const app = document.getElementById("appShell");
+      welcome?.classList.remove("hidden-screen");
+      welcome?.setAttribute("aria-hidden", "false");
+      registration?.classList.add("hidden-screen");
+      app?.classList.add("hidden");
+      document.body?.classList.remove("startup-pending");
+      if (splash) {
+        splash.classList.add("done");
+        splash.style.setProperty("display", "none", "important");
+        splash.setAttribute("aria-hidden", "true");
+      }
+      window.__zenitImmediateWalletRouteReady = true;
+      window.dispatchEvent(new CustomEvent("zenit:immediate-wallet-route-ready"));
+    })();
+  </script>
+
   <script id="zenitWelcomeReferralPreview">
     (() => {
       try {
