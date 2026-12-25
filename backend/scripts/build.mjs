@@ -337,3 +337,19 @@ if (missingMatrixLayout.length > 0) {
 if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includes('.wallet-approval-pending{')) {
   throw new Error('Wallet approval visibility contract failed: pending guidance must remain styled and visible');
 }
+
+
+// Mobile welcome page must not use nested scroll containers; keep the entire
+// wallet-first entry page reachable with a single page-level vertical gesture.
+const mobileWelcomeScrollContract = [
+  '#onboarding {',
+  'grid-template-rows:auto auto !important;',
+  'overflow:visible !important;',
+  '#onboarding .onboard-copy {',
+  'overflow-y:visible !important;',
+  'env(safe-area-inset-bottom, 0px)'
+];
+const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingMobileWelcomeScroll.length) {
+  throw new Error(`Mobile wallet welcome scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+}
