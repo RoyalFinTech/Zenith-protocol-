@@ -63,7 +63,7 @@ if (!splashAnimationIsSafe ||
     !/pointer-events:\s*none/.test(splashDoneRule) ||
     !indexHtml.includes('zenit:splash-ready') ||
     !indexHtml.includes('armIndependentRecovery(8000)') ||
-    !indexHtml.includes('window.setTimeout(finish,5000)') ||
+    !indexHtml.includes('window.setTimeout(finish,2800)') ||
     !indexHtml.includes('label.textContent=percent+"%"') ||
     !indexHtml.includes('setProperty("display","none","important")')) {
   throw new Error('Splash release contract failed: normal dismissal and readiness handoff must be present in the production frontend bundle');
