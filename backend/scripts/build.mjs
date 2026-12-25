@@ -357,7 +357,7 @@ if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includ
 
 // Mobile welcome page must not use nested scroll containers; keep the entire
 // wallet-first entry page reachable with a single page-level vertical gesture.
-const mobileWelcomeScrollContract = [
+const mobileWelcomeFixedScrollContract = [
   '#onboarding {',
   'grid-template-rows:auto auto !important;',
   'overflow:visible !important;',
@@ -365,13 +365,13 @@ const mobileWelcomeScrollContract = [
   'overflow-y:visible !important;',
   'env(safe-area-inset-bottom, 0px)'
 ];
-const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingMobileWelcomeScroll.length) {
-  throw new Error(`Mobile wallet welcome scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+const missingMobileWelcomeFixedScroll = mobileWelcomeFixedScrollContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingMobileWelcomeFixedScroll.length) {
+  throw new Error(`Mobile wallet welcome scroll contract failed: missing ${missingMobileWelcomeFixedScroll.join(', ')}`);
 }
 
 // Mobile welcome scroll contract: one fixed, touch-scrollable onboarding container.
-const mobileWelcomeScrollContract = [
+const mobileWelcomeFixedScrollContract = [
   '#onboarding {',
   'position:fixed !important;',
   'overflow-y:scroll !important;',
@@ -381,5 +381,5 @@ const mobileWelcomeScrollContract = [
   'overflow-y:visible !important;',
   'env(safe-area-inset-bottom, 0px)'
 ];
-const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingMobileWelcomeScroll.length) throw new Error(`Mobile welcome scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+const missingMobileWelcomeFixedScroll = mobileWelcomeFixedScrollContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingMobileWelcomeFixedScroll.length) throw new Error(`Mobile welcome scroll contract failed: missing ${missingMobileWelcomeFixedScroll.join(', ')}`);
