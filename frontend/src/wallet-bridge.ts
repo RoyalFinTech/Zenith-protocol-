@@ -138,6 +138,11 @@ async function init() {
         .catch(() => undefined);
     });
 
+    // AppKit may already have restored a mobile/injected wallet before the
+    // subscription callback's first state notification. Reconcile that initial
+    // state immediately; this is read-only unless a valid server session exists.
+    void syncCurrentAccount(false).catch(() => undefined);
+
     window.addEventListener('zenit:wallet-select', () => {
       openWallet().catch(error =>
         (window as any).zenitToast?.(
