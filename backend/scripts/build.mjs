@@ -384,3 +384,15 @@ const mobileWelcomeFixedScrollContract = [
 ];
 const missingMobileWelcomeFixedScroll = mobileWelcomeFixedScrollContract.filter(fragment => !indexHtml.includes(fragment));
 if (missingMobileWelcomeFixedScroll.length) throw new Error(`Mobile welcome scroll contract failed: missing ${missingMobileWelcomeFixedScroll.join(', ')}`);
+
+
+// Startup routing must reveal the wallet entry before attempting a network session restore.
+const nonBlockingWalletRouteContract = [
+  'const showWalletWelcome=()=>{',
+  'showWalletWelcome();',
+  'const timeout=setTimeout(()=>controller.abort(),4500);',
+  'signal:controller.signal',
+  'Only the backend-validated token may promote a returning member.'
+];
+const missingNonBlockingWalletRoute = nonBlockingWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingNonBlockingWalletRoute.length) throw new Error(`Non-blocking wallet route contract failed: missing ${missingNonBlockingWalletRoute.join(', ')}`);
