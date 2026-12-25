@@ -96,6 +96,7 @@ const connectedWalletResumeContract = [
   '(window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();',
   'async function reconcileAppKitAccount(address: string, timeoutMs = 20000)',
   'void reconcileAppKitAccount(address)',
+  'void syncCurrentAccount(false).catch(() => undefined)',
   "const modalOpenResult = kit.open(reopenConnectView ? { view: 'Connect' } : undefined);",
   '[data-action="wallet"], #onboardNext',
   'void init()\n  .then(() => {',
