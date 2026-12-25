@@ -133,7 +133,7 @@ for (const action of staticActions) {
 assert.match(html, /data-action="motion-toggle"/);
 assert.match(html, /data-density="compact"/);
 assert.match(html, /data-reduced-motion="true"/);
-assert.match(html, /html\[data-reduced-motion="true"\] \.splash:not\(\.done\) \{ animation: splash-emergency-exit \.8s linear 5s forwards !important; \}/, "Reduced-motion preferences must not disable the splash emergency exit");
+assert.match(html, /html\[data-reduced-motion="true"\] \.splash:not\(\.done\) \{ animation: splash-emergency-exit \.6s linear 2.2s forwards !important; \}/, "Reduced-motion preferences must not disable the splash emergency exit");
 
 
 const inlineScripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -288,6 +288,6 @@ assert.ok(html.includes("@keyframes splash-loader-jet { from { transform:transla
 assert.ok(html.includes("transform-origin:left center") && html.includes("will-change:transform"), "Loader progress must animate on the compositor using transforms, not layout-bound width/left");
 assert.ok(!html.includes("@keyframes splash-loader-fill { from { width:0%; } to { width:100%; } }"));
 assert.ok(!html.includes("@keyframes splash-loader-jet { from { left:0%; } to { left:100%; } }"));
-assert.ok(html.includes("animation:splash-loader-fill 4.2s linear forwards"));
+assert.ok(html.includes("animation:splash-loader-fill 2.4s linear forwards"));
 assert.ok(html.includes("Preparing wallet access"));
-assert.ok(html.includes("animation-delay: 0s, 5s !important"));
+assert.ok(html.includes("animation-delay: 0s, 2.2s !important"));
