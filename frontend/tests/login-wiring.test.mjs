@@ -89,5 +89,6 @@ assert.doesNotMatch(splashBootstrap,/setTimeout|requestAnimationFrame|fetch\(/, 
 
 assert.match(walletBridge,/setWalletButtonsBusy\(true, 'PREPARING WALLET…'\)/);
 assert.match(walletBridge,/void reconcileAppKitAccount\(address\)[\s\S]*?syncCurrentAccount\(false\)/);
+assert.match(walletBridge,/void syncCurrentAccount\(false\)\.catch\(\(\) => undefined\)/);
 assert.match(html,/Built and powered by <a class="royalfintech-link" href="http:\/\/royalfintechwebsite\.onrender\.com"/);
 assert.match(html,/class="welcome-footer"/);
