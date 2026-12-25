@@ -96,7 +96,7 @@ assert.match(html, /POWERED BY ROYAL FINTECH/);
 assert.doesNotMatch(html, /biometric|passkey|PublicKeyCredential|webauthn|zenitEnrollBiometric/i);
 assert.ok(!html.includes("navigator.credentials"));
 assert.doesNotMatch(html, /Professional woman|photo-1494790108377-be9c29b29330|photo-1762341121210|photo-1551288049-bebda4e38f71|photo-1556761175-b413da4baf72|photo-1556761175-4b46a572b786/);
-assert.ok(html.includes('Dispatch routing readiness before touching optional browser storage'));
+assert.ok(html.includes('Publish readiness synchronously so routing never waits on a timer'));
 assert.ok(!html.includes('const hasSession=Boolean(localStorage.getItem("zenitToken"))'));
 assert.ok(html.includes('fetch(`${backendBase()}/api/me`'));
 assert.doesNotMatch(html, /response\.getPublicKey\?\(\)/);
@@ -216,14 +216,10 @@ assert.match(adminPortal, /Unallocated direct/);
 assert.match(adminPortal, /Confirm new password/);
 assert.match(adminPortal, /The new passwords do not match/);
 
-// Splash dismissal must be controlled by .done during normal startup.
-const splashRule = html.split("\n").find(line => line.trim().startsWith(".splash {")) || "";
-assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .6s linear 2.2s forwards"));
-assert.ok(splashRule.includes("will-change: opacity") && splashRule.includes("transform: translateZ(0)"), "The emergency splash fade must be promoted to a compositor layer");
-assert.ok(!splashRule.includes("splash-bg .6s ease both"), "The splash intro animation must not retain opacity:1 over .splash.done");
-assert.ok(html.includes(".splash.done { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; }"), "The completed splash must be removed from layout, not merely faded out");
-assert.ok(html.includes("Reveal the wallet-first screen before any optional storage read or session request"));
-assert.ok(html.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))'));
+// Splash is removed from the critical rendering path entirely.
+assert.ok(html.includes(".splash { display: none !important; }"), "Splash must never cover the wallet-first screen");
+assert.ok(html.includes('window.__zenitSplashReady=true'), "Splash readiness is published synchronously");
+assert.ok(html.includes('window.dispatchEvent(new CustomEvent("zenit:splash-ready"))'), "Wallet-first route receives immediate readiness");
 
 const walletBridge = readFileSync(resolve(process.cwd(), 'src/wallet-bridge.ts'), 'utf8');
 assert.ok(walletBridge.includes("signMessage(adapter.wagmiConfig, { message })"), "Wallet ownership must be explicitly signed");

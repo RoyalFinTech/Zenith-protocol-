@@ -63,7 +63,7 @@
     .frontend-ribbon .dot { width: 6px; height: 6px; background: var(--gold); border-radius: 50%; box-shadow: 0 0 0 4px rgba(202,166,82,.1); }
 
     /* Splash and onboarding */
-    .splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0b0d0f; transition: opacity .35s ease, visibility .35s ease; animation: splash-bg .6s ease, splash-emergency-exit .6s linear 2.2s forwards; will-change: opacity; transform: translateZ(0); backface-visibility: hidden; }
+    .splash { display: none !important; }
     .splash.done { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; }
     .splash-grid, .splash-glow { display: none; }
     .splash-content { position: relative; width: min(90vw, 600px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -952,41 +952,21 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
   </section>
 
   <script id="zenitSplashBootstrap">
+    // Wallet-first startup: the splash is intentionally non-blocking and hidden
+    // by CSS. Publish readiness synchronously so routing never waits on a timer,
+    // animation frame, wallet provider, storage read, or backend request.
     (function(){
-      var started=Date.now(), minimum=900, maximum=2400, ready=false;
-      function finish(){
-        if(ready)return;
-        ready=true;
-        window.__zenitSplashReady=true;
-        var splash=document.getElementById("splash");
-        if(splash){
-          splash.classList.add("done");
-          splash.style.setProperty("display","none","important");
-          splash.style.setProperty("visibility","hidden","important");
-          splash.style.setProperty("pointer-events","none","important");
-          splash.setAttribute("aria-hidden","true");
-        }
-        document.body?.classList.remove("startup-pending");
-        // Release the overlay first. Routing must never be allowed to keep it visible.
-        // Dispatch routing readiness before touching optional browser storage.
-    window.dispatchEvent(new CustomEvent("zenit:splash-ready"));
+      window.__zenitSplashReady=true;
+      window.__zenitAppReady=true;
+      document.body?.classList.remove("startup-pending");
+      const splash=document.getElementById("splash");
+      if(splash){
+        splash.classList.add("done");
+        splash.style.setProperty("display","none","important");
+        splash.setAttribute("aria-hidden","true");
       }
-      function tick(){
-        var elapsed=Date.now()-started;
-        var percent=Math.min(100,Math.round((elapsed/maximum)*100));
-        var label=document.getElementById("loaderPercent");
-        if(label)label.textContent=percent+"%";
-        if(elapsed>=maximum){finish();return;}
-        if(elapsed>=minimum && window.__zenitAppReady===true){finish();return;}
-        setTimeout(tick,80);
-      }
-      // Independent bootstrap failsafe: never wait for the app controller or API.
-      window.setTimeout(finish,2800);
-      window.addEventListener("zenit:app-ready",function(){
-        window.__zenitAppReady=true;
-        if(Date.now()-started>=minimum)finish();
-      },{once:true});
-      tick();
+      window.dispatchEvent(new CustomEvent("zenit:splash-ready"));
+      window.dispatchEvent(new CustomEvent("zenit:app-ready"));
     })();
   </script>
 
