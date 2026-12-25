@@ -81,5 +81,11 @@ assert.doesNotMatch(walletBridge, /VERIFY WALLET & CONTINUE TO PIN|signature and
 console.log('✓ wallet-first welcome, referral, and dashboard access regression checks passed');
 
 
-assert.match(html,/splash-emergency-exit \.8s linear 5s forwards/, 'CSS must dismiss the splash even if JavaScript timers stall');
+assert.match(html,/splash-emergency-exit \.6s linear 2.2s forwards/, 'CSS must dismiss the splash even if JavaScript timers stall');
 assert.match(html,/@keyframes splash-emergency-exit[^}]*visibility: hidden/, 'Emergency splash exit must uncover the wallet-first fallback');
+
+// Splash must release independently of wallet/API startup in under three seconds.
+const splashBootstrap = html.slice(html.indexOf('<script id="zenitSplashBootstrap">'), html.indexOf('</script>', html.indexOf('<script id="zenitSplashBootstrap">')));
+assert.match(splashBootstrap, /minimum=900, maximum=2400/);
+assert.match(splashBootstrap, /window.setTimeout\(finish,2800\)/);
+assert.match(html, /splash-emergency-exit \.6s linear 2\.2s forwards/);

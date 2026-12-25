@@ -133,7 +133,7 @@ for (const action of staticActions) {
 assert.match(html, /data-action="motion-toggle"/);
 assert.match(html, /data-density="compact"/);
 assert.match(html, /data-reduced-motion="true"/);
-assert.match(html, /html\[data-reduced-motion="true"\] \.splash:not\(\.done\) \{ animation: splash-emergency-exit \.8s linear 5s forwards !important; \}/, "Reduced-motion preferences must not disable the splash emergency exit");
+assert.match(html, /html\[data-reduced-motion="true"\] \.splash:not\(\.done\) \{ animation: splash-emergency-exit \.6s linear 2.2s forwards !important; \}/, "Reduced-motion preferences must not disable the splash emergency exit");
 
 
 const inlineScripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)]
@@ -218,7 +218,7 @@ assert.match(adminPortal, /The new passwords do not match/);
 
 // Splash dismissal must be controlled by .done during normal startup.
 const splashRule = html.split("\n").find(line => line.trim().startsWith(".splash {")) || "";
-assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .8s linear 5s forwards"));
+assert.ok(splashRule.includes("animation: splash-bg .6s ease, splash-emergency-exit .6s linear 2.2s forwards"));
 assert.ok(splashRule.includes("will-change: opacity") && splashRule.includes("transform: translateZ(0)"), "The emergency splash fade must be promoted to a compositor layer");
 assert.ok(!splashRule.includes("splash-bg .6s ease both"), "The splash intro animation must not retain opacity:1 over .splash.done");
 assert.ok(html.includes(".splash.done { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; }"), "The completed splash must be removed from layout, not merely faded out");
@@ -288,6 +288,6 @@ assert.ok(html.includes("@keyframes splash-loader-jet { from { transform:transla
 assert.ok(html.includes("transform-origin:left center") && html.includes("will-change:transform"), "Loader progress must animate on the compositor using transforms, not layout-bound width/left");
 assert.ok(!html.includes("@keyframes splash-loader-fill { from { width:0%; } to { width:100%; } }"));
 assert.ok(!html.includes("@keyframes splash-loader-jet { from { left:0%; } to { left:100%; } }"));
-assert.ok(html.includes("animation:splash-loader-fill 4.2s linear forwards"));
+assert.ok(html.includes("animation:splash-loader-fill 2.4s linear forwards"));
 assert.ok(html.includes("Preparing wallet access"));
-assert.ok(html.includes("animation-delay: 0s, 5s !important"));
+assert.ok(html.includes("animation-delay: 0s, 2.2s !important"));

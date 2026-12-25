@@ -63,7 +63,7 @@
     .frontend-ribbon .dot { width: 6px; height: 6px; background: var(--gold); border-radius: 50%; box-shadow: 0 0 0 4px rgba(202,166,82,.1); }
 
     /* Splash and onboarding */
-    .splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0b0d0f; transition: opacity .35s ease, visibility .35s ease; animation: splash-bg .6s ease, splash-emergency-exit .8s linear 5s forwards; will-change: opacity; transform: translateZ(0); backface-visibility: hidden; }
+    .splash { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: #0b0d0f; transition: opacity .35s ease, visibility .35s ease; animation: splash-bg .6s ease, splash-emergency-exit .6s linear 2.2s forwards; will-change: opacity; transform: translateZ(0); backface-visibility: hidden; }
     .splash.done { display: none !important; opacity: 0; visibility: hidden; pointer-events: none; }
     .splash-grid, .splash-glow { display: none; }
     .splash-content { position: relative; width: min(90vw, 600px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -76,7 +76,7 @@
     @keyframes splash-bg { from { opacity: 0; } to { opacity: 1; } }
     @keyframes splash-loader-fill { from { transform:scaleX(0); } to { transform:scaleX(1); } }
     @keyframes splash-loader-jet { from { transform:translate3d(0,-52%,0); } to { transform:translate3d(calc(min(88vw, 520px) - 34px),-52%,0); } }
-    /* Compositor-driven last resort: JS timers cannot recover a blocked main thread. */
+    /* Compositor-driven release: the wallet welcome screen must not wait for app/API startup. */
     @keyframes splash-emergency-exit { to { opacity: 0; visibility: hidden; pointer-events: none; } }
     @keyframes splash-logo-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
     @keyframes splash-text-in { from { opacity: 0; } to { opacity: 1; } }
@@ -85,8 +85,8 @@
     .loader-head { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#b8bdc5; font-size:9px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
     .loader-status { color:var(--gold-bright); }
     .loader-track { position:relative; height:8px; border:1px solid rgba(202,166,82,.28); border-radius:99px; background:#141619; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(255,255,255,.03),0 0 22px rgba(202,166,82,.07); }
-    .loader-progress { position:absolute; inset:0; width:100%; transform:scaleX(0); transform-origin:left center; will-change:transform; border-radius:inherit; background:linear-gradient(90deg,#7a6029,#e8c566 58%,#fff1b3); box-shadow:0 0 18px rgba(240,207,114,.34); animation:splash-loader-fill 4.2s linear forwards; }
-    .loader-jet { position:absolute; top:50%; left:0; transform:translate3d(0,-52%,0); will-change:transform; width:34px; height:34px; display:grid; place-items:center; font-size:21px; filter:drop-shadow(0 0 7px rgba(240,207,114,.35)); animation:splash-loader-jet 4.2s linear forwards; }
+    .loader-progress { position:absolute; inset:0; width:100%; transform:scaleX(0); transform-origin:left center; will-change:transform; border-radius:inherit; background:linear-gradient(90deg,#7a6029,#e8c566 58%,#fff1b3); box-shadow:0 0 18px rgba(240,207,114,.34); animation:splash-loader-fill 2.4s linear forwards; }
+    .loader-jet { position:absolute; top:50%; left:0; transform:translate3d(0,-52%,0); will-change:transform; width:34px; height:34px; display:grid; place-items:center; font-size:21px; filter:drop-shadow(0 0 7px rgba(240,207,114,.35)); animation:splash-loader-jet 2.4s linear forwards; }
     .loader-sparks { position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(90deg,transparent 0 56px,rgba(240,207,114,.12) 57px,transparent 58px); opacity:.5; }
     .loader-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--muted-2); font-size:9px; }
     .loader-percent { color:#e8d7a0; font-variant-numeric:tabular-nums; }
@@ -635,7 +635,7 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
       .splash-logo { animation-name: splash-text-in; transform: none !important; }
-      .splash:not(.done) { animation-name: splash-bg, splash-emergency-exit !important; animation-duration: .6s, .8s !important; animation-timing-function: ease, linear !important; animation-delay: 0s, 5s !important; animation-iteration-count: 1, 1 !important; animation-fill-mode: none, forwards !important; }
+      .splash:not(.done) { animation-name: splash-bg, splash-emergency-exit !important; animation-duration: .6s, .8s !important; animation-timing-function: ease, linear !important; animation-delay: 0s, 2.2s !important; animation-iteration-count: 1, 1 !important; animation-fill-mode: none, forwards !important; }
       .loader-progress, .loader-jet { animation-duration: 4.2s !important; }
     }
       @media(max-width:900px){.matrix-command{grid-template-columns:1fr}.matrix-command-stats{grid-template-columns:repeat(4,1fr)}.matrix-architecture-grid{grid-template-columns:1fr}.matrix-breakdown{grid-template-columns:repeat(2,1fr)}.matrix-explain-grid{grid-template-columns:repeat(2,1fr)}}
@@ -648,7 +648,7 @@
 .field-status{display:inline-flex;align-items:center;gap:5px}.field-status.ok::before{content:"";width:7px;height:7px;border-radius:50%;background:#43d17b;box-shadow:0 0 0 4px rgba(67,209,123,.09)}.field-status.bad::before{content:"";width:7px;height:7px;border-radius:50%;background:#e45f69}.field-status.checking::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold-bright);animation:zenitStatusPulse 1s ease infinite}@keyframes zenitStatusPulse{50%{opacity:.35;transform:scale(.7)}}
 html[data-density="compact"] .card.pad{padding:16px!important}html[data-density="comfortable"] .card.pad{padding:22px!important}html[data-reduced-motion="true"] *,html[data-reduced-motion="true"] *::before,html[data-reduced-motion="true"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
     /* Keep the splash recovery animation alive even when the global reduced-motion preference disables other animations. */
-    html[data-reduced-motion="true"] .splash:not(.done) { animation: splash-emergency-exit .8s linear 5s forwards !important; }
+    html[data-reduced-motion="true"] .splash:not(.done) { animation: splash-emergency-exit .6s linear 2.2s forwards !important; }
 @media(max-width:600px){.wallet-address-control{align-items:center}.copy-address-button{padding:7px 10px}.page-actions{width:100%}.page-actions .btn{flex:1 1 auto}.topbar-right{gap:5px}.network-chip{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 /* 3D settlement visual */
 .settlement-flow{position:relative;overflow:hidden;border:1px solid rgba(202,166,82,.24);border-radius:20px;padding:22px;background:radial-gradient(circle at 10% 15%,rgba(240,207,114,.11),transparent 28%),radial-gradient(circle at 94% 92%,rgba(240,207,114,.08),transparent 31%),linear-gradient(145deg,#0e1115,#15130f 52%,#0e1116);box-shadow:0 24px 60px rgba(0,0,0,.18)}
@@ -953,7 +953,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
 
   <script id="zenitSplashBootstrap">
     (function(){
-      var started=Date.now(), minimum=1800, maximum=4200, ready=false;
+      var started=Date.now(), minimum=900, maximum=2400, ready=false;
       function finish(){
         if(ready)return;
         ready=true;
@@ -981,7 +981,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         setTimeout(tick,80);
       }
       // Independent bootstrap failsafe: never wait for the app controller or API.
-      window.setTimeout(finish,5000);
+      window.setTimeout(finish,2800);
       window.addEventListener("zenit:app-ready",function(){
         window.__zenitAppReady=true;
         if(Date.now()-started>=minimum)finish();

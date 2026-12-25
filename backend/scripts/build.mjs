@@ -45,16 +45,16 @@ const splashRule = indexHtml.match(/\.splash\s*\{[^}]*\}/)?.[0] ?? '';
 const splashDoneRule = indexHtml.match(/\.splash\.done\s*\{[^}]*\}/)?.[0] ?? '';
 const reducedMotionSplashRule = indexHtml.match(/html\[data-reduced-motion="true"\] \.splash:not\(\.done\)\s*\{[^}]*\}/)?.[0] ?? '';
 const splashAnimationIsSafe =
-  /animation:\s*splash-bg\s+\.6s\s+ease\s*,\s*splash-emergency-exit\s+\.8s\s+linear\s+5s\s+forwards/.test(splashRule) &&
+  /animation:\s*splash-bg\s+\.6s\s+ease\s*,\s*splash-emergency-exit\s+\.6s\s+linear\s+2\.2s\s+forwards/.test(splashRule) &&
   /will-change:\s*opacity/.test(splashRule) &&
   /transform:\s*translateZ\(0\)/.test(splashRule) &&
-  /animation:\s*splash-emergency-exit\s+\.8s\s+linear\s+5s\s+forwards\s*!important/.test(reducedMotionSplashRule) &&
-  /animation:splash-loader-fill\s+4\.2s\s+linear\s+forwards/.test(indexHtml) &&
+  /animation:\s*splash-emergency-exit\s+\.6s\s+linear\s+2\.2s\s+forwards\s*!important/.test(reducedMotionSplashRule) &&
+  /animation:splash-loader-fill\s+2\.4s\s+linear\s+forwards/.test(indexHtml) &&
   indexHtml.includes("@keyframes splash-loader-fill { from { transform:scaleX(0); } to { transform:scaleX(1); } }") &&
   indexHtml.includes("@keyframes splash-loader-jet { from { transform:translate3d(0,-52%,0); } to { transform:translate3d(calc(min(88vw, 520px) - 34px),-52%,0); } }") &&
   !indexHtml.includes("@keyframes splash-loader-fill { from { width:") &&
   !indexHtml.includes("@keyframes splash-loader-jet { from { left:") &&
-  /animation-delay:\s*0s,\s*5s\s*!important/.test(indexHtml) &&
+  /animation-delay:\s*0s,\s*2\.2s\s*!important/.test(indexHtml) &&
   !/splash-bg\s+\.6s\s+ease\s+both/.test(splashRule);
 if (!splashAnimationIsSafe ||
     !/display:\s*none\s*!important/.test(splashDoneRule) ||
@@ -63,7 +63,7 @@ if (!splashAnimationIsSafe ||
     !/pointer-events:\s*none/.test(splashDoneRule) ||
     !indexHtml.includes('zenit:splash-ready') ||
     !indexHtml.includes('armIndependentRecovery(8000)') ||
-    !indexHtml.includes('window.setTimeout(finish,5000)') ||
+    !indexHtml.includes('window.setTimeout(finish,2800)') ||
     !indexHtml.includes('label.textContent=percent+"%"') ||
     !indexHtml.includes('setProperty("display","none","important")')) {
   throw new Error('Splash release contract failed: normal dismissal and readiness handoff must be present in the production frontend bundle');
