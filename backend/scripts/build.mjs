@@ -421,3 +421,24 @@ const immediateWalletRouteContract = [
 ];
 const missingImmediateWalletRoute = immediateWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
 if (missingImmediateWalletRoute.length) throw new Error(`Immediate wallet route contract failed: missing ${missingImmediateWalletRoute.join(', ')}`);
+
+
+// Trust-centre content must explain implemented controls and the smart-contract
+// roadmap without presenting deployment/audit placeholders as member-facing status.
+const securityTrustCentreContract = [
+  'function renderSecurity()',
+  'Verify before recording',
+  'Wallets prove ownership',
+  'Build toward open verification',
+  'security-principle-icon',
+  'dash-smart-contract-card',
+  'progressive decentralization',
+  'aria-label="Verified transaction"',
+  'aria-label="Wallet ownership"',
+  'aria-label="Smart contract development"'
+];
+const missingSecurityTrustCentre = securityTrustCentreContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingSecurityTrustCentre.length) throw new Error('Security trust-centre contract failed: missing ' + missingSecurityTrustCentre.join(', '));
+if (/Never fabricate deployment|Contract address and audit status remain unset|Audit status.{0,80}PENDING|ZENIT smart contract.{0,80}Not deployed \/ not claimed/.test(indexHtml)) {
+  throw new Error('Security trust-centre must not ship discouraging deployment/audit placeholder copy');
+}

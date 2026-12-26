@@ -630,3 +630,23 @@ html.theme-light #appShell .success,.theme-light #appShell .text-success{color:#
 .support-contact-link strong{display:block}
 .support-contact-link:hover{text-decoration:underline;text-decoration-color:var(--gold-bright)}
 @media(prefers-reduced-motion:reduce){html.theme-light *{scroll-behavior:auto!important}}
+
+
+/* Security & smart-contract roadmap presentation */
+#appShell .security-principles-grid{align-items:stretch}
+#appShell .security-principle-card{min-height:220px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+#appShell .security-principle-icon{width:64px;height:64px;display:grid;place-items:center;border-radius:18px;color:#d9b65b;background:linear-gradient(145deg,rgba(218,181,84,.18),rgba(53,111,164,.12));border:1px solid rgba(218,181,84,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 8px 24px rgba(0,0,0,.12)}
+#appShell .security-principle-icon svg,#appShell .security-contract-mark svg,#appShell .dash-contract-icon svg{width:42px;height:42px;display:block}
+#appShell .security-principle-card h3{font-size:15px;margin:3px 0 0;line-height:1.35}
+#appShell .security-principle-card p{font-size:12px;line-height:1.75;margin:0}
+#appShell .security-contract-roadmap{margin-top:18px;display:grid;grid-template-columns:76px minmax(0,1fr);gap:18px;align-items:start;background:linear-gradient(120deg,rgba(16,42,68,.92),rgba(10,22,38,.96))}
+#appShell .security-contract-mark,#appShell .dash-contract-icon{width:68px;height:68px;display:grid;place-items:center;border-radius:20px;color:#e3bf67;background:linear-gradient(145deg,rgba(225,190,95,.2),rgba(34,103,153,.2));border:1px solid rgba(225,190,95,.4)}
+#appShell .security-contract-roadmap h2,#appShell .dash-smart-contract-card h2{font-size:clamp(19px,2.3vw,27px);line-height:1.2;margin:8px 0}
+#appShell .security-contract-roadmap p,#appShell .dash-smart-contract-card p{font-size:12px;line-height:1.8;margin:0 0 14px}
+#appShell .dash-smart-contract-card{margin:16px 0;display:grid;grid-template-columns:68px minmax(0,1fr) auto;gap:16px;align-items:center;background:linear-gradient(115deg,rgba(12,36,60,.96),rgba(9,23,40,.98));border:1px solid rgba(218,181,84,.24)}
+#appShell .dash-smart-contract-card p{max-width:860px}
+#appShell .dash-contract-foot{display:flex;gap:9px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.1em}
+#appShell .dash-contract-foot i{width:4px;height:4px;border-radius:50%;background:#d9b65b}
+html.theme-light #appShell .security-contract-roadmap,html.theme-light #appShell .dash-smart-contract-card{background:linear-gradient(115deg,#fff,#edf4fc);border-color:#d4deeb}
+html.theme-light #appShell .security-principle-icon,html.theme-light #appShell .security-contract-mark,html.theme-light #appShell .dash-contract-icon{color:#8b6415;background:linear-gradient(145deg,#fff4d7,#e7f0fa);border-color:#d8c28a}
+@media(max-width:760px){#appShell .dash-smart-contract-card{grid-template-columns:56px minmax(0,1fr);gap:12px}#appShell .dash-smart-contract-card>.btn{grid-column:1/-1;width:100%}#appShell .security-contract-roadmap{grid-template-columns:56px minmax(0,1fr);gap:12px}#appShell .security-principles-grid{grid-template-columns:minmax(0,1fr)}#appShell .security-principle-card{min-height:0}}
