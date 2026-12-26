@@ -8,6 +8,7 @@ import { createPublicClient, http } from 'viem';
 import { env } from '../config.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 import { sendUserPushNotification } from '../services/notifications.js';
+import { enqueueTelegramAnnouncement, enqueueTelegramForUser } from '../services/telegram.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
@@ -409,9 +410,12 @@ router.get('/notifications',async(req,res,next)=>{try{
     query(`select (select count(*)::int from notifications where read_at is null) as unread_personal,
       (select count(*)::int from public_announcements where status='published') as published_announcements,
       (select count(*)::int from member_support_messages where status in ('open','in_progress')) as open_messages,
-      (select count(*)::int from admin_alerts where status<>'resolved') as open_admin_alerts`)
+      (select count(*)::int from admin_alerts where status<>'resolved') as open_admin_alerts,
+      (select count(*)::int from telegram_member_links) as telegram_linked_members,
+      (select count(*)::int from telegram_outbox where status='pending') as telegram_pending,
+      (select count(*)::int from telegram_outbox where status='failed') as telegram_failed`)
   ]);
-  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0]});
+  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null}});
 }catch(e){next(e)}});
 
 router.post('/notifications',async(req,res,next)=>{const client=await pool.connect();try{
@@ -427,6 +431,7 @@ router.post('/notifications',async(req,res,next)=>{const client=await pool.conne
       values($1,$2,'published',$3,now()) returning id,title,body,status,created_at`,[title,body,req.admin!.id]);
     await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
       values($1,'announcement.published',$2::jsonb)`,[req.admin!.id,JSON.stringify({announcement_id:r.rows[0].id,title})]);
+    await enqueueTelegramAnnouncement(client,title,body);
     await client.query('commit');
     res.status(201).json({mode,announcement:r.rows[0]});
     return;
@@ -439,6 +444,7 @@ router.post('/notifications',async(req,res,next)=>{const client=await pool.conne
   const r=await client.query(`insert into notifications(user_id,title,message) values($1,$2,$3) returning id,title,message,created_at,read_at`,[userId,title,body]);
   await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
     values($1,'notification.personal_sent',$2::jsonb)`,[req.admin!.id,JSON.stringify({notification_id:r.rows[0].id,user_id:userId,title})]);
+  await enqueueTelegramForUser(client,userId,'personal',title,body);
   await client.query('commit');
   void sendUserPushNotification(userId,title,body,r.rows[0].id).catch(()=>{});
   res.status(201).json({mode,notification:r.rows[0]});
@@ -482,6 +488,7 @@ router.post('/support-messages/:messageId/reply',async(req,res,next)=>{const cli
   const r=await client.query(`insert into notifications(user_id,title,message) values($1,$2,$3) returning id,title,message,created_at`,[support.user_id,title,message]);
   await client.query(`update member_support_messages set status='in_progress',responded_at=now(),updated_at=now() where id=$1`,[id]);
   await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata) values($1,'member_message.replied',$2::jsonb)`,[req.admin!.id,JSON.stringify({message_id:id,notification_id:r.rows[0].id,user_id:support.user_id})]);
+  await enqueueTelegramForUser(client,support.user_id,'support',title,message);
   await client.query('commit');
   void sendUserPushNotification(support.user_id,title,message,r.rows[0].id).catch(()=>{});
   res.status(201).json({notification:r.rows[0]});

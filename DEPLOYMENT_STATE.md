@@ -1471,3 +1471,16 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - Public HTTP/browser smoke verification is unavailable from this environment. User-device acceptance is still required for splash → welcome → wallet connect/signature → dashboard and referral attribution.
 - Admin dashboard currently uses the visible action label `Lock portal`; its click handler posts `/logout` and clears/locks the portal. User requested a clear `Sign out` label; this UI wording/visibility audit remains outstanding. Public announcement notifications and member-to-admin messages/feedback remain follow-up work pending endpoint and UI audit.
 - Render service remains on Free plan; in-process blockchain monitoring is not guaranteed to run continuously while service sleeps. No worker/cost change has been authorized.
+
+
+## 2026-12-26 production deployment update
+
+- Production member backend: `https://zenith-protocol-qvfe.onrender.com` (Render service `srv-dajmafdg1s2s73ba8k5g`, root directory `backend`, Free plan). Admin portal: `https://zenit-protocol-admin.onrender.com` (static service `srv-dc9faed9fdbs73849omg`).
+- Light mode correction PR #157 is merged and live; owner confirmed daylight mode works.
+- PR #158 commit `020d3e4f8b86fd8ca52a3f59014d7c844aed5ace` is live. Admin Blockchain Monitor supports RPC transaction-hash lookup; Platform Transactions combines recorded ledger, package-purchase and withdrawal records. Known-hash retrieval does not enumerate the entire BNB chain.
+- PR #160 commit `74d71a20b1096db4fb5b268736bfa735cb8e7c9d` is live on both backend and admin static site. Production Supabase migration `20261226220000_public_announcements_member_support.sql` is applied. `public_announcements` and `member_support_messages` were checked for `relrowsecurity=true`; direct anon/authenticated table access is revoked.
+- PR #161 commit `1ee2b3fbcf3268670e618934784483eb8980b4b6` is live on backend and admin static site. Address history uses Etherscan API V2/BscScan on chain ID 56 and requires a backend-only `BSC_SCAN_API_KEY`; this key is not currently present in the Render backend environment. Add it through Render Dashboard → backend service → Environment; do not commit it or paste it into chat.
+- PR #162 Telegram companion is still under CI/review and is not deployed. Its migration must be applied after CI and before backend deployment. The bot remains disabled until `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET` are configured in Render. BotFather token is required; Telegram client `api_id`/`api_hash` are not required for the Bot API webhook.
+- Super Admin has unrestricted admin-portal permissions; Admin and specialist staff roles remain permission-scoped. The public announcement/support features are live. Telegram notification delivery is not active yet.
+- Outstanding security gate: PR #91 is intentionally not merged because its audit still reports nine high-severity AppKit/Zod findings. Reassess only after upstream fixes or a separately validated dependency plan.
+- Do not claim full global BNB-chain indexing: current coverage is platform records, known transaction hashes and (after API-key configuration) indexed history for a specified wallet address. This is not a global all-chain archive.

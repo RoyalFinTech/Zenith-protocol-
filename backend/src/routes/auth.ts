@@ -5,6 +5,7 @@ import { env } from '../config.js';
 import { randomNonce, randomReferralCode } from '../utils/crypto.js';
 import { issueSession } from '../services/jwt.js';
 import { HttpError } from '../utils/http.js';
+import { enqueueTelegramForUser } from '../services/telegram.js';
 import { v4 as uuid } from 'uuid';
 import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, createPublicKey, verify as verifySignature } from 'node:crypto';
 import { sendWelcomeEmail } from '../services/email.js';
@@ -128,7 +129,10 @@ router.post('/verify', async (req, res, next) => {
       user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string }>(`insert into app_users (wallet_address,username,email,display_name,whatsapp_number,whatsapp_updates_enabled,pin_hash,role,referral_code) values ($1,$2,$3,$4,$5,$6,$7,'Member',$8) returning id,role,username,email,display_name,pin_hash,account_status`, [address,username,email,displayName,registration?.whatsapp_number ?? null,registration?.whatsapp_updates_enabled ?? false,registration?.pin_hash ?? null,randomReferralCode()])).rows[0]!;
       if (validReferralCode) {
         const referrer = (await client.query<{id:string}>(`select id from app_users where referral_code=$1 and account_status='active' and id<>$2 limit 1`, [validReferralCode,user.id])).rows[0];
-        if (referrer) await client.query(`insert into member_referrals(referred_user_id,referrer_user_id,referral_code) values($1,$2,$3) on conflict(referred_user_id) do nothing`, [user.id,referrer.id,validReferralCode]);
+        if (referrer) {
+          const referralCreated=await client.query(`insert into member_referrals(referred_user_id,referrer_user_id,referral_code) values($1,$2,$3) on conflict(referred_user_id) do nothing returning referred_user_id`, [user.id,referrer.id,validReferralCode]);
+          if (referralCreated.rowCount) await enqueueTelegramForUser(client,referrer.id,'referral','New referral activity','A new member has joined through your referral link. Open your Zenith Protocol dashboard to review your network.');
+        }
       }
     } else if (registration) {
       try {

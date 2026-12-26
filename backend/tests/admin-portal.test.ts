@@ -15,8 +15,43 @@ const contactPage = readFileSync(fileURLToPath(new URL('../../frontend/contact-a
 const publicRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/public.ts', import.meta.url)), 'utf8');
 const memberRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/me.ts', import.meta.url)), 'utf8');
 const configSource = readFileSync(fileURLToPath(new URL('../src/config.ts', import.meta.url)), 'utf8');
+const telegramServiceSource = readFileSync(fileURLToPath(new URL('../src/services/telegram.ts', import.meta.url)), 'utf8');
+const telegramRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/telegram.ts', import.meta.url)), 'utf8');
+const telegramMigrationSource = readFileSync(fileURLToPath(new URL('../../supabase/migrations/20261226230000_telegram_member_companion.sql', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
+  it('provides an optional wallet-linked Telegram companion without replacing wallet authentication', () => {
+    expect(notificationPage).toContain('id="telegramPanel"');
+    expect(notificationPage).toContain('Generate secure link');
+    expect(notificationPage).toContain('Wallet signatures remain your sign-in method');
+    expect(memberRouteSource).toContain("router.post('/telegram/link'");
+    expect(memberRouteSource).toContain("createHash('sha256')");
+    expect(memberRouteSource).toContain("randomBytes(32)");
+    expect(telegramRouteSource).toContain('x-telegram-bot-api-secret-token');
+    expect(telegramServiceSource).toContain('enqueueTelegramAnnouncement');
+    expect(telegramServiceSource).toContain('startTelegramOutboxWorker');
+    expect(telegramServiceSource).toContain('/referral');
+    expect(telegramServiceSource).toContain('/notifications');
+    expect(telegramMigrationSource).toContain('enable row level security');
+    expect(telegramMigrationSource).toContain('revoke all on table public.telegram_member_links');
+    expect(configSource).toContain('TELEGRAM_BOT_TOKEN');
+    expect(configSource).toContain('TELEGRAM_WEBHOOK_SECRET');
+    expect(html).toContain('Telegram linked members');
+    expect(html).toContain('Failed Telegram deliveries');
+    expect(adminRouteSource).toContain('telegram_failed');
+    expect(memberRouteSource).toContain("delete from telegram_outbox where user_id=$1 and status in ('pending','sending')");
+    expect(telegramServiceSource).toContain('delete from telegram_webhook_updates');
+  });
+
+  it('uses the current wallet session for notification push controls', () => {
+    const enable = notificationPage.match(/async function enablePush\(\)\{([\s\S]*?)\}async function testPush/)?.[1] ?? '';
+    const disable = notificationPage.match(/async function disablePush\(\)\{([\s\S]*?)\}async function telegramApi/)?.[1] ?? '';
+    expect(enable).toContain("Authorization:'Bearer '+getToken()");
+    expect(disable).toContain("Authorization:'Bearer '+getToken()");
+    expect(enable).not.toContain("Authorization:'Bearer '+token");
+    expect(disable).not.toContain("Authorization:'Bearer '+token");
+  });
+
   it('contains a syntactically valid browser application script', () => {
     expect(script.length).toBeGreaterThan(1000);
     expect(() => new Script(script, { filename: 'admin-portal/index.html' })).not.toThrow();
