@@ -1,0 +1,287 @@
+import { createHash } from 'node:crypto';
+import type { PoolClient } from 'pg';
+import { env } from '../config.js';
+import { pool, query } from '../db.js';
+
+type TelegramMessageType = 'announcement' | 'personal' | 'referral' | 'support';
+type TelegramUpdate = {
+  update_id?: number;
+  message?: {
+    text?: string;
+    chat?: { id?: number | string; type?: string };
+    from?: { id?: number | string; username?: string };
+  };
+};
+
+const apiUrl = (method: string) => `https://api.telegram.org/bot${env.telegramBotToken}/${method}`;
+
+async function sendTelegramMessage(chatId: string, text: string): Promise<number | null> {
+  if (!env.telegramEnabled) throw new Error('Telegram companion is not configured');
+  const response = await fetch(apiUrl('sendMessage'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4096), disable_web_page_preview: true }),
+    signal: AbortSignal.timeout(12000)
+  });
+  const payload = await response.json().catch(() => null) as { ok?: boolean; description?: string; result?: { message_id?: number } } | null;
+  if (!response.ok || !payload?.ok) {
+    const message = String(payload?.description ?? 'Telegram message delivery failed');
+    throw new Error(message.slice(0, 240));
+  }
+  return payload.result?.message_id ?? null;
+}
+
+const formatMessage = (title: string, body: string) => `${title.trim()}\n\n${body.trim()}`.slice(0, 4096);
+
+export async function enqueueTelegramForUser(
+  client: PoolClient,
+  userId: string,
+  type: TelegramMessageType,
+  title: string,
+  body: string
+): Promise<void> {
+  if (!env.telegramEnabled) return;
+  const preference = type === 'announcement'
+    ? 'announcements_enabled'
+    : type === 'referral'
+      ? 'referral_updates_enabled'
+      : 'personal_notifications_enabled';
+  await client.query(
+    `insert into telegram_outbox(user_id,telegram_chat_id,message_type,message_text)
+     select user_id,telegram_chat_id,$2,$3 from telegram_member_links
+     where user_id=$1 and ${preference}=true`,
+    [userId, type, formatMessage(title, body)]
+  );
+}
+
+export async function enqueueTelegramAnnouncement(
+  client: PoolClient,
+  title: string,
+  body: string
+): Promise<void> {
+  if (!env.telegramEnabled) return;
+  await client.query(
+    `insert into telegram_outbox(user_id,telegram_chat_id,message_type,message_text)
+     select user_id,telegram_chat_id,'announcement',$1
+     from telegram_member_links where announcements_enabled=true`,
+    [formatMessage(title, body)]
+  );
+}
+
+async function deliverOutboxBatch(): Promise<void> {
+  if (!env.telegramEnabled) return;
+  const client = await pool.connect();
+  let rows: Array<{ id: string; telegram_chat_id: string; message_text: string; attempts: number }> = [];
+  try {
+    await client.query('begin');
+    await client.query(`update telegram_outbox set status='pending',updated_at=now()
+      where status='sending' and updated_at < now()-interval '2 minutes'`);
+    const selected = await client.query(
+      `select o.id,o.telegram_chat_id::text,o.message_text,o.attempts
+       from telegram_outbox o
+       where o.status='pending' and o.next_attempt_at<=now()
+         and not exists (
+           select 1 from telegram_outbox older
+           where older.telegram_chat_id=o.telegram_chat_id
+             and older.status in ('pending','sending')
+             and (older.created_at,older.id)<(o.created_at,o.id)
+         )
+       order by o.created_at,o.id
+       for update skip locked limit 10`
+    );
+    rows = selected.rows;
+    if (rows.length) {
+      await client.query(
+        `update telegram_outbox set status='sending',attempts=attempts+1,updated_at=now()
+         where id=any($1::uuid[])`,
+        [rows.map(row => row.id)]
+      );
+    }
+    await client.query('commit');
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  for (const row of rows) {
+    const attempt = Number(row.attempts) + 1;
+    try {
+      const messageId = await sendTelegramMessage(String(row.telegram_chat_id), row.message_text);
+      await query(
+        `update telegram_outbox set status='sent',telegram_message_id=$2,sent_at=now(),
+         last_error=null,updated_at=now() where id=$1`,
+        [row.id, messageId]
+      );
+    } catch {
+      const delaySeconds = Math.min(600, 10 * (2 ** Math.max(0, attempt - 1)));
+      await query(
+        `update telegram_outbox set status=$2,
+         next_attempt_at=now()+($3::int * interval '1 second'),
+         last_error='Telegram delivery failed',updated_at=now() where id=$1`,
+        [row.id, attempt >= 5 ? 'failed' : 'pending', delaySeconds]
+      );
+    }
+  }
+}
+
+let workerStarted = false;
+export function startTelegramOutboxWorker(): void {
+  if (workerStarted || !env.telegramEnabled) return;
+  workerStarted = true;
+  const timer = setInterval(() => { void deliverOutboxBatch().catch(() => undefined); }, 3000);
+  timer.unref?.();
+  void deliverOutboxBatch().catch(() => undefined);
+}
+
+export async function configureTelegramWebhook(): Promise<void> {
+  if (!env.telegramEnabled) return;
+  const webhookUrl = new URL('/api/telegram/webhook', env.apiPublicUrl).toString();
+  const response = await fetch(apiUrl('setWebhook'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      url: webhookUrl,
+      secret_token: env.telegramWebhookSecret,
+      allowed_updates: ['message'],
+      max_connections: 5,
+      drop_pending_updates: false
+    }),
+    signal: AbortSignal.timeout(12000)
+  });
+  const payload = await response.json().catch(() => null) as { ok?: boolean; description?: string } | null;
+  if (!response.ok || !payload?.ok) throw new Error(String(payload?.description ?? 'Telegram webhook setup failed'));
+}
+
+async function completeTelegramLink(token: string, chatId: string, telegramUserId: string, username: string | null): Promise<boolean> {
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const pair = await client.query(
+      `select user_id from telegram_link_tokens
+       where token_hash=$1 and consumed_at is null and expires_at>now()
+       for update`,
+      [tokenHash]
+    );
+    if (!pair.rowCount) {
+      await client.query('rollback');
+      return false;
+    }
+    await client.query(
+      `insert into telegram_member_links(user_id,telegram_chat_id,telegram_user_id,telegram_username)
+       values($1,$2,$3,$4)
+       on conflict(user_id) do update set telegram_chat_id=excluded.telegram_chat_id,
+         telegram_user_id=excluded.telegram_user_id,telegram_username=excluded.telegram_username,
+         linked_at=now(),updated_at=now()`,
+      [pair.rows[0].user_id, chatId, telegramUserId, username]
+    );
+    await client.query('update telegram_link_tokens set consumed_at=now() where token_hash=$1', [tokenHash]);
+    await client.query('commit');
+    return true;
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    if ((error as { code?: string })?.code === '23505') return false;
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
+  const message = update.message;
+  const chatId = message?.chat?.id == null ? '' : String(message.chat.id);
+  const telegramUserId = message?.from?.id == null ? '' : String(message.from.id);
+  const text = String(message?.text ?? '').trim();
+  if (!chatId || !telegramUserId || !text || message?.chat?.type !== 'private') return;
+
+  const start = text.match(/^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{20,64}))?/);
+  if (start) {
+    const pairingToken = start[1];
+    if (pairingToken) {
+      const linked = await completeTelegramLink(pairingToken, chatId, telegramUserId, message?.from?.username ?? null);
+      await sendTelegramMessage(chatId, linked
+        ? 'Your Telegram account is now linked to Zenith Protocol. You will receive only the updates you choose. Use /help to see available commands. Telegram is not used for wallet login or account recovery.'
+        : 'That linking link is invalid, expired, or already used. Sign in with your wallet on the official Zenith Protocol website and generate a fresh Telegram link.');
+      return;
+    }
+    await sendTelegramMessage(chatId,
+      'Welcome to the optional Zenith Protocol companion. To link notifications, first connect your wallet on the official website, open Notifications, and choose Link Telegram. Never send private keys or recovery phrases. This bot is not used for login, OTP, or account recovery.\n\nUse /help for commands.');
+    return;
+  }
+
+  if (/^\/help(?:@\w+)?$/.test(text)) {
+    await sendTelegramMessage(chatId,
+      'Zenith Protocol companion commands:\n/referral — get your referral link\n/notifications — recent private updates\n/announcements — latest public announcements\n/support — open the official support page\n/settings — manage Telegram preferences on the website\n\nWallet signatures remain the only sign-in method. This bot never asks for private keys, recovery phrases, or OTP codes.');
+    return;
+  }
+
+  const linked = (await query<{ user_id: string; referral_code: string | null }>(
+    `select u.id as user_id,u.referral_code from telegram_member_links l
+     join app_users u on u.id=l.user_id where l.telegram_chat_id=$1 limit 1`,
+    [chatId]
+  )).rows[0];
+
+  if (/^\/support(?:@\w+)?$/.test(text)) {
+    await sendTelegramMessage(chatId, `Open Zenith Protocol support: ${env.appOrigin}/contact-admin.html`);
+    return;
+  }
+  if (/^\/settings(?:@\w+)?$/.test(text)) {
+    await sendTelegramMessage(chatId, `Manage your Telegram connection and notification choices here: ${env.appOrigin}/notifications.html#telegram`);
+    return;
+  }
+  if (!linked) {
+    await sendTelegramMessage(chatId, 'This Telegram chat is not linked to a Zenith Protocol member account. Connect your wallet on the official website and use Notifications → Link Telegram first.');
+    return;
+  }
+  if (/^\/referral(?:@\w+)?$/.test(text)) {
+    if (!linked.referral_code) {
+      await sendTelegramMessage(chatId, 'Your referral link is not available yet. Open your Zenith Protocol dashboard and try again.');
+      return;
+    }
+    await sendTelegramMessage(chatId, `Your Zenith Protocol referral link:\n${env.appOrigin}/r/${linked.referral_code}`);
+    return;
+  }
+  if (/^\/notifications(?:@\w+)?$/.test(text)) {
+    const [items, unread] = await Promise.all([
+      query<{ title: string; message: string; created_at: string }>(
+        `select title,message,created_at from notifications where user_id=$1 order by created_at desc limit 5`,
+        [linked.user_id]
+      ),
+      query<{ count: string }>(`select count(*)::text as count from notifications where user_id=$1 and read_at is null`, [linked.user_id])
+    ]);
+    const summary = items.rows.map(item => `• ${item.title}: ${item.message}`).join('\n\n');
+    await sendTelegramMessage(chatId, `You have ${unread.rows[0]?.count ?? '0'} unread private update(s).\n\n${summary || 'No private updates yet.'}`);
+    return;
+  }
+  if (/^\/announcements(?:@\w+)?$/.test(text)) {
+    const items = await query<{ title: string; body: string }>(
+      `select title,body from public_announcements where status='published' order by published_at desc nulls last limit 3`
+    );
+    const summary = items.rows.map(item => `• ${item.title}: ${item.body}`).join('\n\n');
+    await sendTelegramMessage(chatId, summary || 'There are no recent public announcements.');
+    return;
+  }
+  await sendTelegramMessage(chatId, 'Use /help to see Zenith Protocol companion commands.');
+}
+
+export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {
+  const updateId = update.update_id;
+  if (Number.isSafeInteger(updateId)) {
+    const seen = await query(`select update_id from telegram_webhook_updates where update_id=$1 limit 1`, [updateId]);
+    if (seen.rowCount) return;
+  }
+  await handlePrivateMessage(update);
+  if (Number.isSafeInteger(updateId)) {
+    await query(`insert into telegram_webhook_updates(update_id) values($1) on conflict do nothing`, [updateId]);
+  }
+}
+
+export function startTelegramIntegration(): void {
+  if (!env.telegramEnabled) return;
+  startTelegramOutboxWorker();
+  void configureTelegramWebhook().catch(() => {
+    console.error('Telegram webhook setup failed; check the configured bot credentials and webhook URL.');
+  });
+}
