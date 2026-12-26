@@ -389,6 +389,9 @@ const systemThemeAndSupportContract = [
   "document.documentElement.style.colorScheme=light?'light':'dark'",
   "prefers-color-scheme: light",
   'System-wide accessible light theme',
+  '--bg:#f3f6fb',
+  '--text:#172334',
+  '--muted:#52657b',
   'https://wa.me/220874071510',
   'mailto:zenithprotocolwallet@gmail.com',
   '+220 874071510'
