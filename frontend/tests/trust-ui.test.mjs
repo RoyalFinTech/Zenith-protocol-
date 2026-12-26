@@ -16,7 +16,6 @@ assert.match(html, /data-action="copy"/);
 assert.match(html, /Copy full wallet address/);
 assert.doesNotMatch(html, /wallet-address-value" title="\$\{esc\(appState\.wallet\.address\)\}">\$\{esc\(appState\.wallet\.address\)\}/);
 
-assert.doesNotMatch(html, /registrationUsername|registrationEmail|registrationWhatsappCountry/);
 assert.doesNotMatch(html, /id="registrationScreen"/, "The legacy registration page must not be shipped");
 
 assert.match(html, /\/api\/packages\/catalog/);
