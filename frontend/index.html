@@ -1012,7 +1012,75 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
         padding:20px 16px calc(48px + env(safe-area-inset-bottom, 0px)) !important;
       }
     }
-</style>
+
+    /* Final mobile welcome fix: use document scrolling, not a fixed nested scroller.
+       Android Chrome can otherwise trap touch gestures inside a 100dvh grid track. */
+    html, body {
+      min-height:100%;
+      overflow-x:hidden !important;
+      overflow-y:auto !important;
+      overscroll-behavior-y:auto !important;
+    }
+    #onboarding {
+      position:relative !important;
+      inset:auto !important;
+      width:100% !important;
+      height:auto !important;
+      min-height:100svh !important;
+      max-height:none !important;
+      overflow:visible !important;
+      overscroll-behavior:initial !important;
+      touch-action:pan-y !important;
+      grid-template-rows:auto auto !important;
+      align-content:start !important;
+    }
+    #onboarding.hidden-screen { display:none !important; }
+    #onboarding .onboard-art {
+      position:relative !important;
+      width:100% !important;
+      height:auto !important;
+      min-height:clamp(220px,42svh,360px) !important;
+      max-height:none !important;
+      overflow:hidden !important;
+    }
+    #onboarding .onboard-human-scene {
+      width:100% !important;
+      height:clamp(220px,42svh,360px) !important;
+      min-height:0 !important;
+      max-height:none !important;
+    }
+    #onboarding .onboard-copy {
+      width:100% !important;
+      height:auto !important;
+      min-height:0 !important;
+      max-height:none !important;
+      overflow:visible !important;
+      overflow-y:visible !important;
+      touch-action:pan-y !important;
+      overscroll-behavior:initial !important;
+      padding:24px 18px calc(58px + env(safe-area-inset-bottom,0px)) !important;
+    }
+    #onboarding .onboard-actions {
+      display:grid !important;
+      grid-template-columns:minmax(0,1fr) !important;
+      margin:22px 0 18px !important;
+      scroll-margin-bottom:40px !important;
+    }
+    #onboarding .onboard-actions .btn {
+      width:100% !important;
+      min-height:58px !important;
+      touch-action:manipulation !important;
+    }
+    #onboarding .welcome-footer {
+      margin-bottom:calc(18px + env(safe-area-inset-bottom,0px)) !important;
+    }
+    @media(min-width:821px) {
+      #onboarding { min-height:100svh !important; }
+      #onboarding .onboard-art { min-height:100svh !important; }
+      #onboarding .onboard-human-scene { height:min(82svh,760px) !important; }
+    }
+
+  </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
 
