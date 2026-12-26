@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createHash, randomBytes } from 'node:crypto';
 import { query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError } from '../utils/http.js';
@@ -164,4 +165,39 @@ router.patch('/preferences', async (req,res,next)=>{
   } catch(e){ next(e); }
 });
 
+router.get('/telegram/status', async (req,res,next)=>{
+  try{
+    if(!env.telegramEnabled){res.json({enabled:false,linked:false,botUsername:null});return;}
+    const link=(await query(`select telegram_username,announcements_enabled,personal_notifications_enabled,referral_updates_enabled,linked_at from telegram_member_links where user_id=$1`,[req.auth!.userId])).rows[0];
+    res.json({enabled:true,botUsername:env.telegramBotUsername,linked:Boolean(link),preferences:link?{announcements:link.announcements_enabled,personal:link.personal_notifications_enabled,referrals:link.referral_updates_enabled}:null,linkedAt:link?.linked_at??null});
+  }catch(e){next(e)}
+});
+
+router.post('/telegram/link', async (req,res,next)=>{
+  try{
+    if(!env.telegramEnabled) throw new HttpError(503,'Telegram companion is not active yet');
+    const token=randomBytes(32).toString('base64url'),tokenHash=createHash('sha256').update(token).digest('hex');
+    await query(`delete from telegram_link_tokens where user_id=$1 and consumed_at is null`,[req.auth!.userId]);
+    const row=(await query(`insert into telegram_link_tokens(token_hash,user_id,expires_at) values($1,$2,now()+interval '10 minutes') returning expires_at`,[tokenHash,req.auth!.userId])).rows[0];
+    res.status(201).json({deepLink:`https://t.me/${env.telegramBotUsername}?start=${token}`,expiresAt:row.expires_at});
+  }catch(e){next(e)}
+});
+
+router.delete('/telegram/link', async (req,res,next)=>{
+  try{
+    await query(`delete from telegram_member_links where user_id=$1`,[req.auth!.userId]);
+    await query(`delete from telegram_link_tokens where user_id=$1`,[req.auth!.userId]);
+    res.json({unlinked:true});
+  }catch(e){next(e)}
+});
+
+router.patch('/telegram/preferences', async (req,res,next)=>{
+  try{
+    const announcements=req.body?.announcements,personal=req.body?.personal,referrals=req.body?.referrals;
+    if(typeof announcements!=='boolean'||typeof personal!=='boolean'||typeof referrals!=='boolean') throw new HttpError(400,'All Telegram notification preferences must be true or false');
+    const r=await query(`update telegram_member_links set announcements_enabled=$2,personal_notifications_enabled=$3,referral_updates_enabled=$4,updated_at=now() where user_id=$1 returning announcements_enabled,personal_notifications_enabled,referral_updates_enabled`,[req.auth!.userId,announcements,personal,referrals]);
+    if(!r.rowCount) throw new HttpError(404,'Telegram is not linked to this member account');
+    res.json({preferences:{announcements:r.rows[0].announcements_enabled,personal:r.rows[0].personal_notifications_enabled,referrals:r.rows[0].referral_updates_enabled}});
+  }catch(e){next(e)}
+});
 export default router;
