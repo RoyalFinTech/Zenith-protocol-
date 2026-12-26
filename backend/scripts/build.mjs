@@ -327,12 +327,12 @@ if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includ
 const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Single wallet-first mobile layout:'));
 const mobileWelcomeScrollContract = [
   'html {',
-  'overflow-y:auto !important;',
+  'overflow:hidden !important;',
   'body {',
-  'overflow-y:visible !important;',
+  'overflow-y:auto !important;',
   '#onboarding {',
   'position:static !important;',
-  'height:auto !important;',
+  'height:100dvh !important;',
   'overflow:visible !important;',
   '#onboarding.hidden-screen { display:none !important; }',
   '@media(max-width:820px)',
