@@ -23,6 +23,7 @@ const emailProvider = (process.env.EMAIL_PROVIDER ?? 'resend').trim().toLowerCas
 const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
 const telegramBotUsername = (process.env.TELEGRAM_BOT_USERNAME ?? '').trim().replace(/^@/, '');
 const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? '';
+if (telegramBotUsername && !/^[A-Za-z0-9_]{5,32}$/.test(telegramBotUsername)) throw new Error('TELEGRAM_BOT_USERNAME must be a valid Telegram bot username without @');
 if (telegramWebhookSecret && !/^[A-Za-z0-9_-]{32,256}$/.test(telegramWebhookSecret)) throw new Error('TELEGRAM_WEBHOOK_SECRET must be 32–256 URL-safe characters');
 
 if (emailProvider !== 'resend' && emailProvider !== 'mailersend') {
