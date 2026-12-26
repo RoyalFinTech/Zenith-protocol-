@@ -204,40 +204,7 @@ for (const fragment of authenticatedStartupGuardContract) {
   }
 }
 
-// The Render service's rootDir is backend, but this build intentionally bundles the
-// sibling frontend directory. Guard that the registration WhatsApp country picker
-// contract is present before publishing the bundled HTML; otherwise a stale or
-// partially updated selector can ship as a one-option Pakistan fallback.
-const countryDataStart = indexHtml.indexOf('const WHATSAPP_COUNTRIES = [');
-const countryDataEnd = indexHtml.indexOf('].map(([iso,name,dial])=>', countryDataStart);
-const countryCount = countryDataStart >= 0 && countryDataEnd > countryDataStart
-  ? (indexHtml.slice(countryDataStart, countryDataEnd).match(/\["[A-Z]{2}"/g) ?? []).length
-  : 0;
-const pickerFunctionIndex = indexHtml.indexOf('function bindWhatsAppPicker(');
-const registrationBindingIndex = indexHtml.indexOf('bindWhatsAppPicker("#registrationWhatsappCountry"');
-
-const registrationSelectStart = indexHtml.indexOf('<select id="registrationWhatsappCountry"');
-const registrationSelectEnd = indexHtml.indexOf('</select>', registrationSelectStart);
-const registrationSelectHtml = registrationSelectStart >= 0 && registrationSelectEnd > registrationSelectStart
-  ? indexHtml.slice(registrationSelectStart, registrationSelectEnd)
-  : '';
-const staticOptionCount = (registrationSelectHtml.match(/<option value="[A-Z]{2}" data-dial="\d+"/g) ?? []).length;
-if (countryCount < 200) {
-  throw new Error(`Frontend country picker contract failed: expected at least 200 countries, found ${countryCount}`);
-}
-if (staticOptionCount < 200) {
-  throw new Error(`Frontend country picker contract failed: expected at least 200 static registration options, found ${staticOptionCount}`);
-}
-if (!indexHtml.includes('id="whatsappPickerFallback"') || !indexHtml.includes('class="whatsapp-glyph"') || !indexHtml.includes('<path fill="currentColor" d="')) {
-  throw new Error('Frontend country picker contract failed: resilient inline picker or WhatsApp glyph is missing');
-}
-if (pickerFunctionIndex < 0 || registrationBindingIndex <= pickerFunctionIndex) {
-  throw new Error('Frontend country picker contract failed: registration binding must follow picker initialization helpers');
-}
-if (!indexHtml.includes('function countryFlagUrl(iso)') || !indexHtml.includes('https://flagcdn.com/w40/pk.png')) {
-  throw new Error('Frontend country picker contract failed: image-based country flag rendering is missing');
-}
-
+// Registration-only country picker was retired with the registration screen.
 const serverSource = readFileSync(path.join(backendDir, 'src', 'server.ts'), 'utf8');
 if (!serverSource.includes("Cache-Control','no-store, no-cache, must-revalidate'") || !serverSource.includes("req.path==='/sw.js'")) {
   throw new Error('Frontend cache contract failed: HTML shell and service-worker script must not be cached between releases');
