@@ -179,6 +179,7 @@ router.post('/telegram/link', async (req,res,next)=>{
     const token=randomBytes(32).toString('base64url'),tokenHash=createHash('sha256').update(token).digest('hex');
     await query(`delete from telegram_link_tokens where user_id=$1 and consumed_at is null`,[req.auth!.userId]);
     const row=(await query(`insert into telegram_link_tokens(token_hash,user_id,expires_at) values($1,$2,now()+interval '10 minutes') returning expires_at`,[tokenHash,req.auth!.userId])).rows[0];
+    if(!row) throw new HttpError(500,'Unable to create Telegram pairing link');
     res.status(201).json({deepLink:`https://t.me/${env.telegramBotUsername}?start=${token}`,expiresAt:row.expires_at});
   }catch(e){next(e)}
 });
@@ -196,8 +197,9 @@ router.patch('/telegram/preferences', async (req,res,next)=>{
     const announcements=req.body?.announcements,personal=req.body?.personal,referrals=req.body?.referrals;
     if(typeof announcements!=='boolean'||typeof personal!=='boolean'||typeof referrals!=='boolean') throw new HttpError(400,'All Telegram notification preferences must be true or false');
     const r=await query(`update telegram_member_links set announcements_enabled=$2,personal_notifications_enabled=$3,referral_updates_enabled=$4,updated_at=now() where user_id=$1 returning announcements_enabled,personal_notifications_enabled,referral_updates_enabled`,[req.auth!.userId,announcements,personal,referrals]);
-    if(!r.rowCount) throw new HttpError(404,'Telegram is not linked to this member account');
-    res.json({preferences:{announcements:r.rows[0].announcements_enabled,personal:r.rows[0].personal_notifications_enabled,referrals:r.rows[0].referral_updates_enabled}});
+    const saved=r.rows[0];
+    if(!saved) throw new HttpError(404,'Telegram is not linked to this member account');
+    res.json({preferences:{announcements:saved.announcements_enabled,personal:saved.personal_notifications_enabled,referrals:saved.referral_updates_enabled}});
   }catch(e){next(e)}
 });
 export default router;
