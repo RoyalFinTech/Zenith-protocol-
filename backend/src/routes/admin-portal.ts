@@ -412,7 +412,8 @@ router.get('/notifications',async(req,res,next)=>{try{
       (select count(*)::int from member_support_messages where status in ('open','in_progress')) as open_messages,
       (select count(*)::int from admin_alerts where status<>'resolved') as open_admin_alerts,
       (select count(*)::int from telegram_member_links) as telegram_linked_members,
-      (select count(*)::int from telegram_outbox where status='pending') as telegram_pending`)
+      (select count(*)::int from telegram_outbox where status='pending') as telegram_pending,
+      (select count(*)::int from telegram_outbox where status='failed') as telegram_failed`)
   ]);
   res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null}});
 }catch(e){next(e)}});
