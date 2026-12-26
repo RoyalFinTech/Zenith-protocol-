@@ -189,6 +189,21 @@ router.patch('/users/:userId/access',async(req,res,next)=>{const client=await po
  res.json({member:{id:member.id,username:member.username,account_status:nextStatus},sessionsRevoked:nextStatus==='suspended'});
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
+router.get('/transactions',async(req,res,next)=>{try{
+ const limit=parseLimit(req.query.limit,100,500);
+ const r=await query(`with platform_transactions as (
+   select lt.id::text as id,lt.occurred_at,lt.type as source_type,lt.amount::text as amount,lt.asset,lt.status,lt.reference,lt.tx_hash,lt.description,u.username,u.wallet_address
+   from ledger_transactions lt join app_users u on u.id=lt.user_id
+   union all
+   select pp.id::text,coalesce(pp.confirmed_at,pp.created_at),'package_purchase',pp.amount::text,pp.asset,pp.status,('purchase:'||pp.id)::text,pp.payment_tx_hash,'Package purchase payment'::text,u.username,u.wallet_address
+   from package_purchases pp join app_users u on u.id=pp.user_id
+   union all
+   select w.id::text,coalesce(w.updated_at,w.created_at),'withdrawal_payout',w.amount::text,w.asset,w.status,('withdrawal:'||w.id)::text,w.tx_hash,'Withdrawal payout transaction'::text,u.username,u.wallet_address
+   from withdrawal_requests w join app_users u on u.id=w.user_id
+ ) select id,occurred_at,source_type,amount,asset,status,reference,tx_hash,description,username,wallet_address
+   from platform_transactions order by occurred_at desc limit $1`,[limit]);
+ res.json({transactions:r.rows,mode:'platform-records'});
+}catch(e){next(e)}});
 router.get('/purchases',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
  const r=await query(`select pp.id,pp.created_at,pp.confirmed_at,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.direct_amount,pp.matrix_amount,pp.admin_amount,pp.unallocated_matrix_amount,u.username,u.email,pg.code as program_code,pg.name as program_name,p.tier,p.name as package_name from package_purchases pp join app_users u on u.id=pp.user_id join program_packages p on p.id=pp.package_id join programs pg on pg.id=p.program_id order by pp.created_at desc limit $1`,[limit]);
@@ -219,6 +234,21 @@ router.get('/withdrawals',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 
 
+router.get('/chain-transaction/:hash',async(req,res,next)=>{try{
+ const hash=String(req.params.hash??'').trim();
+ if(!/^0x[a-fA-F0-9]{64}$/.test(hash)) throw new HttpError(400,'Enter a valid 32-byte transaction hash');
+ const client=createPublicClient({transport:http(env.bscRpcUrl,{timeout:8000,retryCount:0})});
+ const chainId=await client.getChainId();
+ if(chainId!==env.chainId) throw new HttpError(503,'The configured RPC is connected to an unexpected blockchain network');
+ const isNotFound=(error:unknown)=>error instanceof Error&&/not.?found/i.test(error.name+' '+error.message);
+ let transaction;
+ try{transaction=await client.getTransaction({hash:hash as `0x${string}`})}catch(error){if(isNotFound(error))throw new HttpError(404,'Transaction was not found on the configured BNB Smart Chain RPC');throw new HttpError(502,'The BNB Smart Chain RPC could not retrieve the transaction')}
+ let receipt;
+ try{receipt=await client.getTransactionReceipt({hash:hash as `0x${string}`})}catch(error){if(!isNotFound(error))throw new HttpError(502,'The BNB Smart Chain RPC could not retrieve the transaction receipt');receipt=null}
+ let block=null;
+ if(transaction.blockHash){try{block=await client.getBlock({blockHash:transaction.blockHash})}catch(error){if(!isNotFound(error))throw new HttpError(502,'The BNB Smart Chain RPC could not retrieve the transaction block')}}
+ res.json({mode:'read-only',chainId,transaction:{hash:transaction.hash,from:transaction.from,to:transaction.to,nonce:transaction.nonce,valueWei:transaction.value.toString(),gas:transaction.gas.toString(),gasPriceWei:transaction.gasPrice?.toString()??null,input:transaction.input,blockNumber:transaction.blockNumber?.toString()??null,blockHash:transaction.blockHash,transactionIndex:transaction.transactionIndex,blockTimestamp:block?Number(block.timestamp):null},receipt:receipt?{status:receipt.status,gasUsed:receipt.gasUsed.toString(),effectiveGasPrice:receipt.effectiveGasPrice.toString(),transactionIndex:receipt.transactionIndex,logsCount:receipt.logs.length}:null,explorerUrl:'https://bscscan.com/tx/'+transaction.hash});
+}catch(e){next(e)}});
 router.get('/chain-health',async(_req,res)=>{
  const checkedAt=new Date().toISOString(),started=Date.now();
  try{
