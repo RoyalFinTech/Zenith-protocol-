@@ -286,8 +286,6 @@ async function authenticate(address: `0x${string}`) {
 
   authToken = data.token;
   localStorage.setItem('zenitToken', authToken);
-  localStorage.removeItem('zenitWalletHandoffToken');
-  localStorage.removeItem('zenitWalletHandoffIssuedAt');
   localStorage.removeItem('zenitRegistrationVerified');
   localStorage.removeItem('zenitPendingRegistrationDraft');
   localStorage.removeItem('zenitPendingRegistrationEmail');
