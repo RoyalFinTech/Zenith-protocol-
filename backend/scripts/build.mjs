@@ -189,8 +189,8 @@ if (!transactionRouteSource.includes('PIN_SETUP_REQUIRED') || !transactionRouteS
 if (!meRouteSource.includes('full_name') || !meRouteSource.includes('coalesce(nullif($1,\'\'),username)')) {
   throw new Error('Optional member profile contract failed: profile fields must remain optional');
 }
-if (!indexHtml.includes('id="onboarding"') || !indexHtml.includes('id="registrationScreen"')) {
-  throw new Error('Frozen legacy screens must remain in the frontend bundle for reversible compatibility');
+if (!indexHtml.includes('id="onboarding"') || indexHtml.includes('id="registrationScreen"')) {
+  throw new Error('Wallet-first welcome must ship without the retired registration page');
 }
 const authenticatedStartupGuardContract = [
   'window.addEventListener("zenit:authenticated", () => {',
