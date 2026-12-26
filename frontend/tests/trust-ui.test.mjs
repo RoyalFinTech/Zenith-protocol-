@@ -313,7 +313,7 @@ const scrollRoot = html.slice(html.indexOf('/* Final Android/mobile scroll root:
 assert.ok(scrollRoot.includes('html {'));
 assert.ok(scrollRoot.includes('overflow-y:auto !important;'));
 assert.ok(scrollRoot.includes('body {'));
-assert.ok(scrollRoot.includes('overflow:visible !important;'));
+assert.ok(scrollRoot.includes('overflow-y:auto !important;'));
 assert.ok(scrollRoot.includes('position:relative !important;'));
 assert.ok(!/position:fixed !important/.test(scrollRoot));
 assert.ok(html.includes('<script type="module" id="zenitDeferredWalletBridge">'));
