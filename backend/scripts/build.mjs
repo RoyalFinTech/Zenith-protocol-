@@ -189,8 +189,8 @@ if (!transactionRouteSource.includes('PIN_SETUP_REQUIRED') || !transactionRouteS
 if (!meRouteSource.includes('full_name') || !meRouteSource.includes('coalesce(nullif($1,\'\'),username)')) {
   throw new Error('Optional member profile contract failed: profile fields must remain optional');
 }
-if (!indexHtml.includes('id="onboarding"') || !indexHtml.includes('id="registrationScreen"')) {
-  throw new Error('Frozen legacy screens must remain in the frontend bundle for reversible compatibility');
+if (!indexHtml.includes('id="onboarding"') || indexHtml.includes('id="registrationScreen"') || indexHtml.includes('id="registrationForm"') || indexHtml.includes("zenitFrozenRegistrationGuard")) {
+  throw new Error("Wallet-only entry contract failed: legacy registration UI and guard must not ship");
 }
 const authenticatedStartupGuardContract = [
   'window.addEventListener("zenit:authenticated", () => {',
@@ -356,22 +356,24 @@ if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includ
 }
 
 
-// The final mobile scroll contract is evaluated as a complete final cascade block.
-const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Final Android/mobile scroll root:'));
+// One canonical document-flow layout must own the wallet welcome page on mobile.
+const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Single wallet-first mobile layout:'));
 const mobileWelcomeScrollContract = [
   'html {',
   'overflow-y:auto !important;',
   'body {',
-  'overflow:visible !important;',
+  'overflow-y:visible !important;',
   '#onboarding {',
-  'position:relative !important;',
+  'position:static !important;',
   'height:auto !important;',
   'overflow:visible !important;',
-  '#onboarding.hidden-screen { display:none !important; }'
+  '#onboarding.hidden-screen { display:none !important; }',
+  '@media(max-width:820px)',
+  'grid-template-columns:minmax(0,1fr) !important;'
 ];
 const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !finalMobileScrollCss.includes(fragment));
-if (missingMobileWelcomeScroll.length || /position:fixed !important/.test(finalMobileScrollCss)) {
-  throw new Error(`Mobile document-scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+if (missingMobileWelcomeScroll.length || /position:fixed\s*!important/.test(finalMobileScrollCss)) {
+  throw new Error(`Mobile document-flow contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
 }
 
 // The heavy wallet/AppKit module must not block the first welcome-page paint.
