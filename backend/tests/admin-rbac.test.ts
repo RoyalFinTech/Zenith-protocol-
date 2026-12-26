@@ -81,6 +81,7 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('operations','withdrawals.read')).toBe(true);
     expect(hasAdminPermission('operations','blockchain.read')).toBe(true);
     expect(hasAdminPermission('operations','transactions.read')).toBe(true);
+    expect(hasAdminPermission('operations','notifications.read')).toBe(true);
     expect(hasAdminPermission('support','transactions.read')).toBe(false);
     expect(hasAdminPermission('support','support.manage')).toBe(true);
     expect(hasAdminPermission('finance','support.read')).toBe(false);
