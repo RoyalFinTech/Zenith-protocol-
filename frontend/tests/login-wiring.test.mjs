@@ -26,6 +26,7 @@ assert.match(html,/zenitWelcomeReferralPreview/);
 assert.match(html,/Referral invitation detected/);
 assert.ok(html.includes('/^[A-F0-9]{12}$/'));
 assert.match(walletBridge,/signMessage\(adapter\.wagmiConfig, \{ message \}\)/);
+assert.doesNotMatch(walletBridge,/zenitAuthMode|walletHandoffToken|zenitWalletHandoffToken|zenitPendingRegistration/, "Wallet authentication must not depend on retired registration handoff state");
 assert.match(walletBridge,/Wallet connection is not the same as application authentication/);
 assert.match(dashboardCss,/\.dash-/);
 
