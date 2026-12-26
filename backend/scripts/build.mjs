@@ -55,7 +55,7 @@ const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-br
 if (/zenitAuthMode|walletHandoffToken|zenitWalletHandoffToken|zenitPendingRegistration/.test(walletBridgeSource)) {
   throw new Error('Wallet-only authentication contract failed: legacy registration handoff remains in the wallet bridge');
 }
-if (/html,\\s*body\\s*\\{[^}]*overflow:\\s*hidden\\s*!important/s.test(sourceIndexHtml) ||
+if (/html,\s*body\s*\{[^}]*overflow:\s*hidden\s*!important/s.test(sourceIndexHtml) ||
     !sourceIndexHtml.includes('html.wallet-welcome-active') ||
     !sourceIndexHtml.includes('classList.add("wallet-welcome-active")') ||
     !sourceIndexHtml.includes('classList.remove("wallet-welcome-active")')) {
