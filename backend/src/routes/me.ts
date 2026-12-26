@@ -188,6 +188,7 @@ router.delete('/telegram/link', async (req,res,next)=>{
   try{
     await query(`delete from telegram_member_links where user_id=$1`,[req.auth!.userId]);
     await query(`delete from telegram_link_tokens where user_id=$1`,[req.auth!.userId]);
+    await query(`delete from telegram_outbox where user_id=$1 and status in ('pending','sending')`,[req.auth!.userId]);
     res.json({unlinked:true});
   }catch(e){next(e)}
 });
@@ -199,6 +200,7 @@ router.patch('/telegram/preferences', async (req,res,next)=>{
     const r=await query(`update telegram_member_links set announcements_enabled=$2,personal_notifications_enabled=$3,referral_updates_enabled=$4,updated_at=now() where user_id=$1 returning announcements_enabled,personal_notifications_enabled,referral_updates_enabled`,[req.auth!.userId,announcements,personal,referrals]);
     const saved=r.rows[0];
     if(!saved) throw new HttpError(404,'Telegram is not linked to this member account');
+    await query(`delete from telegram_outbox where user_id=$1 and status='pending' and ((message_type='announcement' and $2=false) or (message_type in ('personal','support') and $3=false) or (message_type='referral' and $4=false))`,[req.auth!.userId,announcements,personal,referrals]);
     res.json({preferences:{announcements:saved.announcements_enabled,personal:saved.personal_notifications_enabled,referrals:saved.referral_updates_enabled}});
   }catch(e){next(e)}
 });
