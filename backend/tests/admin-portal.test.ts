@@ -14,6 +14,7 @@ const notificationPage = readFileSync(fileURLToPath(new URL('../../frontend/noti
 const contactPage = readFileSync(fileURLToPath(new URL('../../frontend/contact-admin.html', import.meta.url)), 'utf8');
 const publicRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/public.ts', import.meta.url)), 'utf8');
 const memberRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/me.ts', import.meta.url)), 'utf8');
+const configSource = readFileSync(fileURLToPath(new URL('../src/config.ts', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
   it('contains a syntactically valid browser application script', () => {
