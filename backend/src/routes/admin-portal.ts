@@ -219,6 +219,18 @@ router.get('/withdrawals',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 
 
+router.get('/chain-transaction/:hash',async(req,res,next)=>{try{
+ const hash=String(req.params.hash??'').trim();
+ if(!/^0x[a-fA-F0-9]{64}$/.test(hash)) throw new HttpError(400,'Enter a valid 32-byte transaction hash');
+ const client=createPublicClient({transport:http(env.bscRpcUrl,{timeout:8000,retryCount:0})});
+ const chainId=await client.getChainId();
+ if(chainId!==env.chainId) throw new HttpError(503,'The configured RPC is connected to an unexpected blockchain network');
+ const transaction=await client.getTransaction({hash:hash as `0x${string}`}).catch(()=>null);
+ if(!transaction) throw new HttpError(404,'Transaction was not found on the configured BNB Smart Chain RPC');
+ const receipt=await client.getTransactionReceipt({hash:hash as `0x${string}`}).catch(()=>null);
+ const block=transaction.blockHash?await client.getBlock({blockHash:transaction.blockHash}).catch(()=>null):null;
+ res.json({mode:'read-only',chainId,transaction:{hash:transaction.hash,from:transaction.from,to:transaction.to,nonce:transaction.nonce,valueWei:transaction.value.toString(),gas:transaction.gas.toString(),gasPriceWei:transaction.gasPrice?.toString()??null,input:transaction.input,blockNumber:transaction.blockNumber?.toString()??null,blockHash:transaction.blockHash,transactionIndex:transaction.transactionIndex,blockTimestamp:block?Number(block.timestamp):null},receipt:receipt?{status:receipt.status,gasUsed:receipt.gasUsed.toString(),effectiveGasPrice:receipt.effectiveGasPrice.toString(),transactionIndex:receipt.transactionIndex,logsCount:receipt.logs.length}:null,explorerUrl:'https://bscscan.com/tx/'+transaction.hash});
+}catch(e){next(e)}});
 router.get('/chain-health',async(_req,res)=>{
  const checkedAt=new Date().toISOString(),started=Date.now();
  try{
