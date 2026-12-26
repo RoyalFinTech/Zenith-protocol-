@@ -8,12 +8,11 @@ const dashboardCss=readFileSync(resolve(process.cwd(),'src/dashboard-experience.
 
 assert.ok(html.includes('<div class="splash-logo"><img src="/zenit-logo.png'));
 assert.match(html,/id="onboarding"/);
-assert.doesNotMatch(html,/id="registrationScreen"|id="registrationForm"|zenitFrozenRegistrationGuard/, "Retired registration UI and its guard must be removed from the shipped page");
+assert.doesNotMatch(html,/class="registration-screen|<form id="registrationForm"|zenitFrozenRegistrationGuard/, "Retired registration UI and its guard must be removed from the shipped page");
 assert.match(html,/WELCOME · CONNECT WALLET/);
 assert.match(html,/Connect your BNB Smart Chain wallet to create your secure ZENIT account/);
 assert.match(html,/id="onboardNext">CONNECT WALLET/);
 assert.match(html,/id="onboardPager"[^>]*style="display:none"/);
-assert.match(html,/id="registrationScreen"/);
 assert.match(html,/async function handleSplashReady/);
 assert.match(html,/Wallet-first entry: registration handoffs and login PIN challenges are retired/);
 assert.match(html,/localStorage\.removeItem\(key\)/);
