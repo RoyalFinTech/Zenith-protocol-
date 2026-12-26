@@ -91,3 +91,10 @@ assert.match(walletBridge,/void reconcileAppKitAccount\(address\)[\s\S]*?syncCur
 assert.match(walletBridge,/void syncCurrentAccount\(false\)\.catch\(\(\) => undefined\)/);
 assert.match(html,/Built and powered by <a class="royalfintech-link" href="http:\/\/royalfintechwebsite\.onrender\.com"/);
 assert.match(html,/class="welcome-footer"/);
+
+assert.match(html,/html\\.wallet-welcome-active,\\s*body\\.wallet-welcome-active/);
+assert.doesNotMatch(html,/html, body \\{[^}]*overflow:hidden !important/s, "The dashboard must not inherit the wallet welcome page's global scroll lock");
+assert.match(html,/classList\\.add\\("wallet-welcome-active"\\)/);
+assert.match(html,/classList\\.remove\\("wallet-welcome-active"\\)/);
+assert.match(walletBridge,/switchChain\\(adapter\\.wagmiConfig, \\{ chainId: BSC_CHAIN_ID \\}\\)/);
+assert.match(walletBridge,/async function ensureBscNetwork\\(\\)/);
