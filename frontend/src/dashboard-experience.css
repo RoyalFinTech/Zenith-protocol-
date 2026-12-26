@@ -527,6 +527,25 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
    text/surface assumptions with readable daylight contrast. */
 html.theme-light{
   color-scheme:light;
+  --bg:#f3f6fb;
+  --panel:#ffffff;
+  --panel-2:#edf3fa;
+  --panel-3:#e5edf6;
+  --line:rgba(34,65,101,.16);
+  --line-soft:rgba(34,65,101,.11);
+  --text:#172334;
+  --muted:#52657b;
+  --muted-2:#6c7f94;
+  --gold:#946812;
+  --gold-bright:#89600f;
+  --gold-dim:rgba(148,104,18,.1);
+  --blue:#946812;
+  --blue-dim:rgba(148,104,18,.1);
+  --amber:#946812;
+  --amber-dim:rgba(148,104,18,.1);
+  --red:#a72f3a;
+  --red-dim:rgba(167,47,58,.09);
+  --shadow:0 16px 42px rgba(30,66,103,.09);
   --zenit-dash-bg:#f3f6fb;
   --zenit-dash-panel:#ffffff;
   --zenit-dash-panel2:#edf3fa;
