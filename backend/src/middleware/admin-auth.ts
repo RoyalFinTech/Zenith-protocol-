@@ -19,7 +19,7 @@ const ROLE_PERMISSIONS:Record<Exclude<AdminRole,'super_admin'>,ReadonlySet<Admin
   finance:new Set(['session.read','dashboard.read','purchases.read','revenue.read','withdrawals.read','withdrawals.manage','blockchain.read','audit.read','alerts.read','transactions.read','notifications.read']),
   support:new Set(['session.read','dashboard.read','members.read','purchases.read','alerts.read','notifications.read','notifications.manage','support.read','support.manage']),
   compliance:new Set(['session.read','dashboard.read','members.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage','transactions.read','notifications.read']),
-  operations:new Set(['session.read','dashboard.read','purchases.read','withdrawals.read','matrix.read','blockchain.read','alerts.read','alerts.manage','transactions.read'])
+  operations:new Set(['session.read','dashboard.read','purchases.read','withdrawals.read','matrix.read','blockchain.read','alerts.read','alerts.manage','transactions.read','notifications.read'])
 };
 
 export function adminPermissionForRoute(method:string,path:string):AdminPermission|null {
