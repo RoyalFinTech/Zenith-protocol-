@@ -1017,8 +1017,15 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
        Keep one bounded viewport scroller; do not split gestures between html/body. */
     html, body {
       min-height:100%;
-      height:100%;
       margin:0;
+      overflow-x:hidden;
+      overflow-y:auto;
+    }
+    /* Lock the document only while the fixed wallet welcome scroller is visible.
+       Once authentication opens the dashboard, restore normal page scrolling. */
+    html.wallet-welcome-active,
+    body.wallet-welcome-active {
+      height:100%;
       overflow:hidden !important;
       overscroll-behavior:none;
     }
@@ -1218,6 +1225,8 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       // this latch, a late startup error can hide the dashboard and restore welcome.
       window.addEventListener("zenit:authenticated", () => {
         window.__zenitAuthenticatedHandoff = true;
+        document.documentElement?.classList.remove("wallet-welcome-active");
+        document.body?.classList.remove("wallet-welcome-active");
         routeResolved = true;
         clearTimeout(recoveryTimer);
         document.getElementById("splash")?.classList.add("done");
@@ -2142,6 +2151,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       document.getElementById("registrationScreen")?.classList.add("hidden-screen");
       document.getElementById("appShell")?.classList.add("hidden");
       document.getElementById("onboarding")?.classList.remove("hidden-screen");
+      document.documentElement?.classList.add("wallet-welcome-active");
+      document.body?.classList.add("wallet-welcome-active");
       document.body?.classList.remove("startup-pending");
       window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
       console.error("ZENIT welcome startup recovered to wallet-first entry",error||"route timeout");
@@ -2192,6 +2203,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         document.getElementById("appShell")?.classList.add("hidden");
         document.getElementById("onboarding")?.classList.remove("hidden-screen");
         document.getElementById("onboarding")?.setAttribute("aria-hidden","false");
+        document.documentElement?.classList.add("wallet-welcome-active");
+        document.body?.classList.add("wallet-welcome-active");
         document.body?.classList.remove("startup-pending");
         finishSplash();
         window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
@@ -2338,6 +2351,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     $("#registrationScreen")?.classList.add("hidden-screen");
     $("#appShell")?.classList.add("hidden");
     $("#onboarding")?.classList.remove("hidden-screen");
+    document.documentElement?.classList.add("wallet-welcome-active");
+    document.body?.classList.add("wallet-welcome-active");
     document.body?.classList.remove("startup-pending");
     window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
   }
