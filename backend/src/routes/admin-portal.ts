@@ -410,9 +410,11 @@ router.get('/notifications',async(req,res,next)=>{try{
     query(`select (select count(*)::int from notifications where read_at is null) as unread_personal,
       (select count(*)::int from public_announcements where status='published') as published_announcements,
       (select count(*)::int from member_support_messages where status in ('open','in_progress')) as open_messages,
-      (select count(*)::int from admin_alerts where status<>'resolved') as open_admin_alerts`)
+      (select count(*)::int from admin_alerts where status<>'resolved') as open_admin_alerts,
+      (select count(*)::int from telegram_member_links) as telegram_linked_members,
+      (select count(*)::int from telegram_outbox where status='pending') as telegram_pending`)
   ]);
-  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0]});
+  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null}});
 }catch(e){next(e)}});
 
 router.post('/notifications',async(req,res,next)=>{const client=await pool.connect();try{
