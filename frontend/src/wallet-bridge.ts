@@ -1,7 +1,7 @@
 import { createAppKit } from '@reown/appkit';
 import { WagmiAdapter } from '@reown/appkit-adapter-wagmi';
 import { bsc } from '@reown/appkit/networks';
-import { getAccount, signMessage, writeContract, waitForTransactionReceipt } from '@wagmi/core';
+import { getAccount, signMessage, writeContract, waitForTransactionReceipt, switchChain } from '@wagmi/core';
 import { erc20Abi, parseUnits } from 'viem';
 
 const API = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/api\/?$/i, '').replace(/\/+$/, '');
@@ -498,20 +498,48 @@ function hasAppKitConnection() {
   return Boolean(appKitConnectedAddress);
 }
 
+async function ensureBscNetwork() {
+  if (!adapter) return false;
+  const account = getAccount(adapter.wagmiConfig);
+  if (!account.isConnected || !account.address) return false;
+  if (Number(account.chainId) === BSC_CHAIN_ID) return true;
+
+  try {
+    // Called only from the member's explicit Connect Wallet/sign-in action.
+    // The wallet must approve the network change; never relabel another chain as BSC.
+    await switchChain(adapter.wagmiConfig, { chainId: BSC_CHAIN_ID });
+  } catch (error) {
+    (window as any).zenitToast?.(
+      'Switch to BNB Smart Chain',
+      error instanceof Error ? error.message : 'Your wallet did not approve the BNB Smart Chain network switch. Select BNB Smart Chain in your wallet and retry.',
+      'warning'
+    );
+    return false;
+  }
+
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    const current = getAccount(adapter.wagmiConfig);
+    if (current.isConnected && current.address?.toLowerCase() === account.address.toLowerCase() && Number(current.chainId) === BSC_CHAIN_ID) {
+      return true;
+    }
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  (window as any).zenitToast?.(
+    'BNB network switch not confirmed',
+    'Your wallet did not confirm BNB Smart Chain (chain ID 56). Please select BNB Smart Chain in the wallet and retry.',
+    'warning'
+  );
+  return false;
+}
+
 async function completeWalletLogin(timeoutMs = 12000) {
   authRetryAt = 0;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const account = currentWalletAccount();
     if (!account?.isConnected || !account.address) return false;
-    if (account.chainId && Number(account.chainId) !== BSC_CHAIN_ID) {
-      (window as any).zenitToast?.(
-        'Switch network',
-        'Your wallet is connected. Switch to BNB Smart Chain, then continue sign-in.',
-        'warning'
-      );
-      return false;
-    }
+    if (Number(account.chainId) !== BSC_CHAIN_ID && !(await ensureBscNetwork())) return false;
 
     // Allow the complete 90-second wallet signature window plus provider hydration.
     await withTimeout(syncCurrentAccount(true), 105000, 'Wallet sign-in is still pending. Return to your connected wallet and approve the ZENIT ownership request, then come back to this page.');
@@ -635,10 +663,7 @@ async function openWallet(onNeedWalletSelector?: () => void) {
     while (Date.now() < deadline) {
       const account = currentWalletAccount();
       if (account?.isConnected && account.address) {
-        if (account.chainId && Number(account.chainId) !== BSC_CHAIN_ID) {
-          (window as any).zenitToast?.('Switch network', 'Switch your wallet to BNB Smart Chain, then try again.', 'warning');
-          return false;
-        }
+        if (Number(account.chainId) !== BSC_CHAIN_ID && !(await ensureBscNetwork())) return false;
         const authenticated = await completeWalletLogin(Math.max(1000, deadline - Date.now()));
         if (authenticated) return true;
         // Keep the compatibility guard for an older in-flight tab, but the current
