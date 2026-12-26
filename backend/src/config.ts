@@ -74,6 +74,7 @@ export const env = {
   walletConnectMetadataUrl: process.env.WALLETCONNECT_METADATA_URL ?? appOrigin,
   walletConnectMetadataIcon: process.env.WALLETCONNECT_METADATA_ICON ?? '',
   bscRpcUrl: process.env.BSC_RPC_URL ?? 'https://bsc-dataseed.bnbchain.org',
+  bscScanApiKey: process.env.BSC_SCAN_API_KEY?.trim() ?? '',
   usdtContractAddress: process.env.USDT_CONTRACT_ADDRESS ?? '0x55d398326f99059ff775485246999027b3197955',
   paymentReceiverAddress: process.env.PAYMENT_RECEIVER_ADDRESS ?? '',
   payoutSenderAddress: process.env.PAYOUT_SENDER_ADDRESS ?? '',
