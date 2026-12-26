@@ -10,6 +10,8 @@ import walletRoutes from './routes/wallet.js';
 import transactionRoutes from './routes/transactions.js';
 import adminPortalRoutes from './routes/admin-portal.js';
 import publicRoutes from './routes/public.js';
+import telegramRoutes from './routes/telegram.js';
+import { startTelegramIntegration } from './services/telegram.js';
 import mutationRoutes from './routes/mutations.js';
 import packageRoutes from './routes/packages.js';
 import { env } from './config.js';
@@ -64,7 +66,7 @@ app.use('/api/auth/pin/setup', limitAuth(pinRateLimiter));
 app.use('/api/auth/pin/reset/request', limitAuth(pinResetRequestRateLimiter));
 app.use('/api/auth/pin/reset/verify', limitAuth(pinResetVerifyRateLimiter));
 app.use('/api/admin-portal/login', limitAdminLogin(adminLoginRateLimiter));
-app.use('/api/auth',authRoutes); app.use('/api/public',publicRoutes); app.use('/api/me',meRoutes); app.use('/api/dashboard',dashboardRoutes); app.use('/api/wallets',walletRoutes); app.use('/api/transactions',transactionRoutes);
+app.use('/api/auth',authRoutes); app.use('/api/public',publicRoutes); app.use('/api/telegram',telegramRoutes); app.use('/api/me',meRoutes); app.use('/api/dashboard',dashboardRoutes); app.use('/api/wallets',walletRoutes); app.use('/api/transactions',transactionRoutes);
 // Retire the legacy member-JWT admin API. All administration must use the separate
 // admin_users/admin_sessions portal with server-enforced staff permissions.
 app.use('/api/admin',(_req,res)=>res.status(410).json({error:'Legacy admin API retired. Use the separate admin portal.'}));
@@ -103,5 +105,5 @@ export function createApp() { return app; }
 // Only listen when this module is the actual Node entrypoint. Importing the
 // application for integration tests must not create an unexpected listener.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  app.listen(env.port, '0.0.0.0',()=>{ startAdminAlertMonitor(); console.log(`Zenit API listening on 0.0.0.0:${env.port}`); });
+  app.listen(env.port, '0.0.0.0',()=>{ startAdminAlertMonitor(); startTelegramIntegration(); console.log(`Zenit API listening on 0.0.0.0:${env.port}`); });
 }
