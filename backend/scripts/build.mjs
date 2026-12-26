@@ -356,22 +356,25 @@ if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includ
 }
 
 
-// The final mobile scroll contract is evaluated as a complete final cascade block.
-const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Final Android/mobile scroll root:'));
+// The welcome screen uses one bounded native touch scroller, restored from the
+// original wallet-first implementation. The retired registration page is absent.
+const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Wallet welcome uses the original dedicated mobile scroll surface.'));
 const mobileWelcomeScrollContract = [
-  'html {',
-  'overflow-y:auto !important;',
-  'body {',
-  'overflow:visible !important;',
+  'html, body {',
+  'overflow:hidden !important;',
   '#onboarding {',
-  'position:relative !important;',
-  'height:auto !important;',
-  'overflow:visible !important;',
-  '#onboarding.hidden-screen { display:none !important; }'
+  'position:fixed !important;',
+  'height:100dvh !important;',
+  'overflow-y:auto !important;',
+  '-webkit-overflow-scrolling:touch !important;',
+  'touch-action:pan-y !important;'
 ];
 const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !finalMobileScrollCss.includes(fragment));
-if (missingMobileWelcomeScroll.length || /position:fixed !important/.test(finalMobileScrollCss)) {
-  throw new Error(`Mobile document-scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+if (missingMobileWelcomeScroll.length) {
+  throw new Error(`Mobile touch-scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+}
+if (sourceIndexHtml.includes('id="registrationScreen"') || sourceIndexHtml.includes('zenitFrozenRegistrationGuard')) {
+  throw new Error('Retired registration page/guard must not ship in wallet-only member access');
 }
 
 // The heavy wallet/AppKit module must not block the first welcome-page paint.
