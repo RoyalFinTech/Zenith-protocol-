@@ -12,7 +12,7 @@ assert.match(html,/WELCOME · CONNECT WALLET/);
 assert.match(html,/Connect your BNB Smart Chain wallet to create your secure ZENIT account/);
 assert.match(html,/id="onboardNext">CONNECT WALLET/);
 assert.match(html,/id="onboardPager"[^>]*style="display:none"/);
-assert.match(html,/id="registrationScreen"/);
+assert.doesNotMatch(html, /id="registrationScreen"/, "Retired registration screen must be removed");
 assert.match(html,/async function handleSplashReady/);
 assert.match(html,/Wallet-first entry: registration handoffs and login PIN challenges are retired/);
 assert.match(html,/localStorage\.removeItem\(key\)/);
