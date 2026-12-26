@@ -189,6 +189,21 @@ router.patch('/users/:userId/access',async(req,res,next)=>{const client=await po
  res.json({member:{id:member.id,username:member.username,account_status:nextStatus},sessionsRevoked:nextStatus==='suspended'});
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
+router.get('/transactions',async(req,res,next)=>{try{
+ const limit=parseLimit(req.query.limit,100,500);
+ const r=await query(`with platform_transactions as (
+   select lt.id::text as id,lt.occurred_at,lt.type as source_type,lt.amount::text as amount,lt.asset,lt.status,lt.reference,lt.tx_hash,lt.description,u.username,u.wallet_address
+   from ledger_transactions lt join app_users u on u.id=lt.user_id
+   union all
+   select pp.id::text,coalesce(pp.confirmed_at,pp.created_at),'package_purchase',pp.amount::text,pp.asset,pp.status,('purchase:'||pp.id)::text,pp.payment_tx_hash,'Package purchase payment'::text,u.username,u.wallet_address
+   from package_purchases pp join app_users u on u.id=pp.user_id
+   union all
+   select w.id::text,coalesce(w.updated_at,w.created_at),'withdrawal_payout',w.amount::text,w.asset,w.status,('withdrawal:'||w.id)::text,w.tx_hash,'Withdrawal payout transaction'::text,u.username,u.wallet_address
+   from withdrawal_requests w join app_users u on u.id=w.user_id
+ ) select id,occurred_at,source_type,amount,asset,status,reference,tx_hash,description,username,wallet_address
+   from platform_transactions order by occurred_at desc limit $1`,[limit]);
+ res.json({transactions:r.rows,mode:'platform-records'});
+}catch(e){next(e)}});
 router.get('/purchases',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
  const r=await query(`select pp.id,pp.created_at,pp.confirmed_at,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.direct_amount,pp.matrix_amount,pp.admin_amount,pp.unallocated_matrix_amount,u.username,u.email,pg.code as program_code,pg.name as program_name,p.tier,p.name as package_name from package_purchases pp join app_users u on u.id=pp.user_id join program_packages p on p.id=pp.package_id join programs pg on pg.id=p.program_id order by pp.created_at desc limit $1`,[limit]);
