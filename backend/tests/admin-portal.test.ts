@@ -80,6 +80,9 @@ describe('admin portal static application', () => {
     expect(notificationPage).toContain('/api/public/announcements');
     expect(notificationPage).toContain('/api/me/notifications');
     expect(contactPage).toContain('/api/me/support-messages');
+    expect(() => new Script(notificationPage.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1] ?? '', { filename: 'frontend/notifications.html' })).not.toThrow();
+    expect(notificationPage).toContain('Enable phone alerts');
+    expect(notificationPage).toContain('/api/me/push/subscriptions');
     expect(publicRouteSource).toContain("router.get('/announcements'");
     expect(memberRouteSource).toContain("router.post('/support-messages'");
     expect(memberRouteSource).toContain('router.use(requireAuth)');
