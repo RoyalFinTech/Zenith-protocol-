@@ -37,6 +37,10 @@ describe('admin portal static application', () => {
     expect(configSource).toContain('TELEGRAM_BOT_TOKEN');
     expect(configSource).toContain('TELEGRAM_WEBHOOK_SECRET');
     expect(html).toContain('Telegram linked members');
+    expect(html).toContain('Failed Telegram deliveries');
+    expect(adminRouteSource).toContain('telegram_failed');
+    expect(memberRouteSource).toContain("delete from telegram_outbox where user_id=$1 and status in ('pending','sending')");
+    expect(telegramServiceSource).toContain('delete from telegram_webhook_updates');
   });
 
   it('uses the current wallet session for notification push controls', () => {
