@@ -76,6 +76,7 @@ async function deliverOutboxBatch(): Promise<void> {
     await client.query('begin');
     await client.query(`update telegram_outbox set status='pending',updated_at=now()
       where status='sending' and updated_at < now()-interval '2 minutes'`);
+    await client.query(`delete from telegram_webhook_updates where processed_at < now()-interval '30 days'`);
     const selected = await client.query(
       `select o.id,o.telegram_chat_id::text,o.message_text,o.attempts
        from telegram_outbox o
@@ -169,6 +170,7 @@ async function completeTelegramLink(token: string, chatId: string, telegramUserI
       await client.query('rollback');
       return false;
     }
+    await client.query(`delete from telegram_outbox where user_id=$1 and status in ('pending','sending')`, [pair.rows[0].user_id]);
     await client.query(
       `insert into telegram_member_links(user_id,telegram_chat_id,telegram_user_id,telegram_username)
        values($1,$2,$3,$4)
