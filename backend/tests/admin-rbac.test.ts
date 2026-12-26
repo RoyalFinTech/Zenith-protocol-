@@ -41,6 +41,11 @@ describe('admin role-based permissions', () => {
     expect(adminPermissionForRoute('GET','/not-a-route')).toBeNull();
     expect(adminPermissionForRoute('GET','/chain-health')).toBe('blockchain.read');
     expect(adminPermissionForRoute('GET','/transactions')).toBe('transactions.read');
+    expect(adminPermissionForRoute('GET','/notifications')).toBe('notifications.read');
+    expect(adminPermissionForRoute('POST','/notifications')).toBe('notifications.manage');
+    expect(adminPermissionForRoute('GET','/support-messages')).toBe('support.read');
+    expect(adminPermissionForRoute('PATCH','/support-messages/id')).toBe('support.manage');
+    expect(adminPermissionForRoute('POST','/support-messages/id/reply')).toBe('support.manage');
     expect(adminPermissionForRoute('GET','/chain-monitor/history')).toBe('blockchain.read');
     expect(adminPermissionForRoute('GET','/alerts')).toBe('alerts.read');
     expect(adminPermissionForRoute('GET','/alert-assignees')).toBe('alerts.manage');
@@ -76,7 +81,11 @@ describe('admin role-based permissions', () => {
     expect(hasAdminPermission('operations','withdrawals.read')).toBe(true);
     expect(hasAdminPermission('operations','blockchain.read')).toBe(true);
     expect(hasAdminPermission('operations','transactions.read')).toBe(true);
+    expect(hasAdminPermission('operations','notifications.read')).toBe(true);
     expect(hasAdminPermission('support','transactions.read')).toBe(false);
+    expect(hasAdminPermission('support','support.manage')).toBe(true);
+    expect(hasAdminPermission('finance','support.read')).toBe(false);
+    expect(hasAdminPermission('operations','notifications.read')).toBe(true);
     expect(hasAdminPermission('operations','revenue.read')).toBe(false);
     expect(hasAdminPermission('operations','members.financial.read')).toBe(false);
     expect(hasAdminPermission('operations','audit.read')).toBe(false);

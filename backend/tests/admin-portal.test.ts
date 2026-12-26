@@ -9,6 +9,11 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
 const adminRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/admin-portal.ts', import.meta.url)), 'utf8');
 const serverSource = readFileSync(fileURLToPath(new URL('../src/server.ts', import.meta.url)), 'utf8');
 const adminAlertServiceSource = readFileSync(fileURLToPath(new URL('../src/services/admin-alerts.ts', import.meta.url)), 'utf8');
+const publicHtml = readFileSync(fileURLToPath(new URL('../../frontend/index.html', import.meta.url)), 'utf8');
+const notificationPage = readFileSync(fileURLToPath(new URL('../../frontend/notifications.html', import.meta.url)), 'utf8');
+const contactPage = readFileSync(fileURLToPath(new URL('../../frontend/contact-admin.html', import.meta.url)), 'utf8');
+const publicRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/public.ts', import.meta.url)), 'utf8');
+const memberRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/me.ts', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
   it('contains a syntactically valid browser application script', () => {
@@ -32,6 +37,11 @@ describe('admin portal static application', () => {
     expect(html).toContain('On-chain transaction lookup');
     expect(html).toContain('/chain-transaction/');
     expect(adminRouteSource).toContain("router.get('/chain-transaction/:hash'");
+    expect(adminRouteSource).toContain("router.get('/notifications'");
+    expect(adminRouteSource).toContain("router.post('/notifications'");
+    expect(adminRouteSource).toContain("router.get('/support-messages'");
+    expect(adminRouteSource).toContain("router.post('/support-messages/:messageId/reply'");
+    expect(serverSource).toContain("app.use('/api/public',publicRoutes)");
     expect(adminRouteSource).toContain('getTransactionReceipt');
     expect(adminRouteSource).toContain("mode:'read-only'");
     expect(html).toContain('In-app alerts & operations');
@@ -55,6 +65,28 @@ describe('admin portal static application', () => {
     const alertsRoute = adminRouteSource.slice(adminRouteSource.indexOf("router.get('/alerts'"), adminRouteSource.indexOf("router.patch('/alerts/:alertId'"));
     expect(alertsRoute).not.toContain('from withdrawal_requests');
     expect(alertsRoute).not.toContain('from chain_settlement_evidence');
+  });
+
+  it('publishes announcements, member notifications and wallet-authenticated support with explicit UI routes', () => {
+    expect(html).toContain('data-tab="notifications"');
+    expect(html).toContain('data-tab="support"');
+    expect(html).toContain('notificationComposer');
+    expect(html).toContain('data-support-save');
+    expect(html).toContain('data-support-reply-send');
+    expect(publicHtml).toContain('id="publicNotificationBell"');
+    expect(publicHtml).toContain('href="/notifications.html"');
+    expect(publicHtml).toContain('id="publicMenuPanel"');
+    expect(publicHtml).not.toContain('id="notificationMenu"');
+    expect(notificationPage).toContain('/api/public/announcements');
+    expect(notificationPage).toContain('/api/me/notifications');
+    expect(contactPage).toContain('/api/me/support-messages');
+    expect(() => new Script(notificationPage.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '', { filename: 'frontend/notifications.html' })).not.toThrow();
+    expect(notificationPage).toContain('Enable phone alerts');
+    expect(notificationPage).toContain('/api/me/push/subscriptions');
+    expect(publicRouteSource).toContain("router.get('/announcements'");
+    expect(memberRouteSource).toContain("router.post('/support-messages'");
+    expect(memberRouteSource).toContain('router.use(requireAuth)');
+    expect(adminRouteSource).toContain("router.post('/support-messages/:messageId/reply'");
   });
 
   it('limits dashboard and chart payloads to the signed-in staff permissions', () => {

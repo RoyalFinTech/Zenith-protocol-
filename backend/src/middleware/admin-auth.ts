@@ -6,7 +6,7 @@ export type AdminRole='super_admin'|'admin'|'finance'|'support'|'compliance'|'op
 export type AdminPermission=
   |'session.read'|'dashboard.read'|'members.read'|'members.financial.read'|'members.manage'|'purchases.read'|'revenue.read'
   |'withdrawals.read'|'withdrawals.manage'|'matrix.read'|'blockchain.read'
-  |'transactions.read'|'audit.read'|'security.manage'|'staff.read'|'staff.manage'|'alerts.read'|'alerts.manage';
+  |'transactions.read'|'notifications.read'|'notifications.manage'|'support.read'|'support.manage'|'audit.read'|'security.manage'|'staff.read'|'staff.manage'|'alerts.read'|'alerts.manage';
 
 declare global {
   namespace Express {
@@ -15,11 +15,11 @@ declare global {
 }
 
 const ROLE_PERMISSIONS:Record<Exclude<AdminRole,'super_admin'>,ReadonlySet<AdminPermission>>={
-  admin:new Set(['session.read','dashboard.read','members.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage','transactions.read']),
-  finance:new Set(['session.read','dashboard.read','purchases.read','revenue.read','withdrawals.read','withdrawals.manage','blockchain.read','audit.read','alerts.read','transactions.read']),
-  support:new Set(['session.read','dashboard.read','members.read','purchases.read','alerts.read']),
-  compliance:new Set(['session.read','dashboard.read','members.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage','transactions.read']),
-  operations:new Set(['session.read','dashboard.read','purchases.read','withdrawals.read','matrix.read','blockchain.read','alerts.read','alerts.manage','transactions.read'])
+  admin:new Set(['session.read','dashboard.read','members.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage','transactions.read','notifications.read','notifications.manage','support.read','support.manage']),
+  finance:new Set(['session.read','dashboard.read','purchases.read','revenue.read','withdrawals.read','withdrawals.manage','blockchain.read','audit.read','alerts.read','transactions.read','notifications.read']),
+  support:new Set(['session.read','dashboard.read','members.read','purchases.read','alerts.read','notifications.read','notifications.manage','support.read','support.manage']),
+  compliance:new Set(['session.read','dashboard.read','members.read','members.financial.read','purchases.read','revenue.read','withdrawals.read','matrix.read','blockchain.read','audit.read','alerts.read','alerts.manage','transactions.read','notifications.read']),
+  operations:new Set(['session.read','dashboard.read','purchases.read','withdrawals.read','matrix.read','blockchain.read','alerts.read','alerts.manage','transactions.read','notifications.read'])
 };
 
 export function adminPermissionForRoute(method:string,path:string):AdminPermission|null {
@@ -34,6 +34,10 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if(method==='GET'&&/^\/users\/[^/]+$/.test(p)) return 'members.read';
   if(method==='PATCH'&&/^\/users\/[^/]+\/access$/.test(p)) return 'members.manage';
   if(method==='GET'&&p==='/transactions') return 'transactions.read';
+  if(method==='GET'&&p==='/notifications') return 'notifications.read';
+  if(method==='POST'&&p==='/notifications') return 'notifications.manage';
+  if(method==='GET'&&p==='/support-messages') return 'support.read';
+  if((method==='PATCH'&&/^\/support-messages\/[^/]+$/.test(p))||(method==='POST'&&/^\/support-messages\/[^/]+\/reply$/.test(p))) return 'support.manage';
   if(method==='GET'&&p==='/purchases') return 'purchases.read';
   if(method==='GET'&&p==='/revenue') return 'revenue.read';
   if(method==='GET'&&p==='/withdrawals') return 'withdrawals.read';
