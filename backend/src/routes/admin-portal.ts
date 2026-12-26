@@ -258,13 +258,13 @@ router.get('/chain-address/:address/history',async(req,res,next)=>{try{
  if(!Number.isInteger(page)||page<1||page>10000) throw new HttpError(400,'Page must be a whole number between 1 and 10,000');
  const fetchAccountHistory=async(action:string)=>{
    const url=new URL('https://api.etherscan.io/v2/api');
-   for(const [key,value] of Object.entries({chainid:'56',module:'account',action,address,startblock:'0',endblock:'99999999',page:String(page),offset:String(limit),sort:'desc',apikey:env.bscScanApiKey})) url.searchParams.set(key,value);
+   for(const [key,value] of Object.entries({chainid:'56',module:'account',action,address,startblock:'0',endblock:'999999999',page:String(page),offset:String(limit),sort:'desc',apikey:env.bscScanApiKey})) url.searchParams.set(key,value);
    let response:Response;
    try{response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)})}catch{throw new HttpError(502,'The BNB indexed explorer could not be reached');}
    if(!response.ok) throw new HttpError(response.status===429?429:502,'The BNB indexed explorer request failed');
    const payload=await response.json() as {status?:string;message?:string;result?:unknown};
    if(payload.status==='0'){
-     const message=String(payload.result??payload.message??'');
+     const message=String(payload.message??'')+' '+String(payload.result??'');
      if(/no transactions found/i.test(message)) return [];
      if(/rate limit|too many requests/i.test(message)) throw new HttpError(429,'The BNB indexed explorer rate limit was reached. Wait briefly and try again.');
      throw new HttpError(502,'The BNB indexed explorer rejected the history request');
