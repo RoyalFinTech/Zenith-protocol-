@@ -520,3 +520,94 @@ html.theme-light .wallet-premium-hero p{color:#687e95}
 .wallet-brand-mark img{display:block!important;width:100%!important;height:100%!important;max-width:52px;max-height:52px;object-fit:contain!important;opacity:1!important;visibility:visible!important}
 .wallet-brand-card{min-width:0}.wallet-brand-card h3,.wallet-brand-card p{overflow-wrap:anywhere}
 @media(max-width:760px){.wallet-brand-grid{grid-template-columns:1fr!important}.wallet-brand-card{display:grid!important;grid-template-columns:76px minmax(0,1fr)!important;column-gap:14px!important;align-items:center!important}.wallet-brand-mark{grid-row:span 2}.wallet-brand-card h3{margin:0 0 5px!important}.wallet-brand-card p{grid-column:2}}
+
+
+/* System-wide accessible light theme.
+   Keep the same Zenith layout and gold accents while replacing dark-mode
+   text/surface assumptions with readable daylight contrast. */
+html.theme-light{
+  color-scheme:light;
+  --zenit-dash-bg:#f3f6fb;
+  --zenit-dash-panel:#ffffff;
+  --zenit-dash-panel2:#edf3fa;
+  --zenit-dash-line:rgba(34,65,101,.16);
+  --zenit-blue:#9a6b13;
+  --zenit-cyan:#946812;
+  --zenit-gold:#946812;
+}
+html.theme-light body,
+html.theme-light #appShell{
+  color:#172334!important;
+  background:radial-gradient(circle at 80% 0,rgba(47,140,255,.055),transparent 28%),#f3f6fb!important;
+}
+html.theme-light #appShell :is(h1,h2,h3,h4,h5,h6,strong,b,th,.section-title,.panel-title,.page-head h1,.page-head h2){
+  color:#172334!important;
+}
+html.theme-light #appShell :is(p,small,label,dt,dd,td,li,.muted,.muted-2,.subtle,.helper-text,.field-hint,.caption,.description,.subtitle,.dash-brand-line span,.dash-hero-copy>p,.dash-balance-card p,.dash-section-head p,.dash-package-main small,.dash-package-program,.dash-card-kicker,.dash-spark-col span,.dash-trust-list>div,.dash-activity-row p,.dash-activity-row small,.dash-activity-visual small,.dash-settlement-copy p,.dash-econ-mini small,.dash-package-empty span,.package-economics-title p,.package-economics-step span,.package-economics-footnote,.withdrawal-modal-note span,.wallet-premium-hero p){
+  color:#52657b!important;
+}
+html.theme-light #appShell :is(.eyebrow,.gold,.dash-page-handle,.package-guide-icon,.dash-section-head .eyebrow){
+  color:#89600f!important;
+}
+html.theme-light #appShell :is(.card,.stat-card,.panel,.profile-cover,.profile-human-panel,.matrix-command,.matrix-visual-card,.matrix-breakdown,.team-tree,.filter-row,.chart-box,.metric-strip,.contact-card,.referral-box,.person,.empty-state,.package-economics-guide,.package-economics-step,.withdrawal-eligibility,.wallet-approval-pending){
+  color:#172334!important;
+  border-color:rgba(34,65,101,.15)!important;
+}
+html.theme-light #appShell :is(.card,.stat-card,.panel,.contact-card,.referral-box,.person,.empty-state,.package-economics-step){
+  background-color:#fff!important;
+}
+html.theme-light #appShell :is(.field,.select,input,select,textarea){
+  color:#172334!important;
+  background:#fff!important;
+  border-color:rgba(34,65,101,.22)!important;
+  color-scheme:light;
+}
+html.theme-light #appShell :is(input,textarea)::placeholder{color:#718198!important;opacity:1}
+html.theme-light #appShell select option{color:#172334;background:#fff}
+html.theme-light #appShell .table-wrap thead{background:#eaf1f8!important}
+html.theme-light #appShell .table-wrap :is(table,th,td){color:#26384d!important;border-color:rgba(34,65,101,.14)!important}
+html.theme-light #appShell :is(.sidebar,.topbar,.notification-menu,.dropdown-menu,.modal,.modal-card){
+  color:#172334!important;
+  border-color:rgba(34,65,101,.16)!important;
+}
+html.theme-light #appShell :is(.sidebar,.topbar){background:rgba(249,252,255,.97)!important}
+html.theme-light #appShell :is(.nav-item,.sidebar a,.topbar a,.icon-btn){color:#40536a!important}
+html.theme-light #appShell .btn:not(.primary),
+html.theme-light #appShell button.toggle{
+  color:#26384d!important;
+  background:#edf3fa!important;
+  border-color:rgba(34,65,101,.18)!important;
+}
+html.theme-light #appShell .btn.primary{color:#fff!important}
+html.theme-light #appShell .contact-card{background:#f7faff!important}
+html.theme-light #appShell .support-contact-link{color:#172334!important;text-decoration:none}
+html.theme-light #appShell .support-contact-link .muted{color:#52657b!important}
+html.theme-light #appShell .support-contact-link:focus-visible,
+html.theme-light #appShell .support-contact-link:hover{color:#80580c!important;text-decoration:underline}
+html.theme-light #appShell .site-footer{
+  color:#52657b!important;
+  background:linear-gradient(180deg,#f4f7fb,#eaf0f6)!important;
+  border-top-color:rgba(34,65,101,.16)!important;
+}
+html.theme-light #appShell .site-footer :is(strong,a){color:#80580c!important}
+html.theme-light #appShell .dash-hero{background:linear-gradient(135deg,#f7fbff,#edf5ff 58%,#fffaf0)!important}
+html.theme-light #appShell .dash-hero h2{color:#172334!important}
+html.theme-light #appShell .dash-hero-copy>p{color:#52657b!important}
+html.theme-light #appShell .dash-hero-visual{background:radial-gradient(circle at 50% 50%,rgba(47,140,255,.08),transparent 42%),radial-gradient(circle at 72% 20%,rgba(190,145,44,.1),transparent 24%)!important}
+html.theme-light #appShell .dash-package{color:#172334!important;background:linear-gradient(160deg,#fff,#f8f0dc)!important}
+html.theme-light #appShell .dash-package :is(strong,span,small){color:#26384d}
+html.theme-light #appShell .dash-activity-row,
+html.theme-light #appShell .dash-metric-row>div,
+html.theme-light #appShell .dash-activity-visual{background:#f7faff!important;border-color:rgba(34,65,101,.13)!important}
+html.theme-light #appShell .dash-matrix-children span{background:#edf3fa!important;color:#40536a!important}
+html.theme-light #appShell .wallet-premium-hero{color:#172334!important}
+html.theme-light #appShell .wallet-premium-hero h2{color:#172334!important}
+html.theme-light #appShell .wallet-premium-hero p{color:#52657b!important}
+html.theme-light #appShell .wallet-3d-card :is(strong,span){color:#f0cf72!important}
+html.theme-light #appShell .status,.theme-light #appShell .status-pill{color:#355f49!important}
+html.theme-light #appShell .error,.theme-light #appShell .text-danger{color:#a72f3a!important}
+html.theme-light #appShell .success,.theme-light #appShell .text-success{color:#216b45!important}
+.support-contact-link{display:block;min-width:0;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.support-contact-link strong{display:block}
+.support-contact-link:hover{text-decoration:underline;text-decoration-color:var(--gold-bright)}
+@media(prefers-reduced-motion:reduce){html.theme-light *{scroll-behavior:auto!important}}
