@@ -650,3 +650,94 @@ html.theme-light #appShell .success,.theme-light #appShell .text-success{color:#
 html.theme-light #appShell .security-contract-roadmap,html.theme-light #appShell .dash-smart-contract-card{background:linear-gradient(115deg,#fff,#edf4fc);border-color:#d4deeb}
 html.theme-light #appShell .security-principle-icon,html.theme-light #appShell .security-contract-mark,html.theme-light #appShell .dash-contract-icon{color:#8b6415;background:linear-gradient(145deg,#fff4d7,#e7f0fa);border-color:#d8c28a}
 @media(max-width:760px){#appShell .dash-smart-contract-card{grid-template-columns:56px minmax(0,1fr);gap:12px}#appShell .dash-smart-contract-card>.btn{grid-column:1/-1;width:100%}#appShell .security-contract-roadmap{grid-template-columns:56px minmax(0,1fr);gap:12px}#appShell .security-principles-grid{grid-template-columns:minmax(0,1fr)}#appShell .security-principle-card{min-height:0}}
+
+/* Complete daylight palette for legacy member surfaces.
+   These rules intentionally follow the dark presentation layer so hard-coded
+   dark gradients and !important declarations cannot leak into Light mode. */
+html.theme-light{
+  color-scheme:light;
+  --zenit-dash-bg:#f3f6fb;
+  --zenit-dash-panel:#ffffff;
+  --zenit-dash-panel2:#edf3fa;
+  --zenit-dash-line:rgba(34,65,101,.15);
+}
+html.theme-light body,
+html.theme-light #appShell,
+html.theme-light #appShell .app-shell,
+html.theme-light #appShell .main-wrap,
+html.theme-light #appShell .main-content{
+  background-color:#f3f6fb!important;
+  color:#172334!important;
+}
+html.theme-light #appShell :is(.dash-balance-card,.dash-trust-card,.dash-metrics-card,.dash-section-wrap,.dash-how,.dash-matrix-card,.dash-leader-card,.dash-activity-card,.dash-settlement-card,.card,.stat-card,.panel,.profile-cover,.profile-human-panel,.matrix-command,.matrix-visual-card,.matrix-breakdown,.team-tree,.filter-row,.chart-box,.metric-strip,.program-card,.breakdown-card,.explain-card,.matrix-side,.empty-state,.package-economics-guide,.package-economics-step,.contact-card,.referral-box,.person,.withdrawal-eligibility,.wallet-approval-pending){
+  background:linear-gradient(145deg,#ffffff,#f5f8fc)!important;
+  background-color:#ffffff!important;
+  color:#172334!important;
+  border-color:rgba(34,65,101,.15)!important;
+  box-shadow:0 12px 32px rgba(30,66,103,.07)!important;
+}
+html.theme-light #appShell :is(.dash-hero,.page-head,.wallet-premium-hero){
+  color:#172334!important;
+  border-color:rgba(34,65,101,.15)!important;
+}
+html.theme-light #appShell :is(.dash-hero h1,.dash-hero h2,.dash-hero h3,.dash-balance-value,.dash-metric-big,.dash-package-main strong,.dash-how-title,.dash-settlement-copy h2,.dash-section-head h2,.page-head h1,.page-head h2,.wallet-premium-hero h2,.matrix-command h2,.profile-cover h2,.stat-value,.balance-value,.program-name){
+  color:#172334!important;
+}
+html.theme-light #appShell :is(p,small,label,dt,dd,td,li,.muted,.muted-2,.subtle,.helper-text,.field-hint,.caption,.description,.subtitle,.dash-brand-line span,.dash-hero-copy>p,.dash-balance-card p,.dash-section-head p,.dash-package-main small,.dash-package-program,.dash-card-kicker,.dash-spark-col span,.dash-trust-list>div,.dash-activity-row p,.dash-activity-row small,.dash-activity-visual small,.dash-settlement-copy p,.dash-econ-mini small,.dash-package-empty span,.dash-how-card p,.dash-leader-name small,.dash-progress-row,.dash-earnings-meta span,.dash-metric-row span,.wallet-premium-hero p,.withdrawal-modal-note span){
+  color:#52657b!important;
+}
+html.theme-light #appShell :is(.dash-package,.program-card,.matrix-metric,.breakdown-card,.explain-card,.person,.contact-card,.referral-box,.empty-state,.dash-activity-row,.dash-activity-visual,.dash-metric-row>div,.dash-how-card,.dash-econ-mini span,.dash-settlement-tags span,.dash-flow-branches div,.withdrawal-modal-note,.settlement-flow,.settlement-program,.settlement-branch,.push-banner,.pill){
+  background:#f4f7fb!important;
+  color:#26384d!important;
+  border-color:rgba(34,65,101,.14)!important;
+}
+html.theme-light #appShell :is(.dash-package,.program-card,.matrix-metric,.dash-activity-row,.dash-activity-visual,.dash-how-card,.dash-settlement-tags span,.dash-flow-branches div) :is(strong,b,span,small){
+  color:#26384d!important;
+}
+html.theme-light #appShell :is(.sidebar,.topbar,.notification-menu,.dropdown-menu,.modal,.modal-card,.matrix-toolbar,.filter-row){
+  background:#f9fbfe!important;
+  color:#172334!important;
+  border-color:rgba(34,65,101,.15)!important;
+}
+html.theme-light #appShell :is(.nav-link,.nav-item,.sidebar a,.topbar a,.icon-btn,.network-chip){
+  color:#40536a!important;
+}
+html.theme-light #appShell :is(.field,.select,input,select,textarea){
+  background:#ffffff!important;
+  color:#172334!important;
+  border-color:rgba(34,65,101,.22)!important;
+  color-scheme:light;
+}
+html.theme-light #appShell :is(.btn,.btn:not(.primary),button.toggle){
+  background:#edf3fa!important;
+  color:#26384d!important;
+  border-color:rgba(34,65,101,.18)!important;
+}
+html.theme-light #appShell .btn.primary{
+  background:linear-gradient(135deg,#c99a32,#a97816)!important;
+  color:#ffffff!important;
+  border-color:rgba(137,96,15,.3)!important;
+}
+html.theme-light #appShell .table-wrap,
+html.theme-light #appShell .table-wrap table{
+  background:#ffffff!important;
+  color:#26384d!important;
+}
+html.theme-light #appShell .table-wrap thead{background:#eaf1f8!important}
+html.theme-light #appShell .table-wrap :is(th,td){color:#26384d!important;border-color:rgba(34,65,101,.14)!important}
+html.theme-light #appShell .table-wrap tbody tr:hover{background:#f1f6fb!important}
+html.theme-light #appShell .site-footer{
+  background:linear-gradient(180deg,#f4f7fb,#eaf0f6)!important;
+  color:#52657b!important;
+  border-top-color:rgba(34,65,101,.16)!important;
+}
+html.theme-light #appShell .site-footer :is(strong,a){color:#80580c!important}
+html.theme-light #appShell .profile-human-panel-copy{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(20,35,52,.88))!important}
+html.theme-light #appShell .contact-icon,
+html.theme-light #appShell .activity-icon{background:#e8f0f8!important;color:#89600f!important;border-color:rgba(34,65,101,.13)!important}
+html.theme-light #appShell .progress-line{background:#e1e9f2!important}
+html.theme-light #appShell .notification-badge{box-shadow:0 0 0 3px rgba(249,251,254,.95),0 0 16px rgba(190,145,44,.18)!important}
+html.theme-light #appShell .settlement-core,
+html.theme-light #appShell .wallet-3d-card{color:#f7e6b2!important}
+html.theme-light #appShell :is(.settlement-core,.wallet-3d-card) :is(strong,span,small){color:#f7e6b2!important}
+html.theme-light #appShell .support-contact-link{color:#172334!important}
