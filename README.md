@@ -1,6 +1,6 @@
 # ZENIT Protocol
 
-Production-oriented Vite frontend + Node/TypeScript API for the ZENIT Protocol application.
+Production-oriented wallet-first blockchain member platform with a Vite frontend and Node/TypeScript API, developed by Royal FinTech.
 
 ## Deployment
 
@@ -20,3 +20,8 @@ Production migrations are tracked in `supabase/migrations/`. Do not run supersed
 ## Important production boundary
 
 The application now supports real wallet-signature authentication, backend-backed profiles, referrals, matrix data, transactions and withdrawal-request creation. It does **not** claim that a withdrawal is paid on-chain. Real-value settlement still requires a separately deployed/audited smart contract, transaction processor, confirmation/indexing process and explicit withdrawal approval rules.
+
+
+## Smart-contract and decentralization status
+
+ZENIT currently uses BNB Smart Chain for wallet connectivity and backend verification of relevant USDT transfers. Member accounts, program rules, matrix placement, reward calculations, ledger balances and withdrawal workflows remain backend/database-controlled. The product roadmap is to introduce carefully scoped, independently reviewed smart-contract components and progressively decentralize suitable functions. No ZENIT-owned mainnet smart contract or independent contract audit is currently verified in this repository. Do not treat the USDT token contract as a ZENIT protocol contract.

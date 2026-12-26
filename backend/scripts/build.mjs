@@ -442,3 +442,19 @@ if (missingSecurityTrustCentre.length) throw new Error('Security trust-centre co
 if (/Never fabricate deployment|Contract address and audit status remain unset|Audit status.{0,80}PENDING|ZENIT smart contract.{0,80}Not deployed \/ not claimed/.test(indexHtml)) {
   throw new Error('Security trust-centre must not ship discouraging deployment/audit placeholder copy');
 }
+
+
+// Public-facing brand copy must not imply that the current hybrid application is
+// already fully decentralized.
+const accurateBlockchainBrandContract = [
+  'ZENIT PROTOCOL · Wallet-first Blockchain Ecosystem',
+  'WALLET-FIRST BLOCKCHAIN ECOSYSTEM',
+  'A wallet-first blockchain ecosystem built on BNB Smart Chain.',
+  'roadmap toward transparent smart-contract infrastructure',
+  'Welcome to ZENIT Protocol | Wallet-first Blockchain Ecosystem'
+];
+const missingAccurateBrandCopy = accurateBlockchainBrandContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingAccurateBrandCopy.length) throw new Error('Blockchain brand copy contract failed: missing ' + missingAccurateBrandCopy.join(', '));
+if (/DECENTRALIZED WEB3 WEALTH ECOSYSTEM|connected decentralized digital wealth ecosystem built on BNB Smart Chain/.test(indexHtml)) {
+  throw new Error('Public copy must not describe the hybrid application as already fully decentralized');
+}

@@ -240,8 +240,8 @@ assert.match(dashboardCss, /overflow-wrap:anywhere/, "Long dynamic values must w
 // Referral shares use the official branded landing URL and preserve attribution.
 assert.match(html, /function ensureReferral\(\)[\s\S]*?appState\.referral\.link=\`\$\{origin\}\/r\//);
 assert.match(html, /You’re invited to experience ZENIT Protocol/);
-assert.match(html, /connected decentralized digital wealth ecosystem built on BNB Smart Chain/);
-assert.match(html, /navigator\.share\(\{title:"Welcome to ZENIT Protocol \\| Decentralized Web3 Wealth Ecosystem",text,url:r\.link\}\)/);
+assert.match(html, /wallet-first blockchain ecosystem by Royal FinTech/);
+assert.match(html, /navigator\.share\(\{title:"Welcome to ZENIT Protocol \\| Wallet-first Blockchain Ecosystem",text,url:r\.link\}\)/);
 assert.match(html, /new URLSearchParams\(window\.location\.search\)\.get\("ref"\)/, "The landing page CTA must carry the referral code into registration");
 
 
@@ -328,3 +328,12 @@ assert.doesNotMatch(html, /Never fabricate deployment/);
 assert.doesNotMatch(html, /Contract address and audit status remain unset/);
 assert.doesNotMatch(html, /Audit status<\/div><h2[^>]*>PENDING/);
 assert.doesNotMatch(html, /ZENIT smart contract<\/span><strong>Not deployed \/ not claimed/);
+
+
+// Public brand copy must distinguish current BNB Smart Chain integration from the
+// longer-term decentralization roadmap.
+assert.match(html, /Wallet-first Blockchain Ecosystem/);
+assert.match(html, /A wallet-first blockchain ecosystem built on BNB Smart Chain/);
+assert.match(html, /roadmap toward transparent smart-contract infrastructure/);
+assert.doesNotMatch(html, /DECENTRALIZED WEB3 WEALTH ECOSYSTEM/);
+assert.doesNotMatch(html, /connected decentralized digital wealth ecosystem built on BNB Smart Chain/);
