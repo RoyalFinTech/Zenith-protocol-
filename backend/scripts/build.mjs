@@ -52,6 +52,9 @@ if (!/\.splash\s*\{[^}]*display:\s*none\s*!important/.test(indexHtml) ||
   throw new Error('Wallet-first startup contract failed: splash must be hidden and routing readiness dispatched synchronously');
 }
 const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-bridge.ts'), 'utf8');
+if (/zenitAuthMode|walletHandoffToken|zenitWalletHandoffToken/.test(walletBridgeSource)) {
+  throw new Error('Wallet-only authentication contract failed: legacy registration handoff remains in the wallet bridge');
+}
 const dashboardCssSource = readFileSync(path.join(frontendDir, 'src', 'dashboard-experience.css'), 'utf8');
 const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
 const transactionRouteSource = readFileSync(path.join(backendDir, 'src', 'routes', 'transactions.ts'), 'utf8');
