@@ -20,6 +20,13 @@ assert.doesNotMatch(html, /royalfintechcompany@gmail\.com/);
 assert.match(html, /document\.documentElement\.style\.colorScheme=light\?'light':'dark'/);
 assert.match(html, /prefers-color-scheme: light/);
 assert.match(dashboardCss, /System-wide accessible light theme/);
+assert.ok(dashboardCss.includes("Complete daylight palette for legacy member surfaces"));
+assert.ok(dashboardCss.includes("html.theme-light #appShell :is(.dash-balance-card"));
+assert.ok(dashboardCss.includes("html.theme-light #appShell :is(.sidebar,.topbar,.notification-menu"));
+assert.ok(dashboardCss.includes("html.theme-light #appShell :is(.field,.select,input,select,textarea)"));
+assert.ok(dashboardCss.includes("html.theme-light #appShell .table-wrap tbody tr:hover"));
+assert.ok(dashboardCss.includes("html.theme-light #appShell .site-footer"));
+
 assert.match(dashboardCss, /--bg:#f3f6fb/);
 assert.match(dashboardCss, /--text:#172334/);
 assert.match(dashboardCss, /--muted:#52657b/);
