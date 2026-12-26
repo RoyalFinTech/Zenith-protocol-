@@ -308,14 +308,15 @@ assert.ok(html.slice(immediateRoute, referralMarkup).includes('welcome?.classLis
 assert.ok(html.slice(immediateRoute, referralMarkup).includes('window.__zenitImmediateWalletRouteReady = true'));
 
 
-// Mobile entry must scroll at the document root and wallet AppKit loads after first paint.
-const scrollRoot = html.slice(html.indexOf('/* Final Android/mobile scroll root:'));
+// Mobile entry uses one native body scroller; welcome content stays in normal flow.
+const scrollRoot = html.slice(html.indexOf('/* Single wallet-first mobile layout:'));
 assert.ok(scrollRoot.includes('html {'));
-assert.ok(scrollRoot.includes('overflow-y:auto !important;'));
+assert.ok(scrollRoot.includes('overflow:hidden !important;'));
 assert.ok(scrollRoot.includes('body {'));
 assert.ok(scrollRoot.includes('overflow-y:auto !important;'));
-assert.ok(scrollRoot.includes('position:relative !important;'));
-assert.ok(!/position:fixed !important/.test(scrollRoot));
+assert.ok(scrollRoot.includes('position:static !important;'));
+assert.ok(scrollRoot.includes('height:100dvh !important;'));
+assert.ok(!/position:fixed\\s*!important/.test(scrollRoot));
 assert.ok(html.includes('<script type="module" id="zenitDeferredWalletBridge">'));
 assert.ok(html.includes("import('/src/wallet-bridge.ts')"));
 assert.ok(html.includes("window.requestIdleCallback(bootWalletBridge, { timeout: 1400 })"));
