@@ -286,11 +286,7 @@ async function authenticate(address: `0x${string}`) {
 
   authToken = data.token;
   localStorage.setItem('zenitToken', authToken);
-  localStorage.removeItem('zenitRegistrationVerified');
-  localStorage.removeItem('zenitPendingRegistrationDraft');
-  localStorage.removeItem('zenitPendingRegistrationEmail');
   localStorage.removeItem('zenitPendingReferral');
-  localStorage.removeItem('zenitAuthMode');
 
   const bindR = await withTimeout(fetch(`${base}/api/wallets/bind`, {
     method: 'POST',
