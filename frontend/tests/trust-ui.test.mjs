@@ -328,3 +328,16 @@ assert.ok(naturalScrollCss.includes('html, body'));
 assert.ok(naturalScrollCss.includes('overflow-y:auto !important;'));
 assert.ok(naturalScrollCss.includes('#onboarding.hidden-screen { display:none !important; }'));
 assert.ok(naturalScrollCss.includes('min-height:58px !important;'));
+
+
+// Mobile entry must scroll at the document root and wallet AppKit loads after first paint.
+const scrollRoot = html.slice(html.indexOf('/* Final Android/mobile scroll root:'));
+assert.ok(scrollRoot.includes('html {'));
+assert.ok(scrollRoot.includes('overflow-y:auto !important;'));
+assert.ok(scrollRoot.includes('body {'));
+assert.ok(scrollRoot.includes('overflow:visible !important;'));
+assert.ok(scrollRoot.includes('position:relative !important;'));
+assert.ok(!/position:fixed !important/.test(scrollRoot));
+assert.ok(html.includes('<script type="module" id="zenitDeferredWalletBridge">'));
+assert.ok(html.includes("import('/src/wallet-bridge.ts')"));
+assert.ok(html.includes("window.requestIdleCallback(bootWalletBridge, { timeout: 1400 })"));
