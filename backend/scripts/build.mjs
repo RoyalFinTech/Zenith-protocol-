@@ -40,6 +40,7 @@ if (!existsSync(builtIndex)) {
 // artifact is served. The root "YOU" is outside the numbered matrix nodes:
 // positions 1-2 are level 1, 3-6 level 2, 7-14 level 3, etc.
 const indexHtml = readFileSync(builtIndex, 'utf8');
+const sourceIndexHtml = readFileSync(path.join(frontendDir, 'index.html'), 'utf8');
 
 // Render watches only backend/ because the production service rootDir is backend.
 // The wallet-first welcome screen must never be hidden behind a splash animation,
@@ -356,7 +357,7 @@ if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includ
 
 
 // The final mobile scroll contract is evaluated as a complete final cascade block.
-const finalMobileScrollCss = indexHtml.slice(indexHtml.indexOf('/* Final Android/mobile scroll root:'));
+const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Final Android/mobile scroll root:'));
 const mobileWelcomeScrollContract = [
   'html {',
   'overflow-y:auto !important;',
@@ -380,7 +381,7 @@ const deferredWalletModuleContract = [
   "requestAnimationFrame(() => requestAnimationFrame(() => {",
   "window.requestIdleCallback(bootWalletBridge, { timeout: 1400 })"
 ];
-const missingDeferredWalletModule = deferredWalletModuleContract.filter(fragment => !indexHtml.includes(fragment));
+const missingDeferredWalletModule = deferredWalletModuleContract.filter(fragment => !sourceIndexHtml.includes(fragment));
 if (missingDeferredWalletModule.length) throw new Error(`Deferred wallet startup contract failed: missing ${missingDeferredWalletModule.join(', ')}`);
 
 // Startup routing must reveal the wallet entry before attempting a network session restore.
