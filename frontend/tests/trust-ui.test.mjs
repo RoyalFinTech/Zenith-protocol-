@@ -316,7 +316,7 @@ assert.match(html, /function renderSecurity\(\)/);
 assert.match(html, /Verify before recording/);
 assert.match(html, /Wallets prove ownership/);
 assert.match(html, /Build toward open verification/);
-assert.match(html, /Smart-contract development/);
+assert.match(html, /SMART-CONTRACT DEVELOPMENT/i);
 assert.match(html, /progressive decentralization/);
 assert.match(html, /security-principle-icon/);
 assert.match(html, /aria-label="Verified transaction"/);
