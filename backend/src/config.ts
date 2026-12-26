@@ -20,6 +20,10 @@ const appOrigin = required('APP_ORIGIN', 'http://localhost:5173');
 const apiPublicUrl = required('API_PUBLIC_URL', appOrigin);
 const jwtSecret = required('JWT_SECRET');
 const emailProvider = (process.env.EMAIL_PROVIDER ?? 'resend').trim().toLowerCase();
+const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
+const telegramBotUsername = (process.env.TELEGRAM_BOT_USERNAME ?? '').trim().replace(/^@/, '');
+const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? '';
+if (telegramWebhookSecret && !/^[A-Za-z0-9_-]{32,256}$/.test(telegramWebhookSecret)) throw new Error('TELEGRAM_WEBHOOK_SECRET must be 32–256 URL-safe characters');
 
 if (emailProvider !== 'resend' && emailProvider !== 'mailersend') {
   throw new Error('EMAIL_PROVIDER must be either resend or mailersend');
@@ -86,6 +90,10 @@ export const env = {
   vapidPublicKey,
   vapidPrivateKey,
   pushEnabled: Boolean(vapidSubject && vapidPublicKey && vapidPrivateKey),
+  telegramBotToken,
+  telegramBotUsername,
+  telegramWebhookSecret,
+  telegramEnabled: Boolean(telegramBotToken && telegramBotUsername && telegramWebhookSecret),
   emailProvider: emailProvider as 'resend' | 'mailersend',
   mailersendTransport: mailersendTransport as 'api' | 'smtp',
   resendApiKey: process.env.RESEND_API_KEY ?? '',
