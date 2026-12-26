@@ -23,6 +23,11 @@ describe('admin portal static application', () => {
     expect(html).toContain('/users/');
     expect(html).toContain('Daily accrued platform revenue');
     expect(html).toContain('/chain-health');
+    expect(html).toContain('On-chain transaction lookup');
+    expect(html).toContain('/chain-transaction/');
+    expect(adminRouteSource).toContain("router.get('/chain-transaction/:hash'");
+    expect(adminRouteSource).toContain('getTransactionReceipt');
+    expect(adminRouteSource).toContain("mode:'read-only'");
     expect(html).toContain('In-app alerts & operations');
     expect(html).toContain('/alerts?limit=150');
     expect(html).toContain('Acknowledge');
