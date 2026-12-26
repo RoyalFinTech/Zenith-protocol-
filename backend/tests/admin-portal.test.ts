@@ -23,6 +23,12 @@ describe('admin portal static application', () => {
     expect(html).toContain('/users/');
     expect(html).toContain('Daily accrued platform revenue');
     expect(html).toContain('/chain-health');
+    expect(html).toContain('data-tab="transactions"');
+    expect(html).toContain('/transactions?limit=500');
+    expect(adminRouteSource).toContain("router.get('/transactions'");
+    expect(adminRouteSource).toContain('from ledger_transactions lt join app_users');
+    expect(adminRouteSource).toContain('from package_purchases pp join app_users');
+    expect(adminRouteSource).toContain('from withdrawal_requests w join app_users');
     expect(html).toContain('On-chain transaction lookup');
     expect(html).toContain('/chain-transaction/');
     expect(adminRouteSource).toContain("router.get('/chain-transaction/:hash'");
