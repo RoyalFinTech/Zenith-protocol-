@@ -250,6 +250,31 @@ router.get('/chain-transaction/:hash',async(req,res,next)=>{try{
  if(transaction.blockHash){try{block=await client.getBlock({blockHash:transaction.blockHash})}catch(error){if(!isNotFound(error))throw new HttpError(502,'The BNB Smart Chain RPC could not retrieve the transaction block')}}
  res.json({mode:'read-only',chainId,transaction:{hash:transaction.hash,from:transaction.from,to:transaction.to,nonce:transaction.nonce,valueWei:transaction.value.toString(),gas:transaction.gas.toString(),gasPriceWei:transaction.gasPrice?.toString()??null,input:transaction.input,blockNumber:transaction.blockNumber?.toString()??null,blockHash:transaction.blockHash,transactionIndex:transaction.transactionIndex,blockTimestamp:block?Number(block.timestamp):null},receipt:receipt?{status:receipt.status,gasUsed:receipt.gasUsed.toString(),effectiveGasPrice:receipt.effectiveGasPrice.toString(),transactionIndex:receipt.transactionIndex,logsCount:receipt.logs.length}:null,explorerUrl:'https://bscscan.com/tx/'+transaction.hash});
 }catch(e){next(e)}});
+router.get('/chain-address/:address/history',async(req,res,next)=>{try{
+ const address=String(req.params.address??'').trim();
+ if(!/^0x[a-fA-F0-9]{40}$/.test(address)) throw new HttpError(400,'Enter a valid 20-byte BNB Smart Chain wallet address');
+ if(!env.bscScanApiKey) throw new HttpError(503,'Address history is not configured yet. Add BSC_SCAN_API_KEY to the backend environment; transaction-hash lookup remains available.');
+ const page=Number(req.query.page??1),limit=parseLimit(req.query.limit,25,100);
+ if(!Number.isInteger(page)||page<1||page>10000) throw new HttpError(400,'Page must be a whole number between 1 and 10,000');
+ const fetchAccountHistory=async(action:string)=>{
+   const url=new URL('https://api.etherscan.io/v2/api');
+   for(const [key,value] of Object.entries({chainid:'56',module:'account',action,address,startblock:'0',endblock:'99999999',page:String(page),offset:String(limit),sort:'desc',apikey:env.bscScanApiKey})) url.searchParams.set(key,value);
+   let response:Response;
+   try{response=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(12000)})}catch{throw new HttpError(502,'The BNB indexed explorer could not be reached');}
+   if(!response.ok) throw new HttpError(response.status===429?429:502,'The BNB indexed explorer request failed');
+   const payload=await response.json() as {status?:string;message?:string;result?:unknown};
+   if(payload.status==='0'){
+     const message=String(payload.result??payload.message??'');
+     if(/no transactions found/i.test(message)) return [];
+     if(/rate limit|too many requests/i.test(message)) throw new HttpError(429,'The BNB indexed explorer rate limit was reached. Wait briefly and try again.');
+     throw new HttpError(502,'The BNB indexed explorer rejected the history request');
+   }
+   if(!Array.isArray(payload.result)) throw new HttpError(502,'The BNB indexed explorer returned an unexpected response');
+   return payload.result;
+ };
+ const [normal,internal,tokenTransfers]=await Promise.all([fetchAccountHistory('txlist'),fetchAccountHistory('txlistinternal'),fetchAccountHistory('tokentx')]);
+ res.json({mode:'read-only-indexed-address-history',source:'Etherscan API V2 / BscScan',chainId:56,address,page,limit,maxIndexedRecordsPerCategory:10000,normal,internal,tokenTransfers,explorerUrl:'https://bscscan.com/address/'+address});
+}catch(e){next(e)}});
 router.get('/chain-health',async(_req,res)=>{
  const checkedAt=new Date().toISOString(),started=Date.now();
  try{
