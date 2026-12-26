@@ -430,20 +430,37 @@ router.get('/support-messages',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 
 router.patch('/support-messages/:messageId',async(req,res,next)=>{const client=await pool.connect();try{
-  if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'Support inbox access denied');
   const id=String(req.params.messageId),status=String(req.body?.status??'').trim().toLowerCase();
   const note=String(req.body?.adminNote??'').trim();
   if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid message ID');
   if(!['open','in_progress','resolved','closed'].includes(status)) throw new HttpError(400,'Choose a valid message status');
   if(note.length>2000) throw new HttpError(400,'Admin note must be 2,000 characters or fewer');
+  await client.query('begin');
   const r=await client.query(`update member_support_messages set status=$2,admin_note=$3,
     responded_at=case when $2 in ('resolved','closed') then coalesce(responded_at,now()) else responded_at end,
     updated_at=now() where id=$1 returning id,status,admin_note,updated_at,responded_at`,[id,status,note||null]);
   if(!r.rowCount) throw new HttpError(404,'Member message not found');
   await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
     values($1,'member_message.updated',$2::jsonb)`,[req.admin!.id,JSON.stringify({message_id:id,status})]);
+  await client.query('commit');
   res.json({message:r.rows[0]});
-}catch(e){next(e)}finally{client.release()}});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
+
+router.post('/support-messages/:messageId/reply',async(req,res,next)=>{const client=await pool.connect();try{
+  const id=String(req.params.messageId),message=String(req.body?.message??'').trim();
+  if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid message ID');
+  if(message.length<3||message.length>3000) throw new HttpError(400,'Reply must be 3 to 3,000 characters');
+  await client.query('begin');
+  const support=(await client.query(`select id,user_id,subject from member_support_messages where id=$1 for update`,[id])).rows[0];
+  if(!support) throw new HttpError(404,'Member message not found');
+  const title='Reply from Zenith Protocol support';
+  const r=await client.query(`insert into notifications(user_id,title,message) values($1,$2,$3) returning id,title,message,created_at`,[support.user_id,title,message]);
+  await client.query(`update member_support_messages set status='in_progress',responded_at=now(),updated_at=now() where id=$1`,[id]);
+  await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata) values($1,'member_message.replied',$2::jsonb)`,[req.admin!.id,JSON.stringify({message_id:id,notification_id:r.rows[0].id,user_id:support.user_id})]);
+  await client.query('commit');
+  void sendUserPushNotification(support.user_id,title,message,r.rows[0].id).catch(()=>{});
+  res.status(201).json({notification:r.rows[0]});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 
 
