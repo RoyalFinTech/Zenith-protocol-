@@ -308,3 +308,23 @@ assert.ok(!html.includes('zenitFrozenRegistrationGuard'), 'Registration freeze g
 assert.ok(html.includes('<script type="module" id="zenitDeferredWalletBridge">'));
 assert.ok(html.includes("import('/src/wallet-bridge.ts')"));
 assert.ok(html.includes("window.requestIdleCallback(bootWalletBridge, { timeout: 1400 })"));
+
+
+// Security trust-centre copy must be positive, evidence-led and use visible SVG artwork.
+assert.match(html, /Security & protocol transparency/);
+assert.match(html, /function renderSecurity\(\)/);
+assert.match(html, /Verify before recording/);
+assert.match(html, /Wallets prove ownership/);
+assert.match(html, /Build toward open verification/);
+assert.match(html, /Smart-contract development/);
+assert.match(html, /progressive decentralization/);
+assert.match(html, /security-principle-icon/);
+assert.match(html, /aria-label="Verified transaction"/);
+assert.match(html, /aria-label="Wallet ownership"/);
+assert.match(html, /aria-label="Smart contract development"/);
+assert.match(html, /dash-smart-contract-card/);
+assert.match(html, /A stronger protocol, built on verifiable foundations/);
+assert.doesNotMatch(html, /Never fabricate deployment/);
+assert.doesNotMatch(html, /Contract address and audit status remain unset/);
+assert.doesNotMatch(html, /Audit status<\/div><h2[^>]*>PENDING/);
+assert.doesNotMatch(html, /ZENIT smart contract<\/span><strong>Not deployed \/ not claimed/);
