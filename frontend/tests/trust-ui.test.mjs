@@ -12,6 +12,16 @@ assert.match(whatsappSvg, /<path fill="#ffffff" d="/);
 assert.match(whatsappSvg, /<title>WhatsApp<\/title>/);
 
 assert.match(html, /function formatWalletAddress\(address\)/);
+assert.match(html, /href="https:\/\/wa\.me\/220874071510"/);
+assert.match(html, /\+220 874071510/);
+assert.match(html, /href="mailto:zenithprotocolwallet@gmail\.com"/);
+assert.match(html, /zenithprotocolwallet@gmail\.com/);
+assert.doesNotMatch(html, /royalfintechcompany@gmail\.com/);
+assert.match(html, /document\.documentElement\.style\.colorScheme=light\?'light':'dark'/);
+assert.match(html, /prefers-color-scheme: light/);
+assert.match(dashboardCss, /System-wide accessible light theme/);
+assert.match(dashboardCss, /html\.theme-light #appShell :is\(p,small,label/);
+assert.match(dashboardCss, /\.support-contact-link/);
 assert.match(html, /data-action="copy"/);
 assert.match(html, /Copy full wallet address/);
 assert.doesNotMatch(html, /wallet-address-value" title="\$\{esc\(appState\.wallet\.address\)\}">\$\{esc\(appState\.wallet\.address\)\}/);
