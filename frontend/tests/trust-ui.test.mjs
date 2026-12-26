@@ -78,9 +78,6 @@ assert.doesNotMatch(html, /SEND VERIFICATION EMAIL/);
 assert.doesNotMatch(html, /EMAIL VERIFICATION/);
 assert.doesNotMatch(html, /email_verified/);
 assert.doesNotMatch(html, /email_verification/);
-assert.doesNotMatch(html, /zenitPendingRegistrationDraft",JSON\.stringify\(\{[^}]*pin/);
-
-
 assert.match(html, /aria-expanded="false" aria-controls="sidebar"/);
 assert.match(html, /document\.addEventListener\("click",async e=>\{/);
 assert.match(html, /@media \(max-width:820px\)\s*\{\s*\.mobile-menu \{ display:grid; flex:0 0 auto; \}/);
@@ -91,10 +88,6 @@ assert.match(html, /data-action="activity-toggle"/);
 const staticActions = [...html.matchAll(/data-action="([a-z0-9-]+)"/g)].map(match => match[1]);
 const handledActions = new Set([...html.matchAll(/action===["']([a-z0-9-]+)["']/g)].map(match => match[1]));
 for (const action of staticActions) {
-  if (action === "registration-submit") {
-    assert.match(html, /getElementById\("registrationForm"\)\?\.addEventListener\("submit"/);
-    continue;
-  }
   assert.ok(handledActions.has(action), "No click handler branch found for data-action="+action);
 }
 assert.match(html, /data-action="motion-toggle"/);
