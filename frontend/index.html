@@ -1013,17 +1013,28 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       }
     }
 
-    /* Final mobile welcome fix: use document scrolling, not a fixed nested scroller.
-       Android Chrome can otherwise trap touch gestures inside a 100dvh grid track. */
-    html, body {
+    /* Final Android/mobile scroll root: only the document scrolls vertically. */
+    html {
       min-height:100%;
       overflow-x:hidden !important;
       overflow-y:auto !important;
       overscroll-behavior-y:auto !important;
+      scroll-behavior:auto !important;
+    }
+    body {
+      min-height:100%;
+      height:auto !important;
+      overflow:visible !important;
+      overscroll-behavior-y:auto !important;
+      touch-action:pan-y !important;
     }
     #onboarding {
       position:relative !important;
       inset:auto !important;
+      display:grid !important;
+      grid-template-columns:minmax(0,1fr) !important;
+      grid-template-rows:auto auto !important;
+      align-content:start !important;
       width:100% !important;
       height:auto !important;
       min-height:100svh !important;
@@ -1031,21 +1042,19 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       overflow:visible !important;
       overscroll-behavior:initial !important;
       touch-action:pan-y !important;
-      grid-template-rows:auto auto !important;
-      align-content:start !important;
     }
     #onboarding.hidden-screen { display:none !important; }
     #onboarding .onboard-art {
       position:relative !important;
       width:100% !important;
       height:auto !important;
-      min-height:clamp(220px,42svh,360px) !important;
+      min-height:clamp(220px,38svh,340px) !important;
       max-height:none !important;
       overflow:hidden !important;
     }
     #onboarding .onboard-human-scene {
       width:100% !important;
-      height:clamp(220px,42svh,360px) !important;
+      height:clamp(220px,38svh,340px) !important;
       min-height:0 !important;
       max-height:none !important;
     }
@@ -1055,16 +1064,13 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       min-height:0 !important;
       max-height:none !important;
       overflow:visible !important;
-      overflow-y:visible !important;
       touch-action:pan-y !important;
-      overscroll-behavior:initial !important;
-      padding:24px 18px calc(58px + env(safe-area-inset-bottom,0px)) !important;
+      padding:24px 18px calc(64px + env(safe-area-inset-bottom,0px)) !important;
     }
     #onboarding .onboard-actions {
       display:grid !important;
       grid-template-columns:minmax(0,1fr) !important;
       margin:22px 0 18px !important;
-      scroll-margin-bottom:40px !important;
     }
     #onboarding .onboard-actions .btn {
       width:100% !important;
@@ -1072,14 +1078,8 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
       touch-action:manipulation !important;
     }
     #onboarding .welcome-footer {
-      margin-bottom:calc(18px + env(safe-area-inset-bottom,0px)) !important;
+      margin:24px 0 calc(24px + env(safe-area-inset-bottom,0px)) !important;
     }
-    @media(min-width:821px) {
-      #onboarding { min-height:100svh !important; }
-      #onboarding .onboard-art { min-height:100svh !important; }
-      #onboarding .onboard-human-scene { height:min(82svh,760px) !important; }
-    }
-
   </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
@@ -1421,7 +1421,31 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
 
-<script type="module" src="/src/wallet-bridge.ts"></script>
+<script type="module" id="zenitDeferredWalletBridge">
+  // Let the welcome page paint and become scroll-responsive before loading the
+  // large wallet/AppKit dependency graph. The module is still prewarmed shortly
+  // after first paint so the eventual button tap retains user activation.
+  const bootWalletBridge = () => {
+    import('/src/wallet-bridge.ts').catch(error => {
+      window.__zenitWalletInitError = error instanceof Error ? error.message : String(error);
+      window.zenitToast?.('Wallet setup unavailable', window.__zenitWalletInitError, 'error');
+    });
+  };
+  const scheduleWalletBridge = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(bootWalletBridge, { timeout: 1400 });
+      } else {
+        window.setTimeout(bootWalletBridge, 500);
+      }
+    }));
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', scheduleWalletBridge, { once: true });
+  } else {
+    scheduleWalletBridge();
+  }
+</script>
   <script>
     window.__ZENIT_API_BASE__ = "%VITE_API_BASE_URL%".replace(/\/api\/?$/i,"").replace(/\/+$/,"");
     "use strict";
