@@ -189,8 +189,8 @@ if (!transactionRouteSource.includes('PIN_SETUP_REQUIRED') || !transactionRouteS
 if (!meRouteSource.includes('full_name') || !meRouteSource.includes('coalesce(nullif($1,\'\'),username)')) {
   throw new Error('Optional member profile contract failed: profile fields must remain optional');
 }
-if (!indexHtml.includes('id="onboarding"') || !indexHtml.includes('id="registrationScreen"')) {
-  throw new Error('Frozen legacy screens must remain in the frontend bundle for reversible compatibility');
+if (!indexHtml.includes('id="onboarding"') || indexHtml.includes('id="registrationScreen"')) {
+  throw new Error('Wallet-first welcome must ship without the retired registration page');
 }
 const authenticatedStartupGuardContract = [
   'window.addEventListener("zenit:authenticated", () => {',
@@ -204,40 +204,7 @@ for (const fragment of authenticatedStartupGuardContract) {
   }
 }
 
-// The Render service's rootDir is backend, but this build intentionally bundles the
-// sibling frontend directory. Guard that the registration WhatsApp country picker
-// contract is present before publishing the bundled HTML; otherwise a stale or
-// partially updated selector can ship as a one-option Pakistan fallback.
-const countryDataStart = indexHtml.indexOf('const WHATSAPP_COUNTRIES = [');
-const countryDataEnd = indexHtml.indexOf('].map(([iso,name,dial])=>', countryDataStart);
-const countryCount = countryDataStart >= 0 && countryDataEnd > countryDataStart
-  ? (indexHtml.slice(countryDataStart, countryDataEnd).match(/\["[A-Z]{2}"/g) ?? []).length
-  : 0;
-const pickerFunctionIndex = indexHtml.indexOf('function bindWhatsAppPicker(');
-const registrationBindingIndex = indexHtml.indexOf('bindWhatsAppPicker("#registrationWhatsappCountry"');
-
-const registrationSelectStart = indexHtml.indexOf('<select id="registrationWhatsappCountry"');
-const registrationSelectEnd = indexHtml.indexOf('</select>', registrationSelectStart);
-const registrationSelectHtml = registrationSelectStart >= 0 && registrationSelectEnd > registrationSelectStart
-  ? indexHtml.slice(registrationSelectStart, registrationSelectEnd)
-  : '';
-const staticOptionCount = (registrationSelectHtml.match(/<option value="[A-Z]{2}" data-dial="\d+"/g) ?? []).length;
-if (countryCount < 200) {
-  throw new Error(`Frontend country picker contract failed: expected at least 200 countries, found ${countryCount}`);
-}
-if (staticOptionCount < 200) {
-  throw new Error(`Frontend country picker contract failed: expected at least 200 static registration options, found ${staticOptionCount}`);
-}
-if (!indexHtml.includes('id="whatsappPickerFallback"') || !indexHtml.includes('class="whatsapp-glyph"') || !indexHtml.includes('<path fill="currentColor" d="')) {
-  throw new Error('Frontend country picker contract failed: resilient inline picker or WhatsApp glyph is missing');
-}
-if (pickerFunctionIndex < 0 || registrationBindingIndex <= pickerFunctionIndex) {
-  throw new Error('Frontend country picker contract failed: registration binding must follow picker initialization helpers');
-}
-if (!indexHtml.includes('function countryFlagUrl(iso)') || !indexHtml.includes('https://flagcdn.com/w40/pk.png')) {
-  throw new Error('Frontend country picker contract failed: image-based country flag rendering is missing');
-}
-
+// Registration-only country picker is retired with the registration screen.
 const serverSource = readFileSync(path.join(backendDir, 'src', 'server.ts'), 'utf8');
 if (!serverSource.includes("Cache-Control','no-store, no-cache, must-revalidate'") || !serverSource.includes("req.path==='/sw.js'")) {
   throw new Error('Frontend cache contract failed: HTML shell and service-worker script must not be cached between releases');
@@ -356,22 +323,25 @@ if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includ
 }
 
 
-// The final mobile scroll contract is evaluated as a complete final cascade block.
-const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Final Android/mobile scroll root:'));
+// The welcome screen uses one bounded native touch scroller, restored from the
+// original wallet-first implementation. The retired registration page is absent.
+const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Wallet welcome uses the original dedicated mobile scroll surface.'));
 const mobileWelcomeScrollContract = [
-  'html {',
-  'overflow-y:auto !important;',
-  'body {',
-  'overflow:visible !important;',
+  'html, body {',
+  'overflow:hidden !important;',
   '#onboarding {',
-  'position:relative !important;',
-  'height:auto !important;',
-  'overflow:visible !important;',
-  '#onboarding.hidden-screen { display:none !important; }'
+  'position:fixed !important;',
+  'height:100dvh !important;',
+  'overflow-y:auto !important;',
+  '-webkit-overflow-scrolling:touch !important;',
+  'touch-action:pan-y !important;'
 ];
 const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !finalMobileScrollCss.includes(fragment));
-if (missingMobileWelcomeScroll.length || /position:fixed !important/.test(finalMobileScrollCss)) {
-  throw new Error(`Mobile document-scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+if (missingMobileWelcomeScroll.length) {
+  throw new Error(`Mobile touch-scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+}
+if (sourceIndexHtml.includes('id="registrationScreen"') || sourceIndexHtml.includes('zenitFrozenRegistrationGuard')) {
+  throw new Error('Retired registration page/guard must not ship in wallet-only member access');
 }
 
 // The heavy wallet/AppKit module must not block the first welcome-page paint.

@@ -16,43 +16,7 @@ assert.match(html, /data-action="copy"/);
 assert.match(html, /Copy full wallet address/);
 assert.doesNotMatch(html, /wallet-address-value" title="\$\{esc\(appState\.wallet\.address\)\}">\$\{esc\(appState\.wallet\.address\)\}/);
 
-assert.match(html, /class="username-input-prefix"[^>]*>@<\/span>/);
-assert.match(html, /registrationUsername/);
-assert.match(html, /registrationEmail/);
-assert.match(html, /registrationWhatsapp/);
-assert.match(html, /id="registrationWhatsappCountry"/);
-
-const registrationSelectStart = html.indexOf('<select id="registrationWhatsappCountry"');
-const registrationSelectEnd = html.indexOf('</select>', registrationSelectStart);
-const registrationSelect = registrationSelectStart >= 0 && registrationSelectEnd > registrationSelectStart
-  ? html.slice(registrationSelectStart, registrationSelectEnd)
-  : "";
-const staticCountryOptions = [...registrationSelect.matchAll(/<option value="[A-Z]{2}" data-dial="\d+"(?: selected)?>([^<]+)<\/option>/g)];
-assert.ok(staticCountryOptions.length >= 200, "Registration picker must render a broad country list before runtime initialization");
-assert.match(registrationSelect, /<option value="PK" data-dial="92" selected>Pakistan \(\+92\)<\/option>/);
-assert.match(html, /select\.addEventListener\("change", sync\)/);
-assert.match(html, /Pakistan \(\+92\)/);
-assert.match(html, /placeholder="3XX XXXXXXX"/);
-assert.doesNotMatch(html, /placeholder="\+220/);
-assert.match(html, /function whatsappCountryOptions\(selected="PK"\)/);
-const whatsappOptionsLine = html.slice(html.indexOf("function whatsappCountryOptions"), html.indexOf("function setWhatsAppPicker"));
-assert.ok(whatsappOptionsLine.includes('return WHATSAPP_COUNTRIES.map(c=>`<option value="${c.iso}" data-dial="${c.dial}"${c.iso===selected?" selected":""}>${c.name} (+${c.dial})</option>`).join("");'), "Country options must be emitted as valid HTML with correct selected attributes");
-assert.doesNotMatch(whatsappOptionsLine, /selected\?"selected":""\)\+['"]>/, "Country option selected attribute must be emitted as valid HTML");
-assert.match(html, /function countryFlagUrl\(iso\)/);
-assert.match(html, /https:\/\/flagcdn\.com\/w40\/pk\.png/);
-const countryBlockStart = html.indexOf("const WHATSAPP_COUNTRIES = [");
-const countryBlockEnd = html.indexOf("].map(([iso,name,dial])=>", countryBlockStart);
-const countryBlock = countryBlockStart >= 0 && countryBlockEnd > countryBlockStart ? html.slice(countryBlockStart, countryBlockEnd) : "";
-assert.ok((countryBlock.match(/\["[A-Z]{2}"/g) ?? []).length >= 200, "WhatsApp country picker must retain a broad country list");
-assert.match(html, /function bindWhatsAppPicker\(/);
-assert.match(html, /registrationWhatsappUpdates/);
-assert.match(html, /WhatsApp number <em class="muted">\(optional\)<\/em>/);
-assert.doesNotMatch(html, /showRegistrationWhatsAppReminder|registrationWhatsappReminderShown/);
-assert.doesNotMatch(html, /Continue without WhatsApp|An unregistered number cannot be used to reset your PIN/);
-assert.match(html, /class="whatsapp-glyph"/);
-assert.match(html, /<path fill="currentColor" d="/);
-assert.match(html, /id="whatsappPickerFallback"/);
-assert.match(html, /replace\(\/\[\^a-z0-9_\]\/g,""\)/);
+assert.doesNotMatch(html, /id="registrationScreen"/, "The legacy registration page must not be shipped");
 
 assert.match(html, /\/api\/packages\/catalog/);
 assert.match(html, /Backend package catalog/);
@@ -308,14 +272,18 @@ assert.ok(html.slice(immediateRoute, referralMarkup).includes('welcome?.classLis
 assert.ok(html.slice(immediateRoute, referralMarkup).includes('window.__zenitImmediateWalletRouteReady = true'));
 
 
-// Mobile entry must scroll at the document root and wallet AppKit loads after first paint.
-const scrollRoot = html.slice(html.indexOf('/* Final Android/mobile scroll root:'));
-assert.ok(scrollRoot.includes('html {'));
+// Mobile welcome restores the known-good dedicated touch scroller (PR #108 baseline).
+const scrollRoot = html.slice(html.indexOf('/* Wallet welcome uses the original dedicated mobile scroll surface.'));
+assert.ok(scrollRoot.includes('html, body {'));
+assert.ok(scrollRoot.includes('overflow:hidden !important;'));
+assert.ok(scrollRoot.includes('#onboarding {'));
+assert.ok(scrollRoot.includes('position:fixed !important;'));
+assert.ok(scrollRoot.includes('height:100dvh !important;'));
 assert.ok(scrollRoot.includes('overflow-y:auto !important;'));
-assert.ok(scrollRoot.includes('body {'));
-assert.ok(scrollRoot.includes('overflow:visible !important;'));
-assert.ok(scrollRoot.includes('position:relative !important;'));
-assert.ok(!/position:fixed !important/.test(scrollRoot));
+assert.ok(scrollRoot.includes('-webkit-overflow-scrolling:touch !important;'));
+assert.ok(scrollRoot.includes('touch-action:pan-y !important;'));
+assert.ok(!html.includes('id="registrationScreen"'), 'Retired registration page must not ship');
+assert.ok(!html.includes('zenitFrozenRegistrationGuard'), 'Registration freeze guard must be removed with its page');
 assert.ok(html.includes('<script type="module" id="zenitDeferredWalletBridge">'));
 assert.ok(html.includes("import('/src/wallet-bridge.ts')"));
 assert.ok(html.includes("window.requestIdleCallback(bootWalletBridge, { timeout: 1400 })"));
