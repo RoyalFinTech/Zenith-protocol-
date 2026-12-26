@@ -385,6 +385,17 @@ const deferredWalletModuleContract = [
 const missingDeferredWalletModule = deferredWalletModuleContract.filter(fragment => !sourceIndexHtml.includes(fragment));
 if (missingDeferredWalletModule.length) throw new Error(`Deferred wallet startup contract failed: missing ${missingDeferredWalletModule.join(', ')}`);
 
+const systemThemeAndSupportContract = [
+  "document.documentElement.style.colorScheme=light?'light':'dark'",
+  "prefers-color-scheme: light",
+  'System-wide accessible light theme',
+  'https://wa.me/220874071510',
+  'mailto:zenithprotocolwallet@gmail.com',
+  '+220 874071510'
+];
+const missingSystemThemeAndSupport = systemThemeAndSupportContract.filter(fragment => !indexHtml.includes(fragment) && !dashboardCssSource.includes(fragment));
+if (missingSystemThemeAndSupport.length) throw new Error(`Theme/support production contract failed: missing ${missingSystemThemeAndSupport.join(', ')}`);
+
 // Startup routing must reveal the wallet entry before attempting a network session restore.
 const nonBlockingWalletRouteContract = [
   'const showWalletWelcome=()=>{',
