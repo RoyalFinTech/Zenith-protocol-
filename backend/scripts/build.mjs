@@ -311,6 +311,23 @@ if (missingWalletSignatureApproval.length > 0) {
 }
 
 
+const memberCardContract = [
+  'function dashHeroVisual(){',
+  'ZENIT MEMBER CARD',
+  'COMING SOON',
+  'CONNECTED WALLET',
+  'appState.wallet.address',
+  'zenit-card-reflect',
+  'WALLET NOT CONNECTED'
+];
+const missingMemberCardContract = memberCardContract.filter(fragment => !indexHtml.includes(fragment));
+if (missingMemberCardContract.length > 0) {
+  throw new Error('Responsive member card contract failed: missing ' + missingMemberCardContract.join(', '));
+}
+if (indexHtml.includes('dash-coin-stack') || indexHtml.includes('dash-coin</div>')) {
+  throw new Error('Dashboard member card contract failed: retired Z coin illustration must not ship');
+}
+
 const dashboardExperienceContract = [
   'Where does your package payment go?',
   'Sponsor referral',
