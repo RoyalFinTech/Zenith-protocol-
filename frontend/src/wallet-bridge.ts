@@ -275,40 +275,18 @@ async function authenticate(address: `0x${string}`) {
   window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Approve the ZENIT ownership request in the wallet you connected…' } }));
   window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Signature request sent. APPROVE IN YOUR CONNECTED WALLET. If you connected this desktop by scanning a QR code, open the wallet app you scanned with on your phone (for example, MetaMask, Trust Wallet, or another supported wallet) and approve the ZENIT ownership request there. If you are using this site on your phone, switch to the wallet app or wallet browser you connected with and approve the request. A push notification is not guaranteed, so open the wallet manually. Keep this page open; approval can take up to 90 seconds.' } }));
   const signature = await withTimeout(signMessage(adapter.wagmiConfig, { message }), 90000, 'No wallet signature was received within 90 seconds. Open the wallet you connected with (for example, MetaMask, Trust Wallet, or another supported wallet) and check for the pending ZENIT request. For desktop QR connections, check the phone wallet app; for phone-browser connections, switch to the connected wallet app or wallet browser. Do not rely on a push notification. If no request appears, cancel any pending wallet request, return to the ZENIT welcome page and press CONNECT WALLET to retry.');
-  let authMode = localStorage.getItem('zenitAuthMode') || 'existing';
-  let walletHandoffToken = '';
-  if (authMode === 'onboarding') {
-    const issuedAt = Number(localStorage.getItem('zenitWalletHandoffIssuedAt') || 0);
-    const age = Date.now() - issuedAt;
-    const storedHandoff = localStorage.getItem('zenitWalletHandoffToken') || '';
-    if (storedHandoff && issuedAt > 0 && age >= 0 && age < 10 * 60 * 1000) {
-      walletHandoffToken = storedHandoff;
-    } else {
-      localStorage.removeItem('zenitWalletHandoffToken');
-      localStorage.removeItem('zenitWalletHandoffIssuedAt');
-      localStorage.removeItem('zenitPendingRegistrationDraft');
-      localStorage.removeItem('zenitPendingRegistrationEmail');
-      localStorage.setItem('zenitAuthMode', 'existing');
-      authMode = 'existing';
-    }
-  }
-
   window.dispatchEvent(new CustomEvent('zenit:wallet-auth-progress', { detail: { message: 'Wallet signature received. Verifying ownership with ZENIT…' } }));
   const verifyR = await withTimeout(fetch(`${base}/api/auth/verify`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ address, nonce, signature, walletHandoffToken: walletHandoffToken || undefined, referralCode: localStorage.getItem('zenitPendingReferral') || undefined })
+    body: JSON.stringify({ address, nonce, signature, referralCode: localStorage.getItem('zenitPendingReferral') || undefined })
   }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
   const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
   if (!verifyR.ok || !data.token) throw new Error(data.error || 'Wallet authentication failed');
 
   authToken = data.token;
   localStorage.setItem('zenitToken', authToken);
-  localStorage.removeItem('zenitWalletHandoffToken');
-  localStorage.removeItem('zenitWalletHandoffIssuedAt');
-  localStorage.removeItem('zenitRegistrationVerified');
   localStorage.removeItem('zenitPendingReferral');
-  localStorage.removeItem('zenitAuthMode');
 
   const bindR = await withTimeout(fetch(`${base}/api/wallets/bind`, {
     method: 'POST',
@@ -381,9 +359,7 @@ async function reconcileAppKitAccount(address: string, timeoutMs = 20000) {
 async function syncCurrentAccount(allowAuthentication = false) {
   if (!adapter) return;
   authToken = localStorage.getItem('zenitToken') || authToken;
-  // Wallet authentication is valid for both new registrations and returning
-  // members. The auth mode decides whether the one-time registration handoff
-  // is attached to the wallet verification request.
+  // Wallet signature authentication is the only account-entry mechanism.
   if (syncInFlight) {
     await syncInFlight;
     // A passive focus/pageshow sync must not swallow an explicit sign-in tap.
