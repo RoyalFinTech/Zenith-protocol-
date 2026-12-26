@@ -69,4 +69,4 @@ export async function requireAdminPortal(req:Request,_res:Response,next:NextFunc
     }
     next();
   }catch(e){next(e instanceof HttpError?e:new HttpError(503,'Admin authentication service temporarily unavailable'))}
-},'transactions.read','notifications.read'
+}
