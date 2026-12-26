@@ -55,6 +55,17 @@ const walletBridgeSource = readFileSync(path.join(frontendDir, 'src', 'wallet-br
 if (/zenitAuthMode|walletHandoffToken|zenitWalletHandoffToken|zenitPendingRegistration/.test(walletBridgeSource)) {
   throw new Error('Wallet-only authentication contract failed: legacy registration handoff remains in the wallet bridge');
 }
+if (/html,\\s*body\\s*\\{[^}]*overflow:\\s*hidden\\s*!important/s.test(sourceIndexHtml) ||
+    !sourceIndexHtml.includes('html.wallet-welcome-active') ||
+    !sourceIndexHtml.includes('classList.add("wallet-welcome-active")') ||
+    !sourceIndexHtml.includes('classList.remove("wallet-welcome-active")')) {
+  throw new Error('Mobile scroll contract failed: document scroll lock must apply only while the wallet welcome screen is active and must be released on authentication');
+}
+if (!walletBridgeSource.includes("import { getAccount, signMessage, writeContract, waitForTransactionReceipt, switchChain } from '@wagmi/core';") ||
+    !walletBridgeSource.includes('async function ensureBscNetwork()') ||
+    !walletBridgeSource.includes('switchChain(adapter.wagmiConfig, { chainId: BSC_CHAIN_ID })')) {
+  throw new Error('BSC wallet recovery contract failed: explicit BNB Smart Chain switching must be available before authentication');
+}
 const dashboardCssSource = readFileSync(path.join(frontendDir, 'src', 'dashboard-experience.css'), 'utf8');
 const authSource = readFileSync(path.join(backendDir, 'src', 'routes', 'auth.ts'), 'utf8');
 const transactionRouteSource = readFileSync(path.join(backendDir, 'src', 'routes', 'transactions.ts'), 'utf8');
