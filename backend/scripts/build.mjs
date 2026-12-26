@@ -40,6 +40,7 @@ if (!existsSync(builtIndex)) {
 // artifact is served. The root "YOU" is outside the numbered matrix nodes:
 // positions 1-2 are level 1, 3-6 level 2, 7-14 level 3, etc.
 const indexHtml = readFileSync(builtIndex, 'utf8');
+const sourceIndexHtml = readFileSync(path.join(frontendDir, 'index.html'), 'utf8');
 
 // Render watches only backend/ because the production service rootDir is backend.
 // The wallet-first welcome screen must never be hidden behind a splash animation,
@@ -355,36 +356,33 @@ if (!indexHtml.includes('wallet-approval-pending') || !dashboardCssSource.includ
 }
 
 
-// Mobile welcome page must not use nested scroll containers; keep the entire
-// wallet-first entry page reachable with a single page-level vertical gesture.
+// The final mobile scroll contract is evaluated as a complete final cascade block.
+const finalMobileScrollCss = sourceIndexHtml.slice(sourceIndexHtml.indexOf('/* Final Android/mobile scroll root:'));
 const mobileWelcomeScrollContract = [
-  '#onboarding {',
-  'grid-template-rows:auto auto !important;',
+  'html {',
+  'overflow-y:auto !important;',
+  'body {',
   'overflow:visible !important;',
-  '#onboarding .onboard-copy {',
-  'overflow-y:visible !important;',
-  'env(safe-area-inset-bottom, 0px)'
+  '#onboarding {',
+  'position:relative !important;',
+  'height:auto !important;',
+  'overflow:visible !important;',
+  '#onboarding.hidden-screen { display:none !important; }'
 ];
-const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingMobileWelcomeScroll.length) {
-  throw new Error(`Mobile wallet welcome scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
+const missingMobileWelcomeScroll = mobileWelcomeScrollContract.filter(fragment => !finalMobileScrollCss.includes(fragment));
+if (missingMobileWelcomeScroll.length || /position:fixed !important/.test(finalMobileScrollCss)) {
+  throw new Error(`Mobile document-scroll contract failed: missing ${missingMobileWelcomeScroll.join(', ')}`);
 }
 
-
-// Mobile welcome scroll contract: one fixed, touch-scrollable onboarding container.
-const mobileWelcomeFixedScrollContract = [
-  '#onboarding {',
-  'position:fixed !important;',
-  'overflow-y:scroll !important;',
-  '-webkit-overflow-scrolling:touch !important;',
-  'grid-template-rows:auto auto !important;',
-  '#onboarding .onboard-copy {',
-  'overflow-y:visible !important;',
-  'env(safe-area-inset-bottom, 0px)'
+// The heavy wallet/AppKit module must not block the first welcome-page paint.
+const deferredWalletModuleContract = [
+  '<script type="module" id="zenitDeferredWalletBridge">',
+  "import('/src/wallet-bridge.ts')",
+  "requestAnimationFrame(() => requestAnimationFrame(() => {",
+  "window.requestIdleCallback(bootWalletBridge, { timeout: 1400 })"
 ];
-const missingMobileWelcomeFixedScroll = mobileWelcomeFixedScrollContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingMobileWelcomeFixedScroll.length) throw new Error(`Mobile welcome scroll contract failed: missing ${missingMobileWelcomeFixedScroll.join(', ')}`);
-
+const missingDeferredWalletModule = deferredWalletModuleContract.filter(fragment => !sourceIndexHtml.includes(fragment));
+if (missingDeferredWalletModule.length) throw new Error(`Deferred wallet startup contract failed: missing ${missingDeferredWalletModule.join(', ')}`);
 
 // Startup routing must reveal the wallet entry before attempting a network session restore.
 const nonBlockingWalletRouteContract = [
@@ -408,19 +406,3 @@ const immediateWalletRouteContract = [
 ];
 const missingImmediateWalletRoute = immediateWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
 if (missingImmediateWalletRoute.length) throw new Error(`Immediate wallet route contract failed: missing ${missingImmediateWalletRoute.join(', ')}`);
-
-
-// Final mobile welcome rules override historical fixed-height/nested scroll declarations.
-const naturalWelcomeScrollContract = [
-  '/* Final mobile welcome fix: use document scrolling, not a fixed nested scroller.',
-  '#onboarding {',
-  'position:relative !important;',
-  'height:auto !important;',
-  'overflow:visible !important;',
-  'html, body',
-  'overflow-y:auto !important;',
-  '#onboarding.hidden-screen { display:none !important; }',
-  'min-height:58px !important;'
-];
-const missingNaturalWelcomeScroll = naturalWelcomeScrollContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingNaturalWelcomeScroll.length) throw new Error(`Natural mobile welcome scroll contract failed: missing ${missingNaturalWelcomeScroll.join(', ')}`);
