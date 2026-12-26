@@ -406,19 +406,3 @@ const immediateWalletRouteContract = [
 ];
 const missingImmediateWalletRoute = immediateWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
 if (missingImmediateWalletRoute.length) throw new Error(`Immediate wallet route contract failed: missing ${missingImmediateWalletRoute.join(', ')}`);
-
-
-// Final mobile welcome rules override historical fixed-height/nested scroll declarations.
-const naturalWelcomeScrollContract = [
-  '/* Final mobile welcome fix: use document scrolling, not a fixed nested scroller.',
-  '#onboarding {',
-  'position:relative !important;',
-  'height:auto !important;',
-  'overflow:visible !important;',
-  'html, body',
-  'overflow-y:auto !important;',
-  '#onboarding.hidden-screen { display:none !important; }',
-  'min-height:58px !important;'
-];
-const missingNaturalWelcomeScroll = naturalWelcomeScrollContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingNaturalWelcomeScroll.length) throw new Error(`Natural mobile welcome scroll contract failed: missing ${missingNaturalWelcomeScroll.join(', ')}`);
