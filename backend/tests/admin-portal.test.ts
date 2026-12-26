@@ -32,6 +32,11 @@ describe('admin portal static application', () => {
     expect(html).toContain('On-chain transaction lookup');
     expect(html).toContain('/chain-transaction/');
     expect(adminRouteSource).toContain("router.get('/chain-transaction/:hash'");
+    expect(adminRouteSource).toContain("router.get('/notifications'");
+    expect(adminRouteSource).toContain("router.post('/notifications'");
+    expect(adminRouteSource).toContain("router.get('/support-messages'");
+    expect(adminRouteSource).toContain("router.post('/support-messages/:messageId/reply'");
+    expect(serverSource).toContain("app.use('/api/public',publicRoutes)");
     expect(adminRouteSource).toContain('getTransactionReceipt');
     expect(adminRouteSource).toContain("mode:'read-only'");
     expect(html).toContain('In-app alerts & operations');
