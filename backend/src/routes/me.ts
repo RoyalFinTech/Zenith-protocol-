@@ -177,7 +177,7 @@ router.post('/telegram/link', async (req,res,next)=>{
   try{
     if(!env.telegramEnabled) throw new HttpError(503,'Telegram companion is not active yet');
     const token=randomBytes(32).toString('base64url'),tokenHash=createHash('sha256').update(token).digest('hex');
-    await query(`delete from telegram_link_tokens where user_id=$1 and consumed_at is null`,[req.auth!.userId]);
+    await query(`delete from telegram_link_tokens where expires_at<=now() or (user_id=$1 and consumed_at is null)`,[req.auth!.userId]);
     const row=(await query(`insert into telegram_link_tokens(token_hash,user_id,expires_at) values($1,$2,now()+interval '10 minutes') returning expires_at`,[tokenHash,req.auth!.userId])).rows[0];
     if(!row) throw new HttpError(500,'Unable to create Telegram pairing link');
     res.status(201).json({deepLink:`https://t.me/${env.telegramBotUsername}?start=${token}`,expiresAt:row.expires_at});
