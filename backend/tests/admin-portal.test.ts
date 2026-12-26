@@ -35,6 +35,13 @@ describe('admin portal static application', () => {
     expect(adminRouteSource).toContain('from package_purchases pp join app_users');
     expect(adminRouteSource).toContain('from withdrawal_requests w join app_users');
     expect(html).toContain('On-chain transaction lookup');
+    expect(html).toContain('Wallet address transaction history');
+    expect(html).toContain('/chain-address/');
+    expect(adminRouteSource).toContain("router.get('/chain-address/:address/history'");
+    expect(adminRouteSource).toContain("fetchAccountHistory('txlist')");
+    expect(adminRouteSource).toContain("fetchAccountHistory('txlistinternal')");
+    expect(adminRouteSource).toContain("fetchAccountHistory('tokentx')");
+    expect(configSource).toContain('BSC_SCAN_API_KEY');
     expect(html).toContain('/chain-transaction/');
     expect(adminRouteSource).toContain("router.get('/chain-transaction/:hash'");
     expect(adminRouteSource).toContain("router.get('/notifications'");
