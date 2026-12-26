@@ -40,8 +40,8 @@ describe('admin portal static application', () => {
   });
 
   it('uses the current wallet session for notification push controls', () => {
-    const enable = notificationPage.match(/async function enablePush\\(\\)\\{([\\s\\S]*?)\\}async function testPush/)?.[1] ?? '';
-    const disable = notificationPage.match(/async function disablePush\\(\\)\\{([\\s\\S]*?)\\}async function telegramApi/)?.[1] ?? '';
+    const enable = notificationPage.match(/async function enablePush\(\)\{([\s\S]*?)\}async function testPush/)?.[1] ?? '';
+    const disable = notificationPage.match(/async function disablePush\(\)\{([\s\S]*?)\}async function telegramApi/)?.[1] ?? '';
     expect(enable).toContain("Authorization:'Bearer '+getToken()");
     expect(disable).toContain("Authorization:'Bearer '+getToken()");
     expect(enable).not.toContain("Authorization:'Bearer '+token");
