@@ -317,3 +317,14 @@ const referralMarkup = html.indexOf('<script id="zenitWelcomeReferralPreview">')
 assert.ok(immediateRoute > welcomeMarkup && immediateRoute < referralMarkup);
 assert.ok(html.slice(immediateRoute, referralMarkup).includes('welcome?.classList.remove("hidden-screen")'));
 assert.ok(html.slice(immediateRoute, referralMarkup).includes('window.__zenitImmediateWalletRouteReady = true'));
+
+
+// Final mobile welcome layout must scroll as the document, not a fixed nested panel.
+const naturalScrollCss = html.slice(html.lastIndexOf('/* Final mobile welcome fix:'));
+assert.ok(naturalScrollCss.indexOf('position:relative !important;') < naturalScrollCss.indexOf('</style>'));
+assert.ok(naturalScrollCss.includes('height:auto !important;'));
+assert.ok(naturalScrollCss.includes('overflow:visible !important;'));
+assert.ok(naturalScrollCss.includes('html, body'));
+assert.ok(naturalScrollCss.includes('overflow-y:auto !important;'));
+assert.ok(naturalScrollCss.includes('#onboarding.hidden-screen { display:none !important; }'));
+assert.ok(naturalScrollCss.includes('min-height:58px !important;'));
