@@ -308,14 +308,18 @@ assert.ok(html.slice(immediateRoute, referralMarkup).includes('welcome?.classLis
 assert.ok(html.slice(immediateRoute, referralMarkup).includes('window.__zenitImmediateWalletRouteReady = true'));
 
 
-// Mobile entry must scroll at the document root and wallet AppKit loads after first paint.
-const scrollRoot = html.slice(html.indexOf('/* Final Android/mobile scroll root:'));
-assert.ok(scrollRoot.includes('html {'));
+// Mobile welcome restores the known-good dedicated touch scroller (PR #108 baseline).
+const scrollRoot = html.slice(html.indexOf('/* Wallet welcome uses the original dedicated mobile scroll surface.'));
+assert.ok(scrollRoot.includes('html, body {'));
+assert.ok(scrollRoot.includes('overflow:hidden !important;'));
+assert.ok(scrollRoot.includes('#onboarding {'));
+assert.ok(scrollRoot.includes('position:fixed !important;'));
+assert.ok(scrollRoot.includes('height:100dvh !important;'));
 assert.ok(scrollRoot.includes('overflow-y:auto !important;'));
-assert.ok(scrollRoot.includes('body {'));
-assert.ok(scrollRoot.includes('overflow:visible !important;'));
-assert.ok(scrollRoot.includes('position:relative !important;'));
-assert.ok(!/position:fixed !important/.test(scrollRoot));
+assert.ok(scrollRoot.includes('-webkit-overflow-scrolling:touch !important;'));
+assert.ok(scrollRoot.includes('touch-action:pan-y !important;'));
+assert.ok(!html.includes('id="registrationScreen"'), 'Retired registration page must not ship');
+assert.ok(!html.includes('zenitFrozenRegistrationGuard'), 'Registration freeze guard must be removed with its page');
 assert.ok(html.includes('<script type="module" id="zenitDeferredWalletBridge">'));
 assert.ok(html.includes("import('/src/wallet-bridge.ts')"));
 assert.ok(html.includes("window.requestIdleCallback(bootWalletBridge, { timeout: 1400 })"));
