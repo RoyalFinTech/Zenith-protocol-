@@ -11,7 +11,8 @@ export default defineConfig({
       input: {
         index: resolve(__dirname, 'index.html'),
         notifications: resolve(__dirname, 'notifications.html'),
-        contactAdmin: resolve(__dirname, 'contact-admin.html')
+        contactAdmin: resolve(__dirname, 'contact-admin.html'),
+        telegramApp: resolve(__dirname, 'telegram-app.html')
       }
     }
   }

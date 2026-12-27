@@ -15,12 +15,12 @@ type TelegramUpdate = {
 
 const apiUrl = (method: string) => `https://api.telegram.org/bot${env.telegramBotToken}/${method}`;
 
-async function sendTelegramMessage(chatId: string, text: string): Promise<number | null> {
+async function sendTelegramMessage(chatId: string, text: string, replyMarkup?: Record<string, unknown>): Promise<number | null> {
   if (!env.telegramEnabled) throw new Error('Telegram companion is not configured');
   const response = await fetch(apiUrl('sendMessage'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4096), disable_web_page_preview: true }),
+    body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4096), disable_web_page_preview: true, ...(replyMarkup ? { reply_markup: replyMarkup } : {}) }),
     signal: AbortSignal.timeout(12000)
   });
   const payload = await response.json().catch(() => null) as { ok?: boolean; description?: string; result?: { message_id?: number } } | null;
@@ -136,6 +136,36 @@ export function startTelegramOutboxWorker(): void {
   void deliverOutboxBatch().catch(() => undefined);
 }
 
+async function configureTelegramCommands(): Promise<void> {
+  const commands=[
+    {command:'start',description:'Start or link your Zenith Protocol account'},
+    {command:'help',description:'See companion bot commands'},
+    {command:'app',description:'Open the ZENIT Mini App'},
+    {command:'withdraw',description:'Open the secure withdrawal request screen'},
+    {command:'status',description:'Check your linked account status'},
+    {command:'referral',description:'Get your referral link'},
+    {command:'notifications',description:'Read your private updates'},
+    {command:'announcements',description:'View platform announcements'},
+    {command:'support',description:'Contact Zenith Protocol support'},
+    {command:'settings',description:'Manage Telegram preferences'}
+  ];
+  const response=await fetch(apiUrl('setMyCommands'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({commands}),signal:AbortSignal.timeout(12000)});
+  const payload=await response.json().catch(()=>null) as {ok?:boolean;description?:string}|null;
+  if(!response.ok||!payload?.ok) throw new Error(String(payload?.description??'Telegram command menu setup failed'));
+  console.log('Telegram bot command menu configured.');
+}
+
+async function configureTelegramMenuButton(): Promise<void> {
+  const response=await fetch(apiUrl('setChatMenuButton'),{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({menu_button:{type:'web_app',text:'Open ZENIT',web_app:{url:`${env.appOrigin}/telegram-app.html`}}}),
+    signal:AbortSignal.timeout(12000)
+  });
+  const payload=await response.json().catch(()=>null) as {ok?:boolean;description?:string}|null;
+  if(!response.ok||!payload?.ok) throw new Error(String(payload?.description??'Telegram Mini App menu setup failed'));
+  console.log('Telegram Mini App menu button configured.');
+}
+
 export async function configureTelegramWebhook(): Promise<void> {
   if (!env.telegramEnabled) return;
   const webhookUrl = new URL('/api/telegram/webhook', env.apiPublicUrl).toString();
@@ -153,6 +183,7 @@ export async function configureTelegramWebhook(): Promise<void> {
   });
   const payload = await response.json().catch(() => null) as { ok?: boolean; description?: string } | null;
   if (!response.ok || !payload?.ok) throw new Error(String(payload?.description ?? 'Telegram webhook setup failed'));
+  console.log('Telegram webhook configured.');
 }
 
 async function completeTelegramLink(token: string, chatId: string, telegramUserId: string, username: string | null): Promise<boolean> {
@@ -215,12 +246,12 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
 
   if (/^\/help(?:@\w+)?$/.test(text)) {
     await sendTelegramMessage(chatId,
-      'Zenith Protocol companion commands:\n/referral — get your referral link\n/notifications — recent private updates\n/announcements — latest public announcements\n/support — open the official support page\n/settings — manage Telegram preferences on the website\n\nWallet signatures remain the only sign-in method. This bot never asks for private keys, recovery phrases, or OTP codes.');
+      'Zenith Protocol companion commands:\n/app — open the ZENIT Mini App\n/withdraw — open the secure withdrawal request screen\n/status — check your linked account status\n/referral — get your referral link\n/notifications — recent private updates\n/announcements — latest public announcements\n/support — open the official support page\n/settings — manage Telegram preferences on the website\n\nWallet signatures remain the only sign-in method. Withdrawals still require wallet authentication and your withdrawal PIN. This bot never asks for private keys, recovery phrases, or OTP codes.');
     return;
   }
 
-  const linked = (await query<{ user_id: string; referral_code: string | null }>(
-    `select u.id as user_id,u.referral_code from telegram_member_links l
+  const linked = (await query<{ user_id: string; referral_code: string | null; account_status:string; suspension_reason:string|null; wallet_address:string|null }>(
+    `select u.id as user_id,u.referral_code,u.account_status,u.suspension_reason,u.wallet_address from telegram_member_links l
      join app_users u on u.id=l.user_id where l.telegram_chat_id=$1 limit 1`,
     [chatId]
   )).rows[0];
@@ -233,8 +264,28 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
     await sendTelegramMessage(chatId, `Manage your Telegram connection and notification choices here: ${env.appOrigin}/notifications.html#telegram`);
     return;
   }
+  if (/^\/app(?:@\w+)?$/.test(text)) {
+    await sendTelegramMessage(chatId,'Open your secure Zenith Protocol Mini App. You will still sign in with your connected wallet.',{
+      inline_keyboard:[[{text:'Open ZENIT Mini App',web_app:{url:`${env.appOrigin}/telegram-app.html`}}]]
+    });
+    return;
+  }
+  if (/^\/withdraw(?:@\w+)?$/.test(text)) {
+    await sendTelegramMessage(chatId,'For your security, withdrawals are completed inside the wallet-authenticated ZENIT Mini App. You must connect your wallet and enter your withdrawal PIN; the bot cannot approve or send a payout for you.',{
+      inline_keyboard:[[{text:'Request a withdrawal',web_app:{url:`${env.appOrigin}/telegram-app.html?flow=withdraw`}}]]
+    });
+    return;
+  }
   if (!linked) {
     await sendTelegramMessage(chatId, 'This Telegram chat is not linked to a Zenith Protocol member account. Connect your wallet on the official website and use Notifications → Link Telegram first.');
+    return;
+  }
+  if (/^\/status(?:@\w+)?$/.test(text)) {
+    const wallet=linked.wallet_address||'';
+    const masked=wallet.length>12?wallet.slice(0,6)+'…'+wallet.slice(-4):'Not available';
+    const status=linked.account_status==='active'?'Active':'Suspended';
+    const reason=linked.account_status==='active'||!linked.suspension_reason?'':'\nRecorded reason: '+linked.suspension_reason;
+    await sendTelegramMessage(chatId,`Zenith Protocol account status: ${status}\nWallet: ${masked}${reason}${linked.account_status==='active'?'':'\nReconnect your wallet on the official website to request an account review.'}`);
     return;
   }
   if (/^\/referral(?:@\w+)?$/.test(text)) {
@@ -286,4 +337,6 @@ export function startTelegramIntegration(): void {
   void configureTelegramWebhook().catch(() => {
     console.error('Telegram webhook setup failed; check the configured bot credentials and webhook URL.');
   });
+  void configureTelegramCommands().catch(() => console.error('Telegram command menu setup failed; the webhook remains active.'));
+  void configureTelegramMenuButton().catch(() => console.error('Telegram Mini App menu button setup failed; bot commands remain available.'));
 }

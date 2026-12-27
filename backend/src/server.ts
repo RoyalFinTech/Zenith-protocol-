@@ -44,7 +44,7 @@ app.use(helmet({
   crossOriginResourcePolicy:{policy:'cross-origin'},
   contentSecurityPolicy:{
     directives:{
-      scriptSrc:["'self'", "'unsafe-inline'"],
+      scriptSrc:["'self'", "'unsafe-inline'", 'https://telegram.org'],
       imgSrc:["'self'", 'data:', 'blob:', 'https:'],
       connectSrc:["'self'", 'https:', 'wss:'],
       frameSrc:["'self'", 'https:']

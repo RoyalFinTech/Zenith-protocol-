@@ -2160,6 +2160,21 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
 
     async function consumeNotificationLink(token){const id=new URLSearchParams(location.search).get("notification");if(!id||!token)return;try{await backendFetch("/api/me/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH",headers:{Authorization:`Bearer ${token}`}});await loadNotifications(token);}catch(_){}history.replaceState({},document.title,location.pathname+location.hash);}
 window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("zenitRegistrationVerified","1"); startApp(); if($("#connectReturningWallet"))$("#modalBackdrop")?.classList.remove("open","returning-auth-open"); const token=localStorage.getItem("zenitToken"); if(token){await loadPushState(token,{sync:true});await consumeNotificationLink(token);} });
+    const telegramFlow=new URLSearchParams(location.search).get("flow");
+    if(telegramFlow==="withdraw"){
+      window.addEventListener("zenit:authenticated",()=>{
+        let attempts=0;
+        const timer=setInterval(()=>{
+          attempts++;
+          if(appState.backendLoaded||attempts>=40){
+            clearInterval(timer);
+            navigate("wallet");
+            withdrawalModal();
+            history.replaceState({},document.title,location.pathname);
+          }
+        },300);
+      },{once:true});
+    }
     function showRegistration(){
       $("#splash").classList.add("done");$("#onboarding").classList.add("hidden-screen");$("#registrationScreen").classList.remove("hidden-screen");$("#appShell").classList.add("hidden");
       $("#registrationTitle").textContent="Create your member identity";
