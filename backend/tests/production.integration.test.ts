@@ -101,6 +101,8 @@ describeProduction('production API against a real PostgreSQL test database', () 
 
   it('allows only an authenticated Super Admin to suspend and reactivate a member with audit and session revocation', async () => {
     const adminId = randomUUID();
+    let appealId = '';
+    let suspensionNotificationId = '';
     const adminEmail = `ci-super-${randomUUID().slice(0,8)}@example.test`;
     const adminPassword = 'CI-Super-Admin-Passphrase-2026!';
     const passwordHash = await hashAdminPassword(adminPassword);
@@ -131,6 +133,42 @@ describeProduction('production API against a real PostgreSQL test database', () 
         `select account_status,suspended_at,suspension_reason from app_users where id=$1`, [userId]
       );
       expect(account.rows[0]).toMatchObject({ account_status: 'suspended', suspension_reason: 'CI suspension acceptance test' });
+      const suspensionNotice = await database.pool.query<{id:string;message:string}>(
+        `select id,message from notifications where user_id=$1 and title='Account suspended' order by created_at desc limit 1`,[userId]
+      );
+      expect(suspensionNotice.rows[0]?.message).toMatch(/CI suspension acceptance test/);
+      suspensionNotificationId = suspensionNotice.rows[0]!.id;
+
+      const reviewChallenge = await request('/api/auth/review-nonce',{
+        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({address:testAddress})
+      });
+      expect(reviewChallenge.status).toBe(200);
+      const challenge = await reviewChallenge.json() as {nonce:string;message:string};
+      const reviewSignature = await testWallet.signMessage({message:challenge.message});
+      const loginWithReviewSignature = await request('/api/auth/verify',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({address:testAddress,nonce:challenge.nonce,signature:reviewSignature})
+      });
+      expect(loginWithReviewSignature.status).toBe(400);
+
+      const review = await request('/api/auth/suspension-review',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({
+          address:testAddress,nonce:challenge.nonce,signature:reviewSignature,
+          reasonCode:'system_check',
+          details:'I believe an automated system check may have suspended my account incorrectly. Please review the account activity and explain the reason.'
+        })
+      });
+      expect(review.status).toBe(201);
+      const reviewData = await review.json() as {message:{id:string;subject:string;status:string};token?:string};
+      appealId = reviewData.message.id;
+      expect(reviewData.message).toMatchObject({subject:'Account suspension review',status:'open'});
+      expect(reviewData.token).toBeUndefined();
+
+      const reviewInbox = await request('/api/admin-portal/support-messages?limit=200',{headers});
+      expect(reviewInbox.status).toBe(200);
+      const reviewInboxData = await reviewInbox.json() as {messages:Array<{id:string;subject:string;message:string}>};
+      expect(reviewInboxData.messages.some(item=>item.id===appealId&&item.subject==='Account suspension review'&&item.message.includes('automated system check'))).toBe(true);
       const session = await database.pool.query<{revoked_at:Date|null}>(
         `select revoked_at from user_sessions where user_id=$1 order by created_at desc limit 1`, [userId]
       );
@@ -156,6 +194,8 @@ describeProduction('production API against a real PostgreSQL test database', () 
       await database.pool.query(`insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`, [renewedId,userId,testAccount().address]);
       token = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId:renewedId});
     } finally {
+      if(appealId) await database.pool.query('delete from member_support_messages where id=$1',[appealId]);
+      if(suspensionNotificationId) await database.pool.query('delete from notifications where id=$1',[suspensionNotificationId]);
       await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
       await database.pool.query(`delete from admin_users where id=$1`, [adminId]);
     }
