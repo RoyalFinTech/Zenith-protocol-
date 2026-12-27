@@ -1126,6 +1126,56 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
     @media(max-width:420px){.zenit-member-card{min-height:175px;padding:15px;border-radius:17px}.zenit-member-card::after{border-radius:16px}.zenit-card-brand img{width:34px;height:34px}.zenit-card-brand strong{font-size:8px;letter-spacing:.12em}.zenit-card-coming{font-size:6px;padding:5px 6px}.zenit-card-chip{width:34px;height:25px;margin-top:12px}.zenit-card-number-label{margin-top:9px}.zenit-card-address{font-size:11px;letter-spacing:.04em}.zenit-card-bottom{margin-top:12px}.zenit-card-network,.zenit-card-status{font-size:6px;letter-spacing:.08em}}
     @media(prefers-reduced-motion:reduce){.zenit-card-shine{animation:none;transform:none;opacity:.3}.zenit-member-card{transform:none}}
 
+  
+/* Wallet welcome: content-first responsive layout and dedicated accessible theme */
+#onboarding{height:auto!important;min-height:100vh!important;min-height:100dvh!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;align-items:stretch!important}
+#onboarding .onboard-copy{align-self:start!important;justify-self:center!important;width:min(100%,720px)!important;max-height:none!important;overflow:visible!important;padding:clamp(28px,5vh,64px) clamp(22px,5vw,76px) calc(42px + env(safe-area-inset-bottom,0px))!important}
+#onboarding .onboard-copy h1{max-width:640px!important;line-height:1.12!important;overflow-wrap:anywhere}
+#onboarding .onboard-copy p,#onboarding .wallet-approval-pending,#onboarding .onboard-point{color:#d6e0ed!important;opacity:1!important;line-height:1.7!important}
+#onboarding .onboard-points{gap:14px!important}
+#onboarding .onboard-point{align-items:flex-start!important}
+#onboarding .onboard-art{min-height:0!important}
+#onboarding .welcome-theme-toggle{position:fixed;z-index:120;top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 14px;border:1px solid rgba(240,207,114,.55);border-radius:999px;background:rgba(9,18,30,.94);color:#f5d985;font-size:12px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.24);cursor:pointer}
+#onboarding .welcome-theme-toggle:focus-visible{outline:3px solid #f0cf72;outline-offset:3px}
+html.theme-light #onboarding{background:#f7f8fb!important;color:#172033!important}
+html.theme-light #onboarding .onboard-copy{background:#f7f8fb!important}
+html.theme-light #onboarding .onboard-brand-text,html.theme-light #onboarding .onboard-copy h1{color:#172033!important}
+html.theme-light #onboarding .onboard-step{color:#526176!important}
+html.theme-light #onboarding .onboard-copy p,html.theme-light #onboarding .wallet-approval-pending,html.theme-light #onboarding .onboard-point{color:#334155!important}
+html.theme-light #onboarding .wallet-approval-pending{background:#fff!important;border-color:#d9c58f!important}
+html.theme-light #onboarding .welcome-referral-note{background:#fff8e6!important;color:#5a4615!important;border-color:#d8bd77!important}
+html.theme-light #onboarding .onboard-existing{color:#526176!important;border-color:#d8dee8!important}
+html.theme-light #onboarding .welcome-footer{color:#526176!important;border-color:#d8dee8!important}
+html.theme-light #onboarding .welcome-theme-toggle{background:#fff!important;color:#72530b!important;border-color:#c5a24c!important;box-shadow:0 5px 18px rgba(24,39,75,.12)}
+html.theme-light #onboarding .check{background:#fff5d6!important;color:#79580b!important;border-color:#d4b45f!important}
+@media(min-width:821px){
+ #onboarding{grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr)!important;grid-template-rows:auto!important;align-items:stretch!important}
+ #onboarding .onboard-art{position:sticky!important;top:0!important;height:100vh!important;min-height:560px!important;align-self:start!important}
+ #onboarding .onboard-copy{width:100%!important;max-width:760px!important;align-self:start!important;justify-self:stretch!important;padding:clamp(42px,7vh,88px) clamp(28px,4vw,70px) 52px!important}
+ #onboarding .onboard-actions{margin-top:28px!important}
+}
+@media(max-width:820px){
+ #onboarding{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important}
+ #onboarding .onboard-art{height:auto!important;min-height:clamp(210px,34vh,320px)!important}
+ #onboarding .onboard-human-scene{height:clamp(210px,34vh,320px)!important}
+ #onboarding .onboard-copy{width:100%!important;max-width:760px!important;padding:26px 22px calc(38px + env(safe-area-inset-bottom,0px))!important}
+ #onboarding .onboard-copy h1{font-size:clamp(29px,7vw,44px)!important}
+ #onboarding .onboard-actions{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+ #onboarding .onboard-actions .btn{width:100%!important;min-height:52px!important}
+}
+@media(max-width:430px){
+ #onboarding .onboard-art{min-height:205px!important;padding:9px!important}
+ #onboarding .onboard-human-scene{height:205px!important}
+ #onboarding .onboard-copy{padding:22px 17px calc(34px + env(safe-area-inset-bottom,0px))!important}
+ #onboarding .onboard-copy p{font-size:13px!important}
+ #onboarding .onboard-point{font-size:13px!important}
+ #onboarding .welcome-theme-toggle{top:max(10px,env(safe-area-inset-top));right:10px;min-height:38px;padding:0 11px;font-size:11px}
+}
+@media(max-height:620px) and (min-width:821px){
+ #onboarding .onboard-copy{padding-top:32px!important}
+ #onboarding .onboard-copy h1{font-size:clamp(28px,3vw,42px)!important}
+}
+
   </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
@@ -1291,6 +1341,7 @@ html.theme-light .site-footer { background:#eee9dc; color:#6d6a62; }
 
   <!-- Progressive fallback: keep the welcome screen rendered beneath the splash if JavaScript routing fails. -->
   <section class="onboarding" id="onboarding" data-route="wallet-welcome" aria-label="ZENIT wallet welcome">
+    <button type="button" class="welcome-theme-toggle" id="welcomeThemeToggle" aria-label="Switch welcome page to light mode" aria-pressed="false">☼ <span>Light mode</span></button>
     <div class="onboard-art">
       <div class="onboard-human-scene">
         <img id="onboardHeroImage" src="/zenit-financial-workspace.svg" alt="Dark financial trading workspace with market charts and USDT visuals">
@@ -2469,5 +2520,25 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
 <script>
 (()=>{const menuButton=document.getElementById('publicMenuToggle'),menu=document.getElementById('publicMenuPanel');menuButton?.addEventListener('click',()=>{const open=menu.classList.toggle('open');menuButton.setAttribute('aria-expanded',String(open))});document.addEventListener('click',e=>{if(!e.target.closest('#publicMenuPanel')&&!e.target.closest('#publicMenuToggle')){menu?.classList.remove('open');menuButton?.setAttribute('aria-expanded','false')}});const bell=document.getElementById('publicNotificationBell');if(!bell)return;const api=window.location.origin,readKey='zenitReadAnnouncementsV1';const readSet=()=>{try{return new Set(JSON.parse(localStorage.getItem(readKey)||'[]'))}catch{return new Set()}};async function refresh(){try{const r=await fetch(api+'/api/public/announcements?limit=50',{cache:'no-store'});if(!r.ok)return;const items=(await r.json()).announcements||[],read=readSet();let unread=items.some(x=>!read.has(x.id));const token=localStorage.getItem('zenitToken');if(token){const p=await fetch(api+'/api/me/notifications?limit=50',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(p.ok){const notes=(await p.json()).notifications||[];unread=unread||notes.some(x=>!x.read_at)}}bell.classList.toggle('has-unread',unread);document.getElementById('publicTopbarBell')?.classList.toggle('has-unread',unread)}catch{}}refresh();setInterval(refresh,45000);window.addEventListener('focus',refresh);})();
 </script>
+
+  <script>
+  (() => {
+    const root=document.documentElement,button=document.getElementById('welcomeThemeToggle');
+    if(!button)return;
+    const setWelcomeTheme=(light,persist=true)=>{
+      root.classList.toggle('theme-light',light);
+      root.dataset.theme=light?'light':'dark';
+      root.style.colorScheme=light?'light':'dark';
+      button.setAttribute('aria-pressed',String(light));
+      button.setAttribute('aria-label',light?'Switch welcome page to dark mode':'Switch welcome page to light mode');
+      button.innerHTML=light?'☾ <span>Dark mode</span>':'☼ <span>Light mode</span>';
+      if(persist){try{localStorage.setItem('zenitTheme',light?'light':'dark')}catch{}}
+    };
+    let saved='dark';try{saved=localStorage.getItem('zenitTheme')||'dark'}catch{}
+    setWelcomeTheme(saved==='light',false);
+    button.addEventListener('click',()=>setWelcomeTheme(!root.classList.contains('theme-light')));
+  })();
+  </script>
+
 </body>
 </html>
