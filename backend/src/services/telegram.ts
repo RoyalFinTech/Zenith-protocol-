@@ -33,6 +33,10 @@ async function sendTelegramMessage(chatId: string, text: string, replyMarkup?: R
 
 const formatMessage = (title: string, body: string) => `${title.trim()}\n\n${body.trim()}`.slice(0, 4096);
 
+export async function sendTelegramPinRecoveryCode(chatId:string,code:string):Promise<void>{
+  await sendTelegramMessage(chatId,'🔐 Zenith Protocol withdrawal PIN recovery\n\nYour one-time recovery code is: '+code+'\n\nThis code expires in 10 minutes and can be used once. It only resets your withdrawal PIN; it cannot sign in, access your wallet or recover your wallet. If you did not request this, ignore this message. Never share this code with anyone.');
+}
+
 export async function publishTelegramChannelAnnouncement(title:string,body:string):Promise<boolean>{
   if(!env.telegramEnabled||!env.telegramChannelId) return false;
   await sendTelegramMessage(env.telegramChannelId,'📢 '+title+'\n\n'+body+'\n\nOfficial Zenith Protocol website: '+env.appOrigin);
