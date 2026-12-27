@@ -47,7 +47,11 @@ for (const page of ['notifications.html', 'contact-admin.html']) {
 const indexHtml = readFileSync(builtIndex, 'utf8');
 const sourceIndexHtml = readFileSync(path.join(frontendDir, 'index.html'), 'utf8');
 
-// Render watches only backend/ because the production service rootDir is backend.
+// The production Render service has rootDir=backend, but this build also compiles
+// ../frontend and bundles it into backend/frontend-dist for Express to serve. Its
+// Render build filter must therefore include both backend/** and frontend/**.
+// If the dashboard's filter is restricted to backend/**, frontend-only wallet fixes
+// can merge and pass CI without triggering this production bundle build.
 // The wallet-first welcome screen must never be hidden behind a splash animation,
 // timer, service worker, wallet provider, or API request.
 if (!/\.splash\s*\{[^}]*display:\s*none\s*!important/.test(indexHtml) ||
