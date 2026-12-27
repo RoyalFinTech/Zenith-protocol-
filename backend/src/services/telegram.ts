@@ -244,8 +244,8 @@ function answerKnownFaq(question:string):string|null{
     return 'Your referral link is available after your Telegram account is linked to your ZENIT member account. Use /referral to retrieve it.';
   if(/connect.*wallet|wallet.*connect|login|sign.?in|register|new account/.test(q))
     return 'Your wallet address is your Zenith Protocol member identity. Connect the wallet you previously registered and approve the ownership signature to access your account. New wallets create a separate identity; they do not automatically access an existing wallet account.';
-  if(/support|help|contact|admin/.test(q))
-    return \`For help, open official Zenith Protocol support: \${env.appOrigin}/contact-admin.html. Never send your recovery phrase, private key, wallet password or withdrawal PIN to support.\`;
+  if(/support|contact|admin/.test(q))
+    return 'For help, open official Zenith Protocol support: '+env.appOrigin+'/contact-admin.html. Never send your recovery phrase, private key, wallet password or withdrawal PIN to support.';
   return null;
 }
 
