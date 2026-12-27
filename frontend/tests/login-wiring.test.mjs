@@ -60,7 +60,7 @@ assert.match(html, /data-route="wallet-welcome"/);
 assert.match(html, /WELCOME · CONNECT WALLET/);
 assert.match(html, /Your wallet signature was verified/);
 
-assert.match(html,/PIN is used only to authorize withdrawals/);
+assert.match(html,/This PIN protects withdrawals only/);
 assert.match(walletBridge,/connectorIsReady\(account\)/);
 assert.match(walletBridge,/const ready = allowAuthentication\s*\? await waitForConnectorReady\(account\.address, 8000\)\s*: connectorIsReady\(account\)/, 'Passive wallet events must not block an explicit sign-in tap for the full connector hydration timeout');
 assert.match(walletBridge,/wallet is already connected; we are now waiting for ownership[\s\S]*?setWalletButtonsBusy\(false\);[\s\S]*?completeWalletLogin\(\)/i, 'Already-connected wallet sign-in must release the CHECKING WALLET button while waiting for approval');
