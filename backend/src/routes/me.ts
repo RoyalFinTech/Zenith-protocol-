@@ -71,14 +71,27 @@ router.get('/notifications', async (req,res,next)=>{
   } catch(e){ next(e); }
 });
 
-router.post('/support-messages',async(req,res,next)=>{try{
+router.post('/support-messages',async(req,res,next)=>{const client=await (await import('../db.js')).pool.connect();try{
  const category=String(req.body?.category??'general').trim().toLowerCase(),subject=String(req.body?.subject??'').trim(),message=String(req.body?.message??'').trim();
+ const attachments=Array.isArray(req.body?.attachments)?req.body.attachments:[];
  if(!['general','technical','account','payment','referral','feedback'].includes(category)) throw new HttpError(400,'Choose a valid message category');
  if(subject.length<3||subject.length>120) throw new HttpError(400,'Subject must be 3 to 120 characters');
  if(message.length<10||message.length>5000) throw new HttpError(400,'Message must be 10 to 5,000 characters');
- const r=await query(`insert into member_support_messages(user_id,category,subject,message) values($1,$2,$3,$4) returning id,category,subject,message,status,created_at`,[req.auth!.userId,category,subject,message]);
- res.status(201).json({message:r.rows[0]});
-}catch(e){next(e)}});
+ if(attachments.length>3) throw new HttpError(400,'You can attach up to 3 screenshots');
+ const prepared=attachments.map((file:any)=>{
+   const mime=String(file?.mimeType??''),name=String(file?.fileName??'').replace(/[\\/\\\\]/g,'_').slice(0,180),encoded=String(file?.dataBase64??'').replace(/^data:[^;]+;base64,/,'');
+   if(!['image/jpeg','image/png','image/webp'].includes(mime)) throw new HttpError(400,'Screenshots must be JPG, PNG or WebP images');
+   if(!name||!encoded||!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) throw new HttpError(400,'One of the uploaded images is invalid');
+   const bytes=Buffer.from(encoded,'base64');
+   if(!bytes.length||bytes.length>4*1024*1024) throw new HttpError(400,'Each screenshot must be 4 MB or smaller');
+   return {name,mime,bytes};
+ });
+ await client.query('begin');
+ const r=await client.query(`insert into member_support_messages(user_id,category,subject,message) values($1,$2,$3,$4) returning id,category,subject,message,status,created_at`,[req.auth!.userId,category,subject,message]);
+ for(const file of prepared) await client.query(`insert into member_support_attachments(support_message_id,file_name,mime_type,byte_size,content) values($1,$2,$3,$4,$5)`,[r.rows[0].id,file.name,file.mime,file.bytes.length,file.bytes]);
+ await client.query('commit');
+ res.status(201).json({message:r.rows[0],attachments:prepared.length});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.patch('/notifications/:id/read', async (req,res,next)=>{
   try{
