@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
 const dashboardCss = readFileSync(resolve(process.cwd(), 'src/dashboard-experience.css'), 'utf8');
@@ -87,3 +88,16 @@ assert.ok(html.includes('/api/auth/pin/reset/request'));
 assert.ok(html.includes('/api/auth/pin/reset/verify'));
 assert.match(html, /linked private Telegram chat/);
 assert.match(html, /This code resets only your withdrawal PIN/);
+
+
+// Support confirmation page must have syntactically valid inline JavaScript.
+// A parse-time failure prevents the submit handler from registering and can
+// silently reload/clear the member's form without showing the success modal.
+const supportHtml = readFileSync(resolve(process.cwd(), 'contact-admin.html'), 'utf8');
+const supportScripts = [...supportHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+assert.ok(supportScripts.length > 0, 'Support page must include its controller script');
+assert.doesNotThrow(() => new vm.Script(supportScripts.at(-1)[1]), 'Support page controller must parse before registering form and modal handlers');
+assert.match(supportHtml, /id="supportSuccess" class="success-overlay hidden"/);
+assert.match(supportHtml, /id="successTitle">Thank you for contacting Zenith Protocol/);
+assert.match(supportHtml, /respond within 24 hours/);
+assert.match(supportHtml, /classList\.remove\('hidden'\)/);
