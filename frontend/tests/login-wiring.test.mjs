@@ -25,7 +25,9 @@ assert.ok(html.includes('const referralPathMatch=window.location.pathname.match'
 assert.ok(html.includes('referralPathMatch?.[1]'));
 assert.match(html,/id="welcomeReferral"/);
 assert.match(html,/zenitWelcomeReferralPreview/);
-assert.match(html,/Referral invitation detected/);
+assert.match(html,/YOUR REFERRAL CODE/);
+assert.match(html,/CONTINUE WITH REFERRAL/);
+assert.match(html,/This invitation will be linked to your wallet and used for your Starter package sponsor and matrix placement/);
 assert.ok(html.includes('/^[A-F0-9]{12}$/'));
 assert.match(walletBridge,/signMessage\(adapter\.wagmiConfig, \{ message \}\)/);
 assert.doesNotMatch(walletBridge,/zenitAuthMode|walletHandoffToken|zenitWalletHandoffToken|zenitPendingRegistration/, "Wallet authentication must not depend on retired registration handoff state");
