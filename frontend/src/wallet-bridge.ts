@@ -227,7 +227,14 @@ async function restoreSession(address: `0x${string}`) {
       signal: controller.signal
     });
     if (!response.ok) {
-      clearLocalSession();
+      // Only a definitive authentication rejection proves that the saved
+      // session is invalid. Transient API/database failures (5xx/429) must
+      // never erase a member's local session or force an unexpected logout.
+      if (response.status === 401 || response.status === 403) {
+        clearLocalSession();
+      } else {
+        throw new Error(`Session check temporarily unavailable (HTTP ${response.status})`);
+      }
       return false;
     }
 
@@ -617,14 +624,30 @@ async function openWallet(onNeedWalletSelector?: () => void) {
     // The selector is prewarmed before the button becomes interactive. Never
     // await provider/config initialization from a mobile tap: doing so loses
     // transient user activation and can prevent the external wallet app opening.
-    if (!appKit || !adapter) throw new Error('Wallet selector is still preparing. Please wait for the button to become ready, then tap again.');
+    if (!appKit || !adapter) {
+      // A previous config/network failure must be recoverable from the same
+      // Connect Wallet control. Re-run initialization rather than leaving the
+      // selector permanently unavailable until a full page reload.
+      setWalletButtonsBusy(true, 'PREPARING WALLET…');
+      try {
+        await init();
+      } finally {
+        setWalletButtonsBusy(false);
+      }
+      if (!appKit || !adapter) throw new Error('Wallet selector is not ready yet. Check your connection and tap Connect Wallet again.');
+    }
 
     // Read the already-hydrated Wagmi state synchronously. Never wait 1.8–6.8s
     // before opening the selector: those polling delays both feel frozen and can
     // expire the browser user gesture needed to launch a mobile wallet app.
     const existing = currentWalletAccount();
-    const reopenConnectView = hasAppKitConnection() && (!existing?.isConnected || !existing.address);
-    if (existing?.isConnected && existing.address) {
+    const existingConnectorReady = Boolean(existing?.isConnected && existing.address && connectorIsReady(existing));
+    // AppKit can retain an address while Wagmi has lost or not yet hydrated the
+    // signing connector (common after mobile wallet handoffs or stale restores).
+    // Treat that as a selector-recovery case, not as a ready account: otherwise
+    // we wait inside completeWalletLogin and never show the wallet picker.
+    const reopenConnectView = hasAppKitConnection() || Boolean(existing?.isConnected && !existingConnectorReady);
+    if (existing?.isConnected && existing.address && existingConnectorReady) {
       const authenticated = await completeWalletLogin();
       if (authenticated) return true;
       return false;
@@ -653,6 +676,10 @@ async function openWallet(onNeedWalletSelector?: () => void) {
         );
       });
     }
+    // The selector is now open. Do not leave the page button disabled or
+    // displaying CHECKING WALLET for the full connection/signature window.
+    // walletOpenInFlight still prevents duplicate selector launches.
+    setWalletButtonsBusy(false);
 
     // Wallet connection is not the same as application authentication. Continue
     // polling until the backend session/profile has been loaded and the app
