@@ -21,7 +21,7 @@ assert.match(notifications, /location\.hash==='#telegram'/, 'Telegram deep links
 
 assert.match(vite, /telegramApp:\s*resolve\(__dirname, 'telegram-app\.html'\)/, 'Vite must emit the Telegram Mini App as a standalone production page');
 assert.match(miniApp, /Telegram\.WebApp/, 'Mini App must initialize the Telegram WebApp SDK');
-assert.match(miniApp, /flow.*withdraw|withdraw.*flow/, 'Mini App must expose the withdrawal launch path');
+assert.match(miniApp, /open\('withdraw'\)/, 'Mini App must expose the withdrawal launch path');
 assert.match(home, /telegramFlow==="withdraw"/, 'Withdrawal deep links must open the wallet-authenticated withdrawal modal after sign-in');
 assert.match(telegramService, /setMyCommands/, 'Telegram bot must publish its command menu');
 assert.match(telegramService, /setChatMenuButton/, 'Telegram bot must configure its Mini App menu button');
