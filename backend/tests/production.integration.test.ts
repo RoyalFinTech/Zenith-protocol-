@@ -695,6 +695,63 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
+  it('expires only abandoned package activations and preserves submitted transaction attempts', async () => {
+    const packageRows = (await database.pool.query<{id:string;code:string}>(
+      `select id,code from program_packages where code in ('2x4-starter','2x6-starter') order by code`
+    )).rows;
+    const starter = packageRows.find(row => row.code === '2x4-starter');
+    const second = packageRows.find(row => row.code === '2x6-starter');
+    expect(starter?.id).toBeTruthy();
+    expect(second?.id).toBeTruthy();
+
+    const abandoned = await database.pool.query<{id:string}>(
+      `insert into package_purchases(
+         user_id,package_id,amount,asset,status,created_at,
+         package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
+       ) values($1,$2,10,'USDT','pending',now()-interval '4 hours','starter',20,70,10,'[]'::jsonb)
+       returning id`,
+      [userId,starter!.id]
+    );
+    const submittedHash = `0x${'a'.repeat(64)}`;
+    const submitted = await database.pool.query<{id:string}>(
+      `insert into package_purchases(
+         user_id,package_id,amount,asset,status,payment_tx_hash,
+         package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
+       ) values($1,$2,30,'USDT','pending',$3,'starter',20,70,10,'[]'::jsonb)
+       returning id`,
+      [userId,second!.id,submittedHash]
+    );
+
+    try {
+      const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const list = await request('/api/packages/purchases?limit=20', { headers: authorization });
+      expect(list.status).toBe(200);
+      const purchases = (await list.json()).purchases as Array<{id:string;activation_expires_at:string|null}>;
+      const abandonedRow = purchases.find(row => row.id === abandoned.rows[0]!.id);
+      const submittedRow = purchases.find(row => row.id === submitted.rows[0]!.id);
+      expect(abandonedRow?.activation_expires_at).toBeTruthy();
+      expect(new Date(abandonedRow!.activation_expires_at!).getTime()).toBeLessThan(Date.now());
+      expect(submittedRow?.activation_expires_at).toBeNull();
+
+      const expired = await request(`/api/packages/purchases/${abandoned.rows[0]!.id}/expire`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(expired.status).toBe(200);
+      expect(await expired.json()).toMatchObject({status:'expired',purchase:{status:'cancelled'}});
+
+      const protectedAttempt = await request(`/api/packages/purchases/${submitted.rows[0]!.id}/expire`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(protectedAttempt.status).toBe(409);
+      const final = await database.pool.query<{status:string}>(
+        `select status from package_purchases where id=$1`,[submitted.rows[0]!.id]
+      );
+      expect(final.rows[0]?.status).toBe('pending');
+    } finally {
+      await database.pool.query('delete from package_purchases where id=any($1::uuid[])',[[abandoned.rows[0]!.id,submitted.rows[0]!.id]]);
+    }
+  });
+
   it('makes package confirmation retries idempotent to the recorded transaction hash', async () => {
     const packageRow = (await database.pool.query<{id:string}>(
       `select id from program_packages where code='2x4-starter' limit 1`
