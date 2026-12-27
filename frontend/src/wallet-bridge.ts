@@ -288,8 +288,13 @@ async function authenticate(address: `0x${string}`) {
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({ address, nonce, signature, referralCode: localStorage.getItem('zenitPendingReferral') || undefined })
   }), 15000, 'Wallet verification request timed out. Please retry sign-in.');
-  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
-  if (!verifyR.ok || !data.token) throw new Error(data.error || 'Wallet authentication failed');
+  const data = await withTimeout(verifyR.json().catch(() => ({})) as Promise<{ token?: string; user?: unknown; error?: string; details?: { code?: string; accountStatus?: string; reason?: string | null } }>, 8000, 'Wallet verification response timed out. Please retry sign-in.');
+  if (!verifyR.ok || !data.token) {
+    if (verifyR.status === 403 && data.details?.code === 'ACCOUNT_SUSPENDED') {
+      window.dispatchEvent(new CustomEvent('zenit:account-suspended', { detail: data.details }));
+    }
+    throw new Error(data.error || 'Wallet authentication failed');
+  }
 
   authToken = data.token;
   localStorage.setItem('zenitToken', authToken);
@@ -859,7 +864,32 @@ async function buyPackage(packageCode: string, referralCode = '') {
   }
 }
 
+async function submitSuspensionReview(reasonCode: string, details: string) {
+  await init();
+  if (!adapter) throw new Error('Wallet adapter unavailable');
+  const account = getAccount(adapter.wagmiConfig);
+  if (!account.isConnected || !account.address) throw new Error('Connect the wallet belonging to the suspended account first');
+  const address = account.address as `0x${string}`;
+  const base = API || window.location.origin;
+  const nonceR = await withTimeout(fetch(`${base}/api/auth/review-nonce`, {
+    method:'POST', headers:{'content-type':'application/json',accept:'application/json'}, body:JSON.stringify({address})
+  }),12000,'Account review challenge timed out. Please retry.');
+  const nonceData = await nonceR.json().catch(()=>({})) as {nonce?:string;message?:string;error?:string};
+  if(!nonceR.ok||!nonceData.nonce||!nonceData.message) throw new Error(nonceData.error||'Unable to prepare the account review challenge');
+  if(!(await waitForConnectorReady(address))) throw new Error('Wallet provider is still initializing; please try again');
+  const signature = await withTimeout(signMessage(adapter.wagmiConfig,{message:nonceData.message}),90000,'No wallet signature was received. Please approve the account review request in your connected wallet.');
+  const response = await withTimeout(fetch(`${base}/api/auth/suspension-review`,{
+    method:'POST',headers:{'content-type':'application/json',accept:'application/json'},
+    body:JSON.stringify({address,nonce:nonceData.nonce,signature,reasonCode,details})
+  }),15000,'Account review submission timed out. Please check your connection and try again.');
+  const data = await response.json().catch(()=>({})) as {message?:{id?:string};error?:string};
+  if(!response.ok||!data.message?.id) throw new Error(data.error||'Unable to submit the account review');
+  return data.message;
+}
+
+
 (window as any).zenitBuyPackage = (packageCode: string, referralCode = '') => buyPackage(packageCode, referralCode);
+(window as any).zenitSubmitSuspensionReview = (reasonCode: string, details: string) => submitSuspensionReview(reasonCode, details);
 
 (window as any).zenitOpenWallet = (onNeedWalletSelector?: () => void) => openWallet(onNeedWalletSelector);
 (window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();
