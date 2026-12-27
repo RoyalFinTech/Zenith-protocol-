@@ -113,3 +113,9 @@ assert.match(supportPage,/respond within 24 hours/i);
 assert.match(supportPage,/id="successClose"/);
 assert.match(adminPortal,/id="supportCount"/);
 assert.match(adminPortal,/open_messages/);
+
+assert.match(walletBridge,/zenit:account-suspended/);
+assert.match(walletBridge,/zenitSubmitSuspensionReview/);
+assert.match(html,/Your account is suspended/);
+assert.match(html,/Submit account review/);
+assert.match(html,/within 24 hours/);
