@@ -641,8 +641,13 @@ async function openWallet(onNeedWalletSelector?: () => void) {
     // before opening the selector: those polling delays both feel frozen and can
     // expire the browser user gesture needed to launch a mobile wallet app.
     const existing = currentWalletAccount();
-    const reopenConnectView = hasAppKitConnection() && (!existing?.isConnected || !existing.address);
-    if (existing?.isConnected && existing.address) {
+    const existingConnectorReady = Boolean(existing?.isConnected && existing.address && connectorIsReady(existing));
+    // AppKit can retain an address while Wagmi has lost or not yet hydrated the
+    // signing connector (common after mobile wallet handoffs or stale restores).
+    // Treat that as a selector-recovery case, not as a ready account: otherwise
+    // we wait inside completeWalletLogin and never show the wallet picker.
+    const reopenConnectView = hasAppKitConnection() || Boolean(existing?.isConnected && !existingConnectorReady);
+    if (existing?.isConnected && existing.address && existingConnectorReady) {
       const authenticated = await completeWalletLogin();
       if (authenticated) return true;
       return false;
