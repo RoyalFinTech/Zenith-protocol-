@@ -280,7 +280,7 @@ router.post('/pin/reset/verify', requireAuth, async (req,res,next)=>{
       throw new HttpError(400,'Enter the 6-digit Telegram code and matching new 4-digit PIN entries');
     await client.query('begin');
     const row=(await client.query<{id:string;user_id:string;otp_hash:string;attempts:number;expires_at:Date;consumed_at:Date|null;telegram_chat_id:string}>(
-      `select id,user_id,otp_hash,attempts,expires_at,consumed_at,telegram_chat_id::text from pin_reset_challenges where id=$1 and user_id=$2 for update`,
+      `select id,user_id,otp_hash,attempts,expires_at,consumed_at,telegram_chat_id::text from pin_reset_challenges c where c.id=$1 and c.user_id=$2 and exists(select 1 from telegram_member_links l where l.user_id=c.user_id and l.telegram_chat_id=c.telegram_chat_id) for update`,
       [challengeId,req.auth!.userId]
     )).rows[0];
     if(!row||row.consumed_at) throw new HttpError(400,'This recovery code is invalid or has already been used');
