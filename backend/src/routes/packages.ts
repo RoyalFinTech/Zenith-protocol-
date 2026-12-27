@@ -304,7 +304,9 @@ router.post('/purchases/:purchaseId/submit', async (req,res,next)=>{try{
   if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId) throw new HttpError(400,'Transaction is on the wrong network');
   if(!tx.from||tx.from.toLowerCase()!==req.auth!.walletAddress.toLowerCase()) throw new HttpError(403,'Transaction sender does not match the authenticated wallet');
   if(!tx.to||tx.to.toLowerCase()!==token.toLowerCase()) throw new HttpError(400,'Transaction is not a USDT token transfer');
-  const decoded=decodeFunctionData({abi:erc20Abi,data:tx.input});
+  let decoded;
+  try { decoded=decodeFunctionData({abi:erc20Abi,data:tx.input}); }
+  catch { throw new HttpError(400,'Transaction calldata is not a valid USDT transfer'); }
   if(decoded.functionName!=='transfer'||!decoded.args||String(decoded.args[0]).toLowerCase()!==receiver.toLowerCase()||decoded.args[1]!==parseUnits(String(purchase.amount),decimals)){
     throw new HttpError(400,'Transaction does not match the exact USDT amount and configured payment receiver');
   }
