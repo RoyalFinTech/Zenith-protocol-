@@ -196,4 +196,16 @@ describe('member support screenshot and admin notification usability', () => {
     expect(html).toContain('data-support-attachment');
     expect(adminRouteSource).toContain('member_support_attachments');
   });
+
+  it('provides a bounded Telegram FAQ and optional official-channel announcements', () => {
+    expect(configSource).toContain('TELEGRAM_CHANNEL_ID');
+    expect(configSource).toContain('telegramChannelId');
+    expect(telegramServiceSource).toContain('publishTelegramChannelAnnouncement');
+    expect(telegramServiceSource).toContain('answerKnownFaq');
+    expect(telegramServiceSource).toContain("command:'faq'");
+    expect(telegramServiceSource).toContain('we cannot recover that wallet or its keys');
+    expect(telegramServiceSource).toContain('I will not guess about account balances');
+    expect(adminRouteSource).toContain('publishTelegramChannelAnnouncement(title,body)');
+    expect(telegramServiceSource).toContain('Wallet signatures remain the only sign-in method');
+  });
 });
