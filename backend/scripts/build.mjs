@@ -32,7 +32,7 @@ const builtIndex = path.join(frontendDist, 'index.html');
 if (!existsSync(builtIndex)) {
   throw new Error('Frontend build did not produce frontend/dist/index.html');
 }
-for (const page of ['notifications.html', 'contact-admin.html']) {
+for (const page of ['notifications.html', 'contact-admin.html', 'telegram-app.html']) {
   if (!existsSync(path.join(frontendDist, page))) {
     throw new Error(`Frontend build did not produce frontend/dist/${page}; multi-page navigation must not fall back to index.html`);
   }
