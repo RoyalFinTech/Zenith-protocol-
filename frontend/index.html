@@ -2623,7 +2623,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const e=dock(),box=e.querySelector("[data-activation-expires]");if(!box)return;
     const expires=Number(box.dataset.activationExpires),remaining=Math.max(0,expires-Date.now());
     const value=box.querySelector("[data-countdown-value]");if(value)value.textContent=formatRemaining(remaining);
-    if(remaining===0&&!e.querySelector(".package-retry")&&state.lastPurchase)render(state.lastPurchase);
+    if(remaining===0&&!e.querySelector(".package-retry")&&state.lastPurchase&&state.dismissedId!==state.lastPurchase.id)render(state.lastPurchase);
   }
   function start(){clearInterval(state.timer);clearInterval(state.countdownTimer);void refresh(true);state.timer=setInterval(()=>void refresh(false),5000);state.countdownTimer=setInterval(tickCountdown,1000)}
   const nativeFetch=window.fetch.bind(window);
