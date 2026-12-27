@@ -424,7 +424,7 @@ router.get('/notifications',async(req,res,next)=>{try{
       (select count(*)::int from telegram_outbox where status='pending') as telegram_pending,
       (select count(*)::int from telegram_outbox where status='failed') as telegram_failed`)
   ]);
-  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null}});
+  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null,channelConfigured:Boolean(env.telegramChannelId)}});
 }catch(e){next(e)}});
 
 router.post('/notifications',async(req,res,next)=>{const client=await pool.connect();try{
