@@ -21,8 +21,8 @@ const telegramMigrationSource = readFileSync(fileURLToPath(new URL('../../supaba
 
 describe('admin portal static application', () => {
   it('provides an optional wallet-linked Telegram companion without replacing wallet authentication', () => {
-    expect(notificationPage).toContain('id="telegramPanel"');
-    expect(notificationPage).toContain('Generate secure link');
+    expect(notificationPage).toContain('id="telegram"');
+    expect(notificationPage).toContain('Link Telegram');
     expect(notificationPage).toContain('Wallet signatures remain your sign-in method');
     expect(memberRouteSource).toContain("router.post('/telegram/link'");
     expect(memberRouteSource).toContain("createHash('sha256')");

@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test:login": "node tests/login-wiring.test.mjs",
-    "test:trust-ui": "node tests/trust-ui.test.mjs"
+    "test:trust-ui": "node tests/trust-ui.test.mjs",
+    "test:telegram-ui": "node tests/telegram-navigation.test.mjs"
   },
   "dependencies": {
     "@reown/appkit": "1.8.23",

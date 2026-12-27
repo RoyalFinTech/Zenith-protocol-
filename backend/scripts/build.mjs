@@ -32,6 +32,11 @@ const builtIndex = path.join(frontendDist, 'index.html');
 if (!existsSync(builtIndex)) {
   throw new Error('Frontend build did not produce frontend/dist/index.html');
 }
+for (const page of ['notifications.html', 'contact-admin.html']) {
+  if (!existsSync(path.join(frontendDist, page))) {
+    throw new Error(`Frontend build did not produce frontend/dist/${page}; multi-page navigation must not fall back to index.html`);
+  }
+}
 
 // Release gate refreshed 2026-11-28: rebuild against the current main tree so the
 // guarded splash recovery, browser favicon, and installable PWA manifest ship together.
