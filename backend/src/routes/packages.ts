@@ -123,13 +123,56 @@ router.post('/purchases', async (req, res, next) => {
     }
 
     let referrerId: string | null = null;
+    let resolvedReferralCode: string | null = null;
     if (packageRow.tier !== 'starter') {
       if (referralCode) throw new HttpError(400, 'Referral codes can only be supplied with the Starter purchase');
       referrerId = membership?.referrer_user_id ?? null;
-    } else if (referralCode) {
-      referrerId = (await query<{id:string}>(`select id from app_users where referral_code=$1 limit 1`, [referralCode])).rows[0]?.id ?? null;
-      if (!referrerId) throw new HttpError(400, 'Referral code not found');
-      if (referrerId === req.auth!.userId) throw new HttpError(400, 'You cannot use your own referral code');
+    } else {
+      // The wallet-authenticated referral captured for this member is canonical.
+      // Never let an editable browser field replace or erase that sponsor.
+      let attribution = (await query<{referrer_user_id:string;referral_code:string}>(`
+        select referrer_user_id,referral_code
+        from member_referrals
+        where referred_user_id=$1
+        limit 1
+      `, [req.auth!.userId])).rows[0];
+
+      if (attribution) {
+        if (referralCode && referralCode !== attribution.referral_code) {
+          throw new HttpError(409, 'Your referral sponsor is already linked to this account and cannot be changed');
+        }
+      } else if (referralCode) {
+        const referrer = (await query<{id:string}>(`
+          select id from app_users
+          where referral_code=$1 and account_status='active' and id<>$2
+          limit 1
+        `, [referralCode, req.auth!.userId])).rows[0];
+        if (!referrer) throw new HttpError(400, 'Referral code not found or unavailable');
+
+        // Also persist a code entered manually before the first Starter purchase,
+        // so every later program activation uses the same account-level sponsor.
+        await query(`
+          insert into member_referrals(referred_user_id,referrer_user_id,referral_code)
+          values($1,$2,$3)
+          on conflict (referred_user_id) do nothing
+        `, [req.auth!.userId, referrer.id, referralCode]);
+
+        attribution = (await query<{referrer_user_id:string;referral_code:string}>(`
+          select referrer_user_id,referral_code
+          from member_referrals
+          where referred_user_id=$1
+          limit 1
+        `, [req.auth!.userId])).rows[0];
+        if (!attribution) throw new HttpError(409, 'Unable to lock the referral sponsor to this account');
+        if (attribution.referral_code !== referralCode) {
+          throw new HttpError(409, 'A referral sponsor has already been linked to this account');
+        }
+      }
+
+      if (attribution) {
+        referrerId = attribution.referrer_user_id;
+        resolvedReferralCode = attribution.referral_code;
+      }
     }
 
     // Expire only abandoned intents with no broadcast transaction. A submitted hash
@@ -209,7 +252,7 @@ router.post('/purchases', async (req, res, next) => {
         and e.entry_amount=$5
       returning id,created_at,amount
     `, [
-      req.auth!.userId, packageRow.id, referralCode, referrerId, packageRow.price, packageRow.asset, packageRow.tier
+      req.auth!.userId, packageRow.id, resolvedReferralCode, referrerId, packageRow.price, packageRow.asset, packageRow.tier
     ])).rows[0];
     if (!purchase && !pending) {
       throw new HttpError(409, 'Package pricing or settlement economics changed; refresh and retry');

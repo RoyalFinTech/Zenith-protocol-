@@ -1485,7 +1485,7 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
         const note = document.getElementById("welcomeReferral");
         if (!note) return;
         const referralUrl = new URL("/r/" + code, window.location.origin).toString();
-        note.textContent = "Referral invitation detected: " + referralUrl + ". It will be applied automatically when you connect your wallet.";
+        note.innerHTML = '<strong style="display:block;font-size:12px;letter-spacing:.08em;color:#f0cf72;margin-bottom:5px">YOUR REFERRAL CODE · ' + code + '</strong><span>This invitation will be linked to your wallet and used for your Starter package sponsor and matrix placement. Continue to connect your wallet.</span>';
         note.classList.remove("hidden");
       } catch (_) {}
     })();
@@ -1503,7 +1503,7 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
         const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
         set("onboardStep",d[0]); set("onboardTitle",d[1]); set("onboardText",d[2]);
         const points=document.getElementById("onboardPoints"); if(points)points.innerHTML=d[3].map(x=>'<div class="onboard-point"><span class="check">✓</span>'+x+'</div>').join("");
-        const next=document.getElementById("onboardNext"); if(next)next.innerHTML=d[4]+' <span>→</span>';
+        const next=document.getElementById("onboardNext"); if(next){const params=new URLSearchParams(window.location.search);const referral=(params.get("ref")||"").trim().toUpperCase();next.innerHTML=(/^[A-F0-9]{12}$/.test(referral)?"CONTINUE WITH REFERRAL":d[4])+' <span>→</span>';}
         const img=document.getElementById("onboardHeroImage"); if(img){img.src=d[5];img.alt=d[6];}
         set("onboardValueTitle",d[7]); set("onboardValueText",d[8]);
         document.querySelectorAll(".page-dot").forEach((x,i)=>x.classList.toggle("active",i===step));
