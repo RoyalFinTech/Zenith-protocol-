@@ -247,7 +247,7 @@ export async function completeTelegramLink(token: string, chatId: string, telegr
     );
     await client.query('update telegram_link_tokens set consumed_at=now() where token_hash=$1', [tokenHash]);
     await client.query('commit');
-    return { linked: true, reassigned: previousLinks.rowCount > 0 };
+    return { linked: true, reassigned: Boolean(previousLinks.rowCount) };
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
     if ((error as { code?: string })?.code === '23505') return { linked: false, reassigned: false };
