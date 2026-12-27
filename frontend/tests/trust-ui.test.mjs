@@ -344,3 +344,18 @@ assert.match(html, /A wallet-first blockchain ecosystem built on BNB Smart Chain
 assert.match(html, /roadmap toward transparent smart-contract infrastructure/);
 assert.doesNotMatch(html, /DECENTRALIZED WEB3 WEALTH ECOSYSTEM/);
 assert.doesNotMatch(html, /connected decentralized digital wealth ecosystem built on BNB Smart Chain/);
+
+
+// Withdrawal PIN is proactively manageable from the member profile, not hidden
+// behind the first withdrawal attempt. The same wallet-authenticated endpoint
+// supports initial creation and subsequent changes.
+assert.match(html, /data-legacy-profile-pin/);
+assert.match(html, /WITHDRAWAL SECURITY/);
+assert.doesNotMatch(html, /style="margin-top:14px;display:none" data-legacy-profile-pin/);
+assert.match(html, /CREATE WITHDRAWAL PIN/);
+assert.match(html, /CHANGE WITHDRAWAL PIN/);
+assert.match(html, /data-action="profile-pin-save"/);
+assert.match(html, /\/api\/auth\/pin\/change/);
+assert.match(html, /PIN_SETUP_REQUIRED/);
+assert.match(html, /Create your withdrawal PIN/);
+assert.match(html, /hasPin\?"CHANGE WITHDRAWAL PIN/);
