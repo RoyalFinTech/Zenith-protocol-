@@ -163,3 +163,27 @@ describe('admin portal static application', () => {
     expect(html).toContain('Member access changes are restricted to the Super Admin');
   });
 });
+
+
+describe('member support screenshot and admin notification usability', () => {
+  it('keeps screenshot uploads bounded and private', () => {
+    expect(memberRouteSource).toContain("attachments.length>3");
+    expect(memberRouteSource).toContain("4*1024*1024");
+    expect(memberRouteSource).toContain("member_support_attachments");
+    expect(adminRouteSource).toContain("router.get('/support-messages/:messageId/attachments/:attachmentId'");
+    expect(adminRouteSource).toContain("Support attachment access denied");
+    expect(adminRouteSource).toContain("Cache-Control','private, no-store");
+    expect(serverSource).toContain("express.json({limit:'7mb'})");
+    expect(contactPage).toContain('id="screenshots"');
+    expect(contactPage).toContain('image/jpeg,image/png,image/webp');
+  });
+
+  it('makes admin notification and support review controls actionable', () => {
+    expect(html).toContain('id="adminNotificationBell"');
+    expect(html).toContain('data-open-tab="notifications"');
+    expect(html).toContain('data-open-tab="support"');
+    expect(html).toContain('data-notification-view');
+    expect(html).toContain('data-support-attachment');
+    expect(adminRouteSource).toContain('member_support_attachments');
+  });
+});
