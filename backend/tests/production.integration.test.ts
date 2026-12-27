@@ -161,6 +161,67 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
+  it('delivers member feedback to the admin inbox, increments the support count, and returns staff replies to the member', async () => {
+    const adminId = randomUUID();
+    const adminEmail = `ci-support-${randomUUID().slice(0,8)}@example.test`;
+    const adminPassword = 'CI-Support-Admin-Passphrase-2026!';
+    const passwordHash = await hashAdminPassword(adminPassword);
+    let supportId = '';
+    let replyNotificationId = '';
+    try {
+      await database.pool.query(
+        `insert into admin_users(id,email,password_hash,role,is_active) values($1,$2,$3,'super_admin',true)`,
+        [adminId,adminEmail,passwordHash]
+      );
+      const login = await request('/api/admin-portal/login', {
+        method:'POST',
+        headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.99'},
+        body:JSON.stringify({email:adminEmail,password:adminPassword})
+      });
+      expect(login.status).toBe(200);
+      const loginData = await login.json() as {token:string};
+      const adminHeaders = {authorization:`Bearer ${loginData.token}`,'content-type':'application/json'};
+      const before = await request('/api/admin-portal/notifications',{headers:adminHeaders});
+      expect(before.status).toBe(200);
+      const beforeCount = Number(((await before.json()) as {counts:{open_messages:number}}).counts.open_messages);
+
+      const submitted = await request('/api/me/support-messages',{
+        method:'POST',
+        headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
+        body:JSON.stringify({category:'feedback',subject:'CI support delivery verification',message:'Please review this integration-test feedback and confirm the admin inbox route.'})
+      });
+      expect(submitted.status).toBe(201);
+      const submittedData = await submitted.json() as {message:{id:string;status:string}};
+      supportId = submittedData.message.id;
+      expect(submittedData.message.status).toBe('open');
+
+      const inbox = await request('/api/admin-portal/support-messages?limit=200',{headers:adminHeaders});
+      expect(inbox.status).toBe(200);
+      const inboxData = await inbox.json() as {messages:Array<{id:string;subject:string;message:string}>};
+      expect(inboxData.messages.some(item=>item.id===supportId&&item.subject==='CI support delivery verification')).toBe(true);
+
+      const after = await request('/api/admin-portal/notifications',{headers:adminHeaders});
+      const afterCount = Number(((await after.json()) as {counts:{open_messages:number}}).counts.open_messages);
+      expect(afterCount).toBe(beforeCount+1);
+
+      const reply = await request(`/api/admin-portal/support-messages/${supportId}/reply`,{
+        method:'POST',headers:adminHeaders,body:JSON.stringify({message:'Thank you. Our team has received your feedback and will review it.'})
+      });
+      expect(reply.status).toBe(201);
+      const replyData = await reply.json() as {notification:{id:string}};
+      replyNotificationId = replyData.notification.id;
+
+      const memberNotifications = await request('/api/me/notifications?limit=20',{headers:{authorization:`Bearer ${token}`}});
+      expect(memberNotifications.status).toBe(200);
+      const memberData = await memberNotifications.json() as {notifications:Array<{id:string;title:string;message:string}>};
+      expect(memberData.notifications.some(item=>item.id===replyNotificationId&&item.title==='Reply from Zenith Protocol support')).toBe(true);
+    } finally {
+      if(replyNotificationId) await database.pool.query('delete from notifications where id=$1',[replyNotificationId]);
+      if(supportId) await database.pool.query('delete from member_support_messages where id=$1',[supportId]);
+      await database.pool.query('delete from admin_users where id=$1',[adminId]);
+    }
+  });
+
   it('blocks an existing member session immediately when the account is suspended', async () => {
     const sessionId = randomUUID();
     await database.pool.query(`insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`, [sessionId,userId,testAccount().address]);
