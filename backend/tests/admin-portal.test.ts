@@ -204,7 +204,8 @@ describe('member support screenshot and admin notification usability', () => {
     expect(telegramServiceSource).toContain('publishTelegramChannelAnnouncement');
     expect(telegramServiceSource).toContain('answerKnownFaq');
     expect(telegramServiceSource).toContain("command:'faq'");
-    expect(telegramServiceSource).toContain('we cannot recover that wallet or its keys');
+    expect(telegramServiceSource).toContain('ZENITH PROTOCOL IS NOT RESPONSIBLE FOR WALLET RECOVERY');
+    expect(telegramServiceSource).toContain('secret phrase, secret key, private key, wallet password or withdrawal PIN');
     expect(telegramServiceSource).toContain('I will not guess about account balances');
     expect(adminRouteSource).toContain('publishTelegramChannelAnnouncement(title,body)');
     expect(telegramServiceSource).toContain('Wallet signatures remain the only sign-in method');
