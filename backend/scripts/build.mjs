@@ -107,7 +107,6 @@ const connectedWalletResumeContract = [
   'function hasAppKitConnection()',
   'async function tryExistingWalletLogin()',
   'const existing = currentWalletAccount();',
-  "if (!appKit || !adapter) throw new Error('Wallet selector is still preparing.",
   'transient user activation and can prevent',
   'if (appHandoffComplete) return true;',
   'async function hasRestoredWalletConnection(): Promise<boolean>',
@@ -123,7 +122,6 @@ const connectedWalletResumeContract = [
   'Promise.resolve(modalOpenResult).catch(error =>',
   'const deadline = Date.now() + 120000',
   'const cfg = PROJECT_ID ? null : await loadPublicConfig',
-  "if (!appKit || !adapter) throw new Error('Wallet selector is still preparing.",
   "setWalletButtonsBusy(true, 'PREPARING WALLET…')",
   "void reconcileAppKitAccount(address)",
   'if (allowAuthentication && !appHandoffComplete) return syncCurrentAccount(true)',
@@ -161,6 +159,19 @@ if (missingWalletHydrationContract.length > 0) {
 const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => !walletBridgeSource.includes(fragment));
 if (missingWalletResumeContract.length > 0) {
   throw new Error(`Connected-wallet login contract failed: missing ${missingWalletResumeContract.join(', ')}`);
+}
+
+const walletSessionRecoveryContract = [
+  'if (response.status === 401 || response.status === 403)',
+  'Session check temporarily unavailable (HTTP',
+  'const existingConnectorReady = Boolean(existing?.isConnected && existing.address && connectorIsReady(existing));',
+  'if (existing?.isConnected && existing.address && existingConnectorReady)',
+  'setWalletButtonsBusy(false);',
+  "setWalletButtonsBusy(true, 'PREPARING WALLET…')"
+];
+const missingWalletSessionRecovery = walletSessionRecoveryContract.filter(fragment => !walletBridgeSource.includes(fragment));
+if (missingWalletSessionRecovery.length > 0) {
+  throw new Error(`Wallet session/selector recovery contract failed: missing ${missingWalletSessionRecovery.join(', ')}`);
 }
 if (/if \(account\?\.isConnected && account\.address\) break;/.test(walletBridgeSource)) {
   throw new Error('Connected-wallet login contract failed: wallet connection must not short-circuit authentication/dashboard handoff');
