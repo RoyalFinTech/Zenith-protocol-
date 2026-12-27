@@ -60,6 +60,8 @@ app.get('/config/public',(_req,res)=>res.json({chainId:env.chainId,chainName:env
 app.use('/api/auth/register/request', limitAuth(registrationRateLimiter));
 app.use('/api/auth/register/check', limitAuth(availabilityRateLimiter));
 app.use('/api/auth/nonce', limitAuth(authRateLimiter));
+app.use('/api/auth/review-nonce', limitAuth(authRateLimiter));
+app.use('/api/auth/suspension-review', limitAuth(verifyRateLimiter));
 app.use('/api/auth/verify', limitAuth(verifyRateLimiter));
 app.use('/api/auth/pin/verify', limitAuth(pinRateLimiter));
 app.use('/api/auth/pin/setup', limitAuth(pinRateLimiter));

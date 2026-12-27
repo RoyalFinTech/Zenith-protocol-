@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getAddress, verifyMessage } from 'viem';
+import { getAddress, verifyMessage, type Hex } from 'viem';
 import { query, pool } from '../db.js';
 import { env } from '../config.js';
 import { randomNonce, randomReferralCode } from '../utils/crypto.js';
@@ -42,6 +42,11 @@ function buildMessage(address: string, nonce: string, issuedAt: Date, expiresAt:
   const domain = new URL(env.appOrigin).host;
   return `${domain} wants you to sign in with your Ethereum account:\n${address}\n\nSign in to Zenit Protocol.\n\nURI: ${env.appOrigin}\nVersion: 1\nChain ID: ${env.chainId}\nNonce: ${nonce}\nIssued At: ${issuedAt.toISOString()}\nExpiration Time: ${expiresAt.toISOString()}`;
 }
+function buildReviewMessage(address: string, nonce: string, issuedAt: Date, expiresAt: Date) {
+  const domain = new URL(env.appOrigin).host;
+  return domain + ' wants you to request an account review with your Ethereum account:\n' + address + '\n\nRequest an account review for Zenith Protocol. This signature does not sign you in or authorize any transaction.\n\nURI: ' + env.appOrigin + '\nVersion: 1\nChain ID: ' + env.chainId + '\nNonce: ' + nonce + '\nIssued At: ' + issuedAt.toISOString() + '\nExpiration Time: ' + expiresAt.toISOString();
+}
+
 
 router.get('/register/check', async (req, res, next) => {
   try {
@@ -81,6 +86,53 @@ router.post('/nonce', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Suspended members can prove wallet ownership to submit an account review
+// without receiving a member session or bypassing the suspension.
+router.post('/review-nonce', async (req,res,next)=>{
+  try{
+    const raw=String(req.body?.address??'');
+    if(!/^0x[a-fA-F0-9]{40}$/.test(raw)) throw new HttpError(400,'Valid EVM wallet address required');
+    const address=getAddress(raw),nonce=randomNonce(),issuedAt=new Date(),expiresAt=new Date(issuedAt.getTime()+env.nonceTtlMinutes*60_000);
+    const message=buildReviewMessage(address,nonce,issuedAt,expiresAt);
+    await query("insert into auth_nonces(nonce,address,issued_at,expires_at,message) values($1,$2,$3,$4,$5)",[nonce,address,issuedAt,expiresAt,message]);
+    res.json({nonce,address,message,expiresAt});
+  }catch(e){next(e)}
+});
+
+router.post('/suspension-review', async (req,res,next)=>{
+  const client=await pool.connect();
+  try{
+    const raw=String(req.body?.address??''),signature=String(req.body?.signature??''),nonce=String(req.body?.nonce??'');
+    const reasonCode=String(req.body?.reasonCode??'').trim(),details=String(req.body?.details??'').trim();
+    const reasonLabels:Record<string,string>={
+      mistaken_suspension:'I believe my account was suspended by mistake',
+      system_check:'I believe an automated system check may have caused the suspension',
+      possible_rule_violation:'I want to clarify a possible platform rule violation',
+      admin_decision:'I am requesting a review of an administrator suspension decision',
+      other:'Other / clarification requested'
+    };
+    if(!/^0x[a-fA-F0-9]{40}$/.test(raw)||!/^0x[0-9a-fA-F]+$/.test(signature)||!nonce) throw new HttpError(400,'Wallet address, review challenge and signature are required');
+    if(!reasonLabels[reasonCode]) throw new HttpError(400,'Choose a valid account review reason');
+    if(details.length<20||details.length>3000) throw new HttpError(400,'Please provide an explanation between 20 and 3,000 characters');
+    const address=getAddress(raw);
+    await client.query('begin');
+    const challenge=(await client.query<{id:string;message:string;expires_at:Date;used_at:Date|null}>("select id,message,expires_at,used_at from auth_nonces where nonce=$1 and address=$2 for update",[nonce,address])).rows[0];
+    if(!challenge) throw new HttpError(400,'Account review challenge not found');
+    if(challenge.used_at) throw new HttpError(409,'Account review challenge has already been used');
+    if(new Date(challenge.expires_at).getTime()<Date.now()) throw new HttpError(400,'Account review challenge expired');
+    if(!challenge.message.includes('Request an account review for Zenith Protocol.')) throw new HttpError(400,'This wallet challenge is not valid for an account review');
+    const valid=await verifyMessage({address,message:challenge.message,signature:signature as Hex});
+    if(!valid) throw new HttpError(401,'Wallet signature verification failed');
+    const member=(await client.query<{id:string;username:string|null;account_status:string;suspension_reason:string|null}>("select u.id,u.username,u.account_status,u.suspension_reason from app_users u where lower(u.wallet_address)=lower($1) or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1 for update of u",[address,env.chainId])).rows[0];
+    if(!member) throw new HttpError(404,'No Zenith Protocol account is linked to this wallet');
+    if(member.account_status!=='suspended') throw new HttpError(409,'This account is not currently suspended; sign in normally to contact support');
+    const message='Account suspension review request\nSelected reason: '+reasonLabels[reasonCode]+'\n\nMember explanation:\n'+details+'\n\nSuspension reason recorded by Zenith Protocol: '+(member.suspension_reason||'Not provided');
+    const created=await client.query<{id:string;category:string;subject:string;status:string;created_at:Date}>("insert into member_support_messages(user_id,category,subject,message) values($1,'account','Account suspension review',$2) returning id,category,subject,status,created_at",[member.id,message]);
+    await client.query("update auth_nonces set used_at=now() where id=$1",[challenge.id]);
+    await client.query('commit');
+    res.status(201).json({message:created.rows[0],status:'received'});
+  }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}
+});
 router.post('/verify', async (req, res, next) => {
   const client = await pool.connect();
   try {
@@ -97,6 +149,7 @@ router.post('/verify', async (req, res, next) => {
     if (!record) throw new HttpError(400, 'Nonce not found');
     if (record.used_at) throw new HttpError(409, 'Nonce already used');
     if (new Date(record.expires_at).getTime() < Date.now()) throw new HttpError(400, 'Nonce expired');
+    if (!record.message.includes('Sign in to Zenit Protocol.')) throw new HttpError(400, 'This wallet challenge is not valid for sign-in');
     const valid = await verifyMessage({ address, message: record.message, signature: signature as `0x${string}` });
     if (!valid) throw new HttpError(401, 'Wallet signature verification failed');
 
@@ -104,8 +157,8 @@ router.post('/verify', async (req, res, next) => {
     // cannot race two account inserts against the unique wallet identity.
     await client.query('select pg_advisory_xact_lock(hashtextextended(lower($1),0))', [address]);
 
-    let user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash,u.account_status from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
-    if (user && user.account_status !== 'active') throw new HttpError(403, 'This account is suspended. Contact Zenith Protocol support.');
+    let user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string; suspension_reason?:string|null }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash,u.account_status,u.suspension_reason from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
+    if (user && user.account_status !== 'active') throw new HttpError(403, 'Your Zenith Protocol account is suspended. You can request an account review from this screen.', { code:'ACCOUNT_SUSPENDED', accountStatus:user.account_status, reason:user.suspension_reason });
     let registration: { id:string; username:string; email:string; display_name:string; whatsapp_number:string|null; whatsapp_updates_enabled:boolean; pin_hash:string|null } | undefined;
     if (walletHandoffToken) {
       const handoffHash = createHash('sha256').update(walletHandoffToken).digest('hex');

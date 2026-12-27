@@ -164,7 +164,7 @@ router.get('/users/:userId',async(req,res,next)=>{try{
    activity:activity.rows,...(withdrawals?{withdrawals:withdrawals.rows}:{})});
 }catch(e){next(e)}});
 
-router.patch('/users/:userId/access',async(req,res,next)=>{const client=await pool.connect();try{
+router.patch('/users/:userId/access',async(req,res,next)=>{const client=await pool.connect();let suspensionNotificationId:string|undefined;let suspensionNotificationMessage='';try{
  const userId=String(req.params.userId);
  const action=String(req.body?.action??'').trim().toLowerCase();
  const reason=String(req.body?.reason??'').trim();
@@ -182,13 +182,17 @@ router.patch('/users/:userId/access',async(req,res,next)=>{const client=await po
   const revoked=await client.query(`update user_sessions set revoked_at=now() where user_id=$1 and revoked_at is null`,[userId]);
   await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
    values($1,'member.suspended',$2::jsonb)`,[req.admin!.id,JSON.stringify({member_id:userId,username:member.username,reason,sessions_revoked:revoked.rowCount??0})]);
+  suspensionNotificationMessage='Your Zenith Protocol account has been suspended. Reason: '+reason+'. If you believe this is a mistake, reconnect your wallet and request an account review.';
+  const notice=await client.query<{id:string}>(`insert into notifications(user_id,title,message) values($1,'Account suspended',$2) returning id`,[userId,suspensionNotificationMessage]);
+  suspensionNotificationId=notice.rows[0]?.id;
  }else{
   await client.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null,updated_at=now() where id=$1`,[userId]);
   await client.query(`insert into admin_audit_logs(actor_admin_user_id,action,metadata)
    values($1,'member.reactivated',$2::jsonb)`,[req.admin!.id,JSON.stringify({member_id:userId,username:member.username,previous_status:member.account_status})]);
  }
  await client.query('commit');
- res.json({member:{id:member.id,username:member.username,account_status:nextStatus},sessionsRevoked:nextStatus==='suspended'});
+ if(suspensionNotificationId) void sendUserPushNotification(userId,'Account suspended',suspensionNotificationMessage,suspensionNotificationId).catch(()=>{});
+ res.json({member:{id:member.id,username:member.username,account_status:nextStatus},sessionsRevoked:nextStatus==='suspended',notificationCreated:Boolean(suspensionNotificationId)});
 }catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
 
 router.get('/transactions',async(req,res,next)=>{try{

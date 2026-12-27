@@ -2056,6 +2056,10 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     function navigate(page){appState.currentPage=page; $("#sidebar").classList.remove("open"); render(); window.scrollTo({top:0,behavior:"smooth"});}
     function openModal(content){$("#modal").innerHTML=content;$("#modalBackdrop").classList.add("open");setTimeout(()=>$(".modal [data-autofocus]")?.focus(),30);}
     function closeModal(){if(localStorage.getItem("zenitPinChallenge"))return;$("#modalBackdrop").classList.remove("open","returning-auth-open");}
+    window.addEventListener("zenit:account-suspended",event=>{
+      const detail=event.detail||{},reason=detail.reason?'<div class="notice" role="note"><strong>Reason recorded:</strong> '+esc(detail.reason)+'</div>':'';
+      openModal('<div class="modal-head"><div><div class="eyebrow">ACCOUNT STATUS</div><h2 id="modalTitle">Your account is suspended</h2><p>Your wallet has been recognised, but access to this account is currently suspended. You can submit a review request without signing in to the dashboard.</p>'+reason+'</div><button class="icon-btn" type="button" data-action="close-modal" aria-label="Close">×</button></div><div class="modal-body"><div class="form-field"><label for="suspensionReviewReason">What best describes your review request?</label><select class="field" id="suspensionReviewReason"><option value="mistaken_suspension">I believe my account was suspended by mistake</option><option value="system_check">A system check may have suspended my account incorrectly</option><option value="possible_rule_violation">I want to clarify a possible platform rule violation</option><option value="admin_decision">I am requesting a review of an administrator decision</option><option value="other">Other / I need clarification</option></select></div><div class="form-field"><label for="suspensionReviewDetails">Explain your request</label><textarea class="field" id="suspensionReviewDetails" rows="5" maxlength="3000" data-autofocus placeholder="Explain what happened and why you believe your account should be reviewed."></textarea><small class="muted">Your request will be sent securely to the Zenith Protocol support team.</small></div></div><div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="suspension-review-submit">Submit account review</button></div>');
+    });
     function purchaseModal(programKey = appState.selectedProgram) {
       if(!appState.wallet.connected){toast("Connect wallet","Connect and authenticate your BNB Smart Chain wallet before purchasing.","warning");window.zenitOpenWallet?.().catch(()=>{});return;}
       const selected=programKey==="2x6"?"2x6":"2x4", incoming=appState.pendingReferral||"";
@@ -2099,6 +2103,17 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     document.addEventListener("click",async e=>{
       const page=e.target.closest("[data-page]")?.dataset.page; if(page){navigate(page);return;}
       const el=e.target.closest("[data-action]"); const action=el?.dataset.action;
+      if(action==="suspension-review-submit"){
+        const button=el,reason=$("#suspensionReviewReason")?.value||"",details=($("#suspensionReviewDetails")?.value||"").trim();
+        if(details.length<20){toast("More information needed","Please provide at least 20 characters so the team can review your request.","warning");return;}
+        if(typeof window.zenitSubmitSuspensionReview!=="function"){toast("Wallet review is loading","Please wait a moment and try again.","warning");return;}
+        button.disabled=true;button.textContent="Submitting review…";
+        try{
+          const result=await window.zenitSubmitSuspensionReview(reason,details);
+          openModal('<div class="modal-head"><div><div class="eyebrow">REVIEW REQUEST RECEIVED</div><h2 id="modalTitle">Your account review was submitted</h2><p>Your request has been securely delivered to the Zenith Protocol team. Our team will review it and respond within 24 hours. You can check Notifications for a reply once account access is restored.</p><p class="muted">Reference: '+esc(result.id||"Received")+'</p></div></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>');
+        }catch(error){toast("Review submission failed",error instanceof Error?error.message:String(error),"error");button.disabled=false;button.textContent="Submit account review";}
+        return;
+      }
       
       if(action==="registration-wallet"){const handoff=localStorage.getItem("zenitWalletHandoffToken");if(!handoff){toast("Registration expired","Restart registration to receive a fresh secure wallet handoff.","warning");return;}localStorage.setItem("zenitAuthMode","onboarding");const openWallet=window.zenitOpenWallet;if(typeof openWallet!=="function"){toast("Wallet is still loading","Please wait a moment, then press Connect Wallet again.","warning");return;}void openWallet().catch(e=>toast("Wallet unavailable",e?.message||String(e),"error"));return;}
       if(action==="existing-wallet-login"){localStorage.setItem("zenitAuthMode","existing");const openReturning=window.zenitOpenReturningLogin;if(typeof openReturning==="function"){openReturning();}else{toast("Login is still loading","Please wait a moment and try again.","warning");}return;}
