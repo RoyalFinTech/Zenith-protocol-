@@ -3,7 +3,7 @@ import { pool, query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
-import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
+import { createPublicClient, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { comparePackageTiers, isUniqueConstraintViolation } from '../utils/financial.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
@@ -286,11 +286,11 @@ router.post('/purchases/:purchaseId/expire', async (req,res,next)=>{try{
 }catch(e){next(e)}});
 
 router.post('/purchases/:purchaseId/submit', async (req,res,next)=>{try{
-  const id=String(req.params.purchaseId),txHash=String(req.body?.txHash??'').trim() as `0x${string}`;
+  const id=String(req.params.purchaseId),txHash=String(req.body?.txHash??'').trim();
   if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid purchase ID');
   if(!/^0x[a-fA-F0-9]{64}$/.test(txHash)) throw new HttpError(400,'Valid transaction hash required');
-  const purchase=(await query<{id:string;status:string;payment_tx_hash:string|null;amount:string}>(
-    `select id,status,payment_tx_hash,amount from package_purchases where id=$1 and user_id=$2`,[id,req.auth!.userId]
+  const purchase=(await query<{id:string;status:string;payment_tx_hash:string|null}>(
+    `select id,status,payment_tx_hash from package_purchases where id=$1 and user_id=$2`,[id,req.auth!.userId]
   )).rows[0];
   if(!purchase) throw new HttpError(404,'Purchase not found');
   if(purchase.status!=='pending') throw new HttpError(409,'Purchase is no longer pending');
@@ -298,19 +298,10 @@ router.post('/purchases/:purchaseId/submit', async (req,res,next)=>{try{
     if(purchase.payment_tx_hash.toLowerCase()===txHash.toLowerCase()) return res.json({status:'pending',paymentTxHash:purchase.payment_tx_hash});
     throw new HttpError(409,'A different transaction has already been submitted for this activation');
   }
-  const receiver=receiverAddress(),{token,decimals}=await tokenMetadata();
-  const tx=await publicClient.getTransaction({hash:txHash}).catch(()=>null);
-  if(!tx) throw new HttpError(409,'The submitted transaction is not yet visible on BNB Smart Chain. Please retry saving this transaction hash; do not send another transfer.');
-  if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId) throw new HttpError(400,'Transaction is on the wrong network');
-  if(!tx.from||tx.from.toLowerCase()!==req.auth!.walletAddress.toLowerCase()) throw new HttpError(403,'Transaction sender does not match the authenticated wallet');
-  if(!tx.to||tx.to.toLowerCase()!==token.toLowerCase()) throw new HttpError(400,'Transaction is not a USDT token transfer');
-  let decoded;
-  try { decoded=decodeFunctionData({abi:erc20Abi,data:tx.input}); }
-  catch { throw new HttpError(400,'Transaction calldata is not a valid USDT transfer'); }
-  if(decoded.functionName!=='transfer'||!decoded.args||String(decoded.args[0]).toLowerCase()!==receiver.toLowerCase()||decoded.args[1]!==parseUnits(String(purchase.amount),decimals)){
-    throw new HttpError(400,'Transaction does not match the exact USDT amount and configured payment receiver');
-  }
-  const saved=await query(`update package_purchases set payment_tx_hash=$3
+  // Save the wallet-broadcast hash immediately without waiting for RPC indexing.
+  // This is only a pending claim: the confirm route still independently verifies
+  // sender, token, receiver, exact amount, receipt status and confirmations.
+  const saved=await query<{id:string;payment_tx_hash:string}>(`update package_purchases set payment_tx_hash=$3
     where id=$1 and user_id=$2 and status='pending' and payment_tx_hash is null
     returning id,payment_tx_hash`,[id,req.auth!.userId,txHash]);
   if(!saved.rowCount){
