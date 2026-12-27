@@ -210,15 +210,19 @@ describe('member support screenshot and admin notification usability', () => {
     expect(telegramServiceSource).toContain('Wallet signatures remain the only sign-in method');
   });
 
-  it('keeps wallet signatures as the only sign-in and PIN reset factor', () => {
-    expect(authRouteSource).toContain("router.post('/pin/reset/request', (_req,res)");
-    expect(authRouteSource).toContain("router.post('/pin/reset/verify', (_req,res)");
-    expect(authRouteSource).toContain("res.status(410)");
+  it('keeps wallet-only sign-in while delivering withdrawal PIN recovery through linked Telegram', () => {
+    expect(authRouteSource).toContain("router.post('/pin/reset/request', requireAuth");
+    expect(authRouteSource).toContain("router.post('/pin/reset/verify', requireAuth");
+    expect(authRouteSource).toContain("sendTelegramPinRecoveryCode(linked.telegram_chat_id,code)");
+    expect(authRouteSource).toContain("purpose:'withdrawal_pin_only'");
+    expect(authRouteSource).toContain("interval '10 minutes'");
+    expect(authRouteSource).toContain("attempts>=5");
+    expect(authRouteSource).toContain("from telegram_member_links where user_id=$1");
     expect(authRouteSource).toContain("router.post('/pin/change', requireAuth");
+    expect(telegramServiceSource).toContain("sendTelegramPinRecoveryCode");
+    expect(telegramServiceSource).toContain("It only resets your withdrawal PIN");
     expect(authRouteSource).not.toContain('sendWhatsAppPinResetCode');
-    expect(authRouteSource).not.toContain('randomInt');
-    expect(publicHtml).not.toContain('/api/auth/pin/reset/request');
-    expect(publicHtml).not.toContain('/api/auth/pin/reset/verify');
-    expect(telegramServiceSource).toContain('OTP and account recovery are not used');
+    expect(publicHtml).toContain('/api/auth/pin/reset/request');
+    expect(publicHtml).toContain('/api/auth/pin/reset/verify');
   });
 });
