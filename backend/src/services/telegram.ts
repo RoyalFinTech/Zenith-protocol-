@@ -152,6 +152,7 @@ async function configureTelegramCommands(): Promise<void> {
   const response=await fetch(apiUrl('setMyCommands'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({commands}),signal:AbortSignal.timeout(12000)});
   const payload=await response.json().catch(()=>null) as {ok?:boolean;description?:string}|null;
   if(!response.ok||!payload?.ok) throw new Error(String(payload?.description??'Telegram command menu setup failed'));
+  console.log('Telegram bot command menu configured.');
 }
 
 async function configureTelegramMenuButton(): Promise<void> {
@@ -162,6 +163,7 @@ async function configureTelegramMenuButton(): Promise<void> {
   });
   const payload=await response.json().catch(()=>null) as {ok?:boolean;description?:string}|null;
   if(!response.ok||!payload?.ok) throw new Error(String(payload?.description??'Telegram Mini App menu setup failed'));
+  console.log('Telegram Mini App menu button configured.');
 }
 
 export async function configureTelegramWebhook(): Promise<void> {
@@ -181,6 +183,7 @@ export async function configureTelegramWebhook(): Promise<void> {
   });
   const payload = await response.json().catch(() => null) as { ok?: boolean; description?: string } | null;
   if (!response.ok || !payload?.ok) throw new Error(String(payload?.description ?? 'Telegram webhook setup failed'));
+  console.log('Telegram webhook configured.');
 }
 
 async function completeTelegramLink(token: string, chatId: string, telegramUserId: string, username: string | null): Promise<boolean> {
