@@ -23,6 +23,8 @@ const emailProvider = (process.env.EMAIL_PROVIDER ?? 'resend').trim().toLowerCas
 const telegramBotToken = process.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
 const telegramBotUsername = (process.env.TELEGRAM_BOT_USERNAME ?? '').trim().replace(/^@/, '');
 const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() ?? '';
+const telegramChannelId = (process.env.TELEGRAM_CHANNEL_ID ?? '').trim();
+if (telegramChannelId && !(/^@[A-Za-z0-9_]{5,32}$/.test(telegramChannelId) || /^-100\\d{5,}$/.test(telegramChannelId))) throw new Error('TELEGRAM_CHANNEL_ID must be a public @channel username or a private channel id beginning -100');
 if (telegramBotUsername && !/^[A-Za-z0-9_]{5,32}$/.test(telegramBotUsername)) throw new Error('TELEGRAM_BOT_USERNAME must be a valid Telegram bot username without @');
 if (telegramWebhookSecret && !/^[A-Za-z0-9_-]{32,256}$/.test(telegramWebhookSecret)) throw new Error('TELEGRAM_WEBHOOK_SECRET must be 32–256 URL-safe characters');
 
@@ -94,6 +96,7 @@ export const env = {
   telegramBotToken,
   telegramBotUsername,
   telegramWebhookSecret,
+  telegramChannelId,
   telegramEnabled: Boolean(telegramBotToken && telegramBotUsername && telegramWebhookSecret),
   emailProvider: emailProvider as 'resend' | 'mailersend',
   mailersendTransport: mailersendTransport as 'api' | 'smtp',
