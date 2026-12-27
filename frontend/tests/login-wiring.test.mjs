@@ -50,7 +50,7 @@ assert.match(walletBridge,/reconcileAppKitAccount\(address\)/);
 assert.ok(html.includes('if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)'), 'Withdrawal amount validation must accept ordinary decimal numbers');
 assert.ok(html.includes('if(!/^\\d{4}$/.test(pin)||pin!==confirmation)'), 'First-withdrawal PIN setup must accept exactly four digits');
 assert.doesNotMatch(html,/RESET WITHDRAWAL PIN|SEND RECOVERY CODE|ACCOUNT RECOVERY/);
-assert.doesNotMatch(html,/api\\/auth\\/pin\\/reset\\/(?:request|verify)/);
+assert.doesNotMatch(html,/api\/auth\/pin\/reset\/(?:request|verify)/);
 assert.match(html,/OTP recovery is disabled/);
 assert.doesNotMatch(html, /id="registrationScreen"/, "Retired registration screen must be removed");
 assert.doesNotMatch(html, /zenitFrozenRegistrationGuard/, "Retired registration guard must be removed");
