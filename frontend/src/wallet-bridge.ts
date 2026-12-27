@@ -816,7 +816,31 @@ async function buyPackage(packageCode: string, referralCode = '') {
       chainId: BSC_CHAIN_ID
     });
 
-    (window as any).zenitToast?.('Payment submitted', 'Waiting for BNB Smart Chain confirmation.', 'info');
+    // Persist the broadcast transaction hash immediately. The activation countdown
+    // must stop once a real transfer has been submitted, even if confirmation takes time.
+    let submitError: Error | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const submitted = await fetch(`${base}/api/packages/purchases/${purchase.id}/submit`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json', Authorization: `Bearer ${authToken}` },
+          body: JSON.stringify({ txHash: hash })
+        });
+        const submittedData = await submitted.json().catch(() => ({})) as { error?: string };
+        if (!submitted.ok) throw new Error(submittedData.error || 'Unable to register the submitted transaction');
+        submitError = null;
+        break;
+      } catch (error) {
+        submitError = error instanceof Error ? error : new Error(String(error));
+        if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+      }
+    }
+    if (submitError) {
+      throw new Error(`Your wallet broadcast transaction ${hash}, but the site could not save its reference. Do not send another payment. Keep this transaction hash and contact Zenith Protocol support: ${submitError.message}`);
+    }
+
+    (window as any).zenitRefreshPackageStatus?.();
+    (window as any).zenitToast?.('Payment submitted', 'Your transaction reference is saved. Waiting for BNB Smart Chain confirmation.', 'info');
     await waitForTransactionReceipt(adapter.wagmiConfig, { hash, chainId: BSC_CHAIN_ID, confirmations: 2 });
 
     const confirmR = await fetch(`${base}/api/packages/purchases/${purchase.id}/confirm`, {

@@ -3,7 +3,7 @@ import { pool, query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
-import { createPublicClient, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
+import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { comparePackageTiers, isUniqueConstraintViolation } from '../utils/financial.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
@@ -11,6 +11,10 @@ import { recordShadowSettlementEvidence } from '../services/settlement-evidence.
 
 const router = Router();
 router.use(requireAuth);
+
+// A payment intent without a submitted transaction expires after three hours.
+// Once a transaction hash is registered, the timer is paused until chain verification resolves it.
+const ACTIVATION_WINDOW_HOURS = 3;
 
 const publicClient = createPublicClient({ chain: bsc, transport: http(env.bscRpcUrl) });
 
@@ -128,11 +132,23 @@ router.post('/purchases', async (req, res, next) => {
       if (referrerId === req.auth!.userId) throw new HttpError(400, 'You cannot use your own referral code');
     }
 
-    const pending = (await query<{id:string;created_at:string;amount:string}>(`
-      select id,created_at,amount from package_purchases
+    // Expire only abandoned intents with no broadcast transaction. A submitted hash
+    // is never cancelled by the client countdown; the settlement verifier owns that state.
+    await query(`update package_purchases
+      set status='cancelled'
+      where user_id=$1 and package_id=$2 and status='pending'
+        and payment_tx_hash is null
+        and created_at <= now() - ($3::text || ' hours')::interval`,
+      [req.auth!.userId, packageRow.id, String(ACTIVATION_WINDOW_HOURS)]);
+
+    const pending = (await query<{id:string;created_at:string;amount:string;payment_tx_hash:string|null}>(`
+      select id,created_at,amount,payment_tx_hash from package_purchases
       where user_id=$1 and package_id=$2 and status='pending'
       order by created_at desc limit 1
     `, [req.auth!.userId, packageRow.id])).rows[0];
+    if (pending?.payment_tx_hash) {
+      throw new HttpError(409, 'A payment transaction has already been submitted for this activation. Please wait for blockchain verification; do not send another payment.');
+    }
 
     // Never silently reuse a stale pending intent at a historical price.
     // Existing pending purchases remain unchanged; a mismatched intent requires
@@ -228,12 +244,14 @@ router.post('/purchases', async (req, res, next) => {
       }
     }
 
+    const activationExpiresAt = new Date(new Date(purchase.created_at).getTime() + ACTIVATION_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
     res.status(pending ? 200 : 201).json({
       purchase: {
         id: purchase.id, packageCode: packageRow.code, packageName: packageRow.name,
         programCode: packageRow.program_code, programName: packageRow.program_name,
         amount: purchase.amount, asset: packageRow.asset, chainId: env.chainId,
-        receiver, token: tokenInfo.token, decimals: tokenInfo.decimals
+        receiver, token: tokenInfo.token, decimals: tokenInfo.decimals,
+        activationExpiresAt
       }
     });
   } catch (e) {
@@ -248,7 +266,64 @@ router.post('/purchases', async (req, res, next) => {
   }
 });
 
-router.get('/purchases', async (req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select pp.id,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.created_at,pp.confirmed_at,pp.settlement_block_number,pp.settlement_confirmations,pp.referral_code,pp.settlement_error,ppk.code as package_code,ppk.name as package_name,p.code as program_code,p.name as program_name from package_purchases pp join program_packages ppk on ppk.id=pp.package_id join programs p on p.id=ppk.program_id where pp.user_id=$1 order by pp.created_at desc limit $2`,[req.auth!.userId,limit]);res.json({purchases:r.rows});}catch(e){next(e)}});
+router.get('/purchases', async (req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select pp.id,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.created_at,pp.confirmed_at,pp.settlement_block_number,pp.settlement_confirmations,pp.referral_code,pp.settlement_error,ppk.code as package_code,ppk.name as package_name,p.code as program_code,p.name as program_name,case when pp.status='pending' and pp.payment_tx_hash is null then pp.created_at + interval '3 hours' else null end as activation_expires_at from package_purchases pp join program_packages ppk on ppk.id=pp.package_id join programs p on p.id=ppk.program_id where pp.user_id=$1 order by pp.created_at desc limit $2`,[req.auth!.userId,limit]);res.json({purchases:r.rows});}catch(e){next(e)}});
+
+router.post('/purchases/:purchaseId/expire', async (req,res,next)=>{try{
+  const id=String(req.params.purchaseId);
+  if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid purchase ID');
+  const expired=await query(`update package_purchases set status='cancelled'
+    where id=$1 and user_id=$2 and status='pending' and payment_tx_hash is null
+      and created_at <= now() - interval '3 hours'
+    returning id,status`,[id,req.auth!.userId]);
+  if(expired.rowCount) return res.json({purchase:expired.rows[0],status:'expired'});
+  const current=(await query<{id:string;status:string;payment_tx_hash:string|null}>(
+    `select id,status,payment_tx_hash from package_purchases where id=$1 and user_id=$2`,[id,req.auth!.userId]
+  )).rows[0];
+  if(!current) throw new HttpError(404,'Purchase not found');
+  if(current.payment_tx_hash) throw new HttpError(409,'A transaction has already been submitted. Its status must be verified before another activation can begin.');
+  if(current.status!=='pending') return res.json({purchase:current,status:current.status});
+  throw new HttpError(409,'The three-hour activation window has not expired yet');
+}catch(e){next(e)}});
+
+router.post('/purchases/:purchaseId/submit', async (req,res,next)=>{try{
+  const id=String(req.params.purchaseId),txHash=String(req.body?.txHash??'').trim() as `0x${string}`;
+  if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid purchase ID');
+  if(!/^0x[a-fA-F0-9]{64}$/.test(txHash)) throw new HttpError(400,'Valid transaction hash required');
+  const purchase=(await query<{id:string;status:string;payment_tx_hash:string|null;amount:string}>(
+    `select id,status,payment_tx_hash,amount from package_purchases where id=$1 and user_id=$2`,[id,req.auth!.userId]
+  )).rows[0];
+  if(!purchase) throw new HttpError(404,'Purchase not found');
+  if(purchase.status!=='pending') throw new HttpError(409,'Purchase is no longer pending');
+  if(purchase.payment_tx_hash){
+    if(purchase.payment_tx_hash.toLowerCase()===txHash.toLowerCase()) return res.json({status:'pending',paymentTxHash:purchase.payment_tx_hash});
+    throw new HttpError(409,'A different transaction has already been submitted for this activation');
+  }
+  const receiver=receiverAddress(),{token,decimals}=await tokenMetadata();
+  const tx=await publicClient.getTransaction({hash:txHash}).catch(()=>null);
+  if(!tx) throw new HttpError(409,'The submitted transaction is not yet visible on BNB Smart Chain. Please retry saving this transaction hash; do not send another transfer.');
+  if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId) throw new HttpError(400,'Transaction is on the wrong network');
+  if(!tx.from||tx.from.toLowerCase()!==req.auth!.walletAddress.toLowerCase()) throw new HttpError(403,'Transaction sender does not match the authenticated wallet');
+  if(!tx.to||tx.to.toLowerCase()!==token.toLowerCase()) throw new HttpError(400,'Transaction is not a USDT token transfer');
+  let decoded;
+  try { decoded=decodeFunctionData({abi:erc20Abi,data:tx.input}); }
+  catch { throw new HttpError(400,'Transaction calldata is not a valid USDT transfer'); }
+  if(decoded.functionName!=='transfer'||!decoded.args||String(decoded.args[0]).toLowerCase()!==receiver.toLowerCase()||decoded.args[1]!==parseUnits(String(purchase.amount),decimals)){
+    throw new HttpError(400,'Transaction does not match the exact USDT amount and configured payment receiver');
+  }
+  const saved=await query(`update package_purchases set payment_tx_hash=$3
+    where id=$1 and user_id=$2 and status='pending' and payment_tx_hash is null
+    returning id,payment_tx_hash`,[id,req.auth!.userId,txHash]);
+  if(!saved.rowCount){
+    const current=(await query<{payment_tx_hash:string|null}>(`select payment_tx_hash from package_purchases where id=$1 and user_id=$2`,[id,req.auth!.userId])).rows[0];
+    if(current?.payment_tx_hash?.toLowerCase()===txHash.toLowerCase()) return res.json({status:'pending',paymentTxHash:current.payment_tx_hash});
+    throw new HttpError(409,'Another transaction is already registered for this activation');
+  }
+  res.status(200).json({status:'pending',paymentTxHash:saved.rows[0]?.payment_tx_hash??txHash});
+}catch(e){
+  if(isUniqueConstraintViolation(e,'uq_package_purchases_payment_tx_hash')||isUniqueConstraintViolation(e,'package_purchases_payment_tx_hash_key')) return next(new HttpError(409,'This transaction hash has already been used for another package purchase'));
+  next(e);
+}});
+
 router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
   const client = await pool.connect();
   const purchaseId = String(req.params.purchaseId);
@@ -276,6 +351,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       throw new HttpError(409, 'Purchase is already confirmed with a different transaction');
     }
     if (purchase.status !== 'pending') throw new HttpError(409, 'Purchase is not pending');
+    if (purchase.payment_tx_hash && purchase.payment_tx_hash.toLowerCase() !== txHash.toLowerCase()) throw new HttpError(409, 'A different transaction is already registered for this purchase');
 
     const receiver = receiverAddress();
     const { token, decimals } = await tokenMetadata();
