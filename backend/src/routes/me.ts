@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
-import { query } from '../db.js';
+import { pool, query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError } from '../utils/http.js';
 import { sendWelcomeEmail } from '../services/email.js';
@@ -71,7 +71,7 @@ router.get('/notifications', async (req,res,next)=>{
   } catch(e){ next(e); }
 });
 
-router.post('/support-messages',async(req,res,next)=>{const client=await (await import('../db.js')).pool.connect();try{
+router.post('/support-messages',async(req,res,next)=>{const client=await pool.connect();try{
  const category=String(req.body?.category??'general').trim().toLowerCase(),subject=String(req.body?.subject??'').trim(),message=String(req.body?.message??'').trim();
  const attachments=Array.isArray(req.body?.attachments)?req.body.attachments:[];
  if(!['general','technical','account','payment','referral','feedback'].includes(category)) throw new HttpError(400,'Choose a valid message category');
@@ -84,6 +84,8 @@ router.post('/support-messages',async(req,res,next)=>{const client=await (await 
    if(!name||!encoded||!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)) throw new HttpError(400,'One of the uploaded images is invalid');
    const bytes=Buffer.from(encoded,'base64');
    if(!bytes.length||bytes.length>4*1024*1024) throw new HttpError(400,'Each screenshot must be 4 MB or smaller');
+   const validSignature=mime==='image/jpeg'?bytes.length>3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff:mime==='image/png'?bytes.length>8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):bytes.length>12&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';
+   if(!validSignature) throw new HttpError(400,'The uploaded file does not match its image format');
    return {name,mime,bytes};
  });
  await client.query('begin');
