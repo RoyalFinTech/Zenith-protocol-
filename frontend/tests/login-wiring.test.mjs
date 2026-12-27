@@ -64,7 +64,7 @@ assert.match(walletBridge,/zenit:wallet-ready/);
 assert.match(walletBridge,/document\.querySelectorAll<HTMLElement>\('\[data-action="wallet"\], #onboardNext'\)/);
 assert.match(walletBridge,/void init\(\)\s*\.then\(\(\) =>/);
 assert.match(walletBridge,/const existing = currentWalletAccount\(\)/);
-assert.match(walletBridge,/if \(!appKit \|\| !adapter\) throw new Error\('Wallet selector is still preparing/);
+assert.match(walletBridge,/if \(!appKit \|\| !adapter\) \{[\s\S]*?await init\(\);[\s\S]*?setWalletButtonsBusy\(false\);[\s\S]*?Wallet selector is not ready yet/);
 assert.doesNotMatch(walletBridge,/let existing = await waitForConnectedAccount\(1800\)/);
 assert.match(walletBridge,/transient user activation and can prevent/);
 assert.ok(walletBridge.includes(".trim().replace(/"));
