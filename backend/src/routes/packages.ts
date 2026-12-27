@@ -318,7 +318,7 @@ router.post('/purchases/:purchaseId/submit', async (req,res,next)=>{try{
     if(current?.payment_tx_hash?.toLowerCase()===txHash.toLowerCase()) return res.json({status:'pending',paymentTxHash:current.payment_tx_hash});
     throw new HttpError(409,'Another transaction is already registered for this activation');
   }
-  res.status(200).json({status:'pending',paymentTxHash:saved.rows[0].payment_tx_hash});
+  res.status(200).json({status:'pending',paymentTxHash:saved.rows[0]?.payment_tx_hash??txHash});
 }catch(e){
   if(isUniqueConstraintViolation(e,'uq_package_purchases_payment_tx_hash')||isUniqueConstraintViolation(e,'package_purchases_payment_tx_hash_key')) return next(new HttpError(409,'This transaction hash has already been used for another package purchase'));
   next(e);
