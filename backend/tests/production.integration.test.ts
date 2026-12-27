@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Server } from 'node:http';
 import { issueSession } from '../src/services/jwt.js';
+import { completeTelegramLink } from '../src/services/telegram.js';
 import { adminLogin, hashAdminPassword } from '../src/services/admin-auth.js';
-import { createHash, randomBytes, randomUUID, scryptSync } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, scryptSync } from 'node:crypto';
 import { privateKeyToAccount } from 'viem/accounts';
 
 const integrationEnvironmentReady = Boolean(process.env.DATABASE_URL && process.env.JWT_SECRET);
@@ -372,6 +373,50 @@ describeProduction('production API against a real PostgreSQL test database', () 
       'select count(*)::int as count from user_sessions where user_id=$1', [userId]
     );
     expect(after.rows[0]?.count).toBe(before.rows[0]?.count);
+  });
+
+  it('moves a Telegram companion link to a newly wallet-authenticated member using a fresh single-use pairing token', async () => {
+    const previousUserId = randomUUID();
+    const previousWallet = `0x${randomBytes(20).toString('hex')}`;
+    const chatId = String(700000000 + randomInt(1, 90000000));
+    const telegramUserId = String(800000000 + randomInt(1, 90000000));
+    const pairingToken = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(pairingToken).digest('hex');
+    try {
+      await database.pool.query(
+        `insert into app_users(wallet_address,username,display_name,role,referral_code)
+         values($1,$2,'Previous Telegram Member','Member',$3)`,
+        [previousWallet, `ci_tg_${previousUserId.slice(0,8)}`, `T${previousUserId.replaceAll('-','').slice(0,10).toUpperCase()}`]
+      );
+      const previous = await database.pool.query<{id:string}>(
+        'select id from app_users where wallet_address=$1', [previousWallet]
+      );
+      await database.pool.query(
+        `insert into telegram_member_links(user_id,telegram_chat_id,telegram_user_id,telegram_username)
+         values($1,$2,$3,'ci_previous')`,
+        [previous.rows[0]!.id, chatId, telegramUserId]
+      );
+      await database.pool.query(
+        `insert into telegram_link_tokens(token_hash,user_id,expires_at) values($1,$2,now()+interval '10 minutes')`,
+        [tokenHash,userId]
+      );
+
+      const linked = await completeTelegramLink(pairingToken, chatId, telegramUserId, 'ci_relinked');
+      expect(linked).toEqual({ linked: true, reassigned: true });
+
+      const current = await database.pool.query<{user_id:string;telegram_username:string}>(
+        'select user_id,telegram_username from telegram_member_links where telegram_user_id=$1',
+        [telegramUserId]
+      );
+      expect(current.rows).toEqual([{user_id:userId,telegram_username:'ci_relinked'}]);
+
+      const replay = await completeTelegramLink(pairingToken, chatId, telegramUserId, 'ci_relinked');
+      expect(replay).toEqual({ linked: false, reassigned: false });
+    } finally {
+      await database.pool.query('delete from telegram_link_tokens where token_hash=$1',[tokenHash]);
+      await database.pool.query('delete from telegram_member_links where telegram_chat_id=$1 or telegram_user_id=$2',[chatId,telegramUserId]);
+      await database.pool.query('delete from app_users where wallet_address=$1',[previousWallet]);
+    }
   });
 
   it('resets only the withdrawal PIN and never creates or revokes a wallet session', async () => {
