@@ -239,7 +239,7 @@ function answerKnownFaq(question:string):string|null{
   if(/seed phrase|recovery phrase|secret phrase|private key|lost.*wallet|wallet.*lost|recover.*wallet|account recovery/.test(q))
     return 'Wallet security: Zenith Protocol never holds or asks for your recovery phrase or private keys. Keep your recovery phrase written down and stored securely offline. If you lose access to your wallet and its recovery phrase, we cannot recover that wallet or its keys. A new wallet is a new identity and does not automatically restore your old account. Never send secret wallet information to anyone, including this bot.';
   if(/otp|one.time password|verification code/.test(q))
-    return 'Zenith Protocol uses wallet-signature authentication. We do not use OTP for member sign-in or account recovery. Connect your existing wallet and approve the ownership signature. Never share a code or secret with anyone claiming to be support.';
+    return 'Zenith Protocol uses wallet-signature authentication. We do not use OTP for wallet sign-in or wallet recovery. A one-time Telegram code is available only for withdrawal PIN reset, and the member must still authenticate with their registered wallet. Connect your existing wallet and approve the ownership signature. Never share a code or secret with anyone claiming to be support.';
   if(/withdraw|withdrawal|payout/.test(q))
     return 'Withdrawals must be requested inside the official wallet-authenticated workspace. Connect and sign with your wallet, then enter your withdrawal PIN when prompted. The bot cannot approve or send payouts. Use /app to open the secure workspace.';
   if(/deposit|package|activation|payment/.test(q))
@@ -266,7 +266,7 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
     if (pairingToken) {
       const linked = await completeTelegramLink(pairingToken, chatId, telegramUserId, message?.from?.username ?? null);
       await sendTelegramMessage(chatId, linked
-        ? 'Your Telegram account is now linked to Zenith Protocol. You will receive only the updates you choose. Use /help to see available commands. Telegram is not used for wallet login or account recovery.'
+        ? 'Your Telegram account is now linked to Zenith Protocol. You will receive only the updates you choose. Use /help to see available commands. Telegram is not used for wallet login or wallet recovery. It can deliver a one-time code only to reset your withdrawal PIN after wallet authentication.'
         : 'That linking link is invalid, expired, or already used. Sign in with your wallet on the official Zenith Protocol website and generate a fresh Telegram link.');
       return;
     }
@@ -276,7 +276,7 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
   }
 
   if (/^\/faq(?:@\w+)?$/.test(text)) {
-    await sendTelegramMessage(chatId,'Zenith Protocol quick answers:\n• Wallet access: connect your registered wallet and sign the ownership request.\n• Recovery: we cannot restore a lost wallet or replace a lost recovery phrase. A new wallet is a new identity.\n• OTP: not used for wallet sign-in or account recovery.\n• Withdrawals: use the official Mini App, wallet signature and withdrawal PIN.\n• Deposits: follow payment instructions shown inside the authenticated website and wait for on-chain verification.\n• Referrals: link your Telegram account and use /referral.\n\nAsk a short question, or use /support for the team. Never share your recovery phrase or private key.');
+    await sendTelegramMessage(chatId,'Zenith Protocol quick answers:\n• Wallet access: connect your registered wallet and sign the ownership request.\n• Recovery: we cannot restore a lost wallet or replace a lost recovery phrase. A new wallet is a new identity.\n• OTP: not used for wallet sign-in or wallet recovery. A one-time code can be sent to your linked private Telegram chat for withdrawal PIN reset only, after wallet authentication.\n• Withdrawals: use the official Mini App, wallet signature and withdrawal PIN.\n• Deposits: follow payment instructions shown inside the authenticated website and wait for on-chain verification.\n• Referrals: link your Telegram account and use /referral.\n\nAsk a short question, or use /support for the team. Never share your recovery phrase or private key.');
     return;
   }
   const faqReply=answerKnownFaq(text);
