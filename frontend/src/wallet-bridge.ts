@@ -394,7 +394,12 @@ async function syncCurrentAccount(allowAuthentication = false) {
     // Never call signMessage/writeContract during that gap: Wagmi will throw
     // "connector.getChainId is not a function".
     (window as any).zenitSetWallet?.(true, account.address);
-    const ready = await waitForConnectorReady(account.address);
+    // Passive focus/pageshow/account-subscription sync must never hold the shared
+    // sync lock while waiting for a mobile signing connector. An explicit tap can
+    // then start authentication immediately instead of sitting on CHECKING WALLET.
+    const ready = allowAuthentication
+      ? await waitForConnectorReady(account.address, 8000)
+      : connectorIsReady(account);
     if (!ready) {
       (window as any).zenitToast?.(
         'Wallet connection is syncing',
@@ -648,6 +653,10 @@ async function openWallet(onNeedWalletSelector?: () => void) {
     // we wait inside completeWalletLogin and never show the wallet picker.
     const reopenConnectView = hasAppKitConnection() || Boolean(existing?.isConnected && !existingConnectorReady);
     if (existing?.isConnected && existing.address && existingConnectorReady) {
+      // The wallet is already connected; we are now waiting for ownership
+      // approval, not checking whether a wallet exists. Release the welcome
+      // button so it never remains stuck on CHECKING WALLET during signing.
+      setWalletButtonsBusy(false);
       const authenticated = await completeWalletLogin();
       if (authenticated) return true;
       return false;
