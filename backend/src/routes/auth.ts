@@ -157,7 +157,7 @@ router.post('/verify', async (req, res, next) => {
     // cannot race two account inserts against the unique wallet identity.
     await client.query('select pg_advisory_xact_lock(hashtextextended(lower($1),0))', [address]);
 
-    let user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string; suspension_reason:string|null }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash,u.account_status,u.suspension_reason from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
+    let user = (await client.query<{ id:string; role:string; username:string|null; email:string|null; display_name:string|null; pin_hash:string|null; account_status:string; suspension_reason?:string|null }>(`select u.id,u.role,u.username,u.email,u.display_name,u.pin_hash,u.account_status,u.suspension_reason from app_users u where u.wallet_address=$1 or exists (select 1 from wallet_accounts wa where wa.user_id=u.id and lower(wa.address)=lower($1) and wa.chain_id=$2) limit 1`, [address, env.chainId])).rows[0];
     if (user && user.account_status !== 'active') throw new HttpError(403, 'Your Zenith Protocol account is suspended. You can request an account review from this screen.', { code:'ACCOUNT_SUSPENDED', accountStatus:user.account_status, reason:user.suspension_reason });
     let registration: { id:string; username:string; email:string; display_name:string; whatsapp_number:string|null; whatsapp_updates_enabled:boolean; pin_hash:string|null } | undefined;
     if (walletHandoffToken) {
