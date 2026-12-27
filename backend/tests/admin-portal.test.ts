@@ -17,6 +17,7 @@ const memberRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/me.t
 const configSource = readFileSync(fileURLToPath(new URL('../src/config.ts', import.meta.url)), 'utf8');
 const telegramServiceSource = readFileSync(fileURLToPath(new URL('../src/services/telegram.ts', import.meta.url)), 'utf8');
 const telegramRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/telegram.ts', import.meta.url)), 'utf8');
+const authRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/auth.ts', import.meta.url)), 'utf8');
 const telegramMigrationSource = readFileSync(fileURLToPath(new URL('../../supabase/migrations/20261226230000_telegram_member_companion.sql', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
@@ -207,5 +208,17 @@ describe('member support screenshot and admin notification usability', () => {
     expect(telegramServiceSource).toContain('I will not guess about account balances');
     expect(adminRouteSource).toContain('publishTelegramChannelAnnouncement(title,body)');
     expect(telegramServiceSource).toContain('Wallet signatures remain the only sign-in method');
+  });
+
+  it('keeps wallet signatures as the only sign-in and PIN reset factor', () => {
+    expect(authRouteSource).toContain("router.post('/pin/reset/request', (_req,res)");
+    expect(authRouteSource).toContain("router.post('/pin/reset/verify', (_req,res)");
+    expect(authRouteSource).toContain("res.status(410)");
+    expect(authRouteSource).toContain("router.post('/pin/change', requireAuth");
+    expect(authRouteSource).not.toContain('sendWhatsAppPinResetCode');
+    expect(authRouteSource).not.toContain('randomInt');
+    expect(publicHtml).not.toContain('/api/auth/pin/reset/request');
+    expect(publicHtml).not.toContain('/api/auth/pin/reset/verify');
+    expect(telegramServiceSource).toContain('OTP and account recovery are not used');
   });
 });
