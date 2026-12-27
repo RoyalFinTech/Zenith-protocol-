@@ -56,6 +56,8 @@ assert.match(html, /Your wallet signature was verified/);
 
 assert.match(html,/PIN is used only to authorize withdrawals/);
 assert.match(walletBridge,/connectorIsReady\(account\)/);
+assert.match(walletBridge,/const ready = allowAuthentication\s*\? await waitForConnectorReady\(account\.address, 8000\)\s*: connectorIsReady\(account\)/, 'Passive wallet events must not block an explicit sign-in tap for the full connector hydration timeout');
+assert.match(walletBridge,/wallet is already connected; we are now waiting for ownership[\s\S]*?setWalletButtonsBusy\(false\);[\s\S]*?completeWalletLogin\(\)/i, 'Already-connected wallet sign-in must release the CHECKING WALLET button while waiting for approval');
 assert.match(walletBridge,/Date\.now\(\) \+ 120000/);
 assert.match(walletBridge,/const cfg = PROJECT_ID \? null : await loadPublicConfig/);
 assert.match(walletBridge,/if \(allowAuthentication && !appHandoffComplete\) return syncCurrentAccount\(true\)/);
