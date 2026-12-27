@@ -35,7 +35,7 @@ const formatMessage = (title: string, body: string) => `${title.trim()}\n\n${bod
 
 export async function publishTelegramChannelAnnouncement(title:string,body:string):Promise<boolean>{
   if(!env.telegramEnabled||!env.telegramChannelId) return false;
-  await sendTelegramMessage(env.telegramChannelId,\`📢 \${title}\\n\\n\${body}\\n\\nOfficial Zenith Protocol website: \${env.appOrigin}\`);
+  await sendTelegramMessage(env.telegramChannelId,'📢 '+title+'\n\n'+body+'\n\nOfficial Zenith Protocol website: '+env.appOrigin);
   return true;
 }
 
