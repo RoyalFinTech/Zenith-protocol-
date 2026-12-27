@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 const html=readFileSync(resolve(process.cwd(),'index.html'),'utf8');
 const walletBridge=readFileSync(resolve(process.cwd(),'src/wallet-bridge.ts'),'utf8');
 const dashboardCss=readFileSync(resolve(process.cwd(),'src/dashboard-experience.css'),'utf8');
+const supportPage=readFileSync(resolve(process.cwd(),'contact-admin.html'),'utf8');
+const adminPortal=readFileSync(resolve(process.cwd(),'../admin-portal/index.html'),'utf8');
 
 assert.ok(html.includes('<div class="splash-logo"><img src="/zenit-logo.png'));
 assert.match(html,/id="onboarding"/);
@@ -105,3 +107,9 @@ assert.match(html,/Activation time remaining/);
 assert.match(html,/Start a new activation/);
 assert.match(html,/html\.theme-light \.package-status-dock/);
 assert.match(walletBridge,/\/api\/packages\/purchases\/\$\{purchase\.id\}\/submit/);
+
+assert.match(supportPage,/class="success-logo" src="\/zenit-logo\.png"/);
+assert.match(supportPage,/respond within 24 hours/i);
+assert.match(supportPage,/id="successClose"/);
+assert.match(adminPortal,/id="supportCount"/);
+assert.match(adminPortal,/open_messages/);
