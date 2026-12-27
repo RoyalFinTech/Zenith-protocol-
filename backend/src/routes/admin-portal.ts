@@ -8,7 +8,7 @@ import { createPublicClient, http } from 'viem';
 import { env } from '../config.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 import { sendUserPushNotification } from '../services/notifications.js';
-import { enqueueTelegramAnnouncement, enqueueTelegramForUser } from '../services/telegram.js';
+import { enqueueTelegramAnnouncement, enqueueTelegramForUser, publishTelegramChannelAnnouncement } from '../services/telegram.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
@@ -424,7 +424,7 @@ router.get('/notifications',async(req,res,next)=>{try{
       (select count(*)::int from telegram_outbox where status='pending') as telegram_pending,
       (select count(*)::int from telegram_outbox where status='failed') as telegram_failed`)
   ]);
-  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null}});
+  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null,channelConfigured:Boolean(env.telegramChannelId)}});
 }catch(e){next(e)}});
 
 router.post('/notifications',async(req,res,next)=>{const client=await pool.connect();try{
@@ -442,6 +442,12 @@ router.post('/notifications',async(req,res,next)=>{const client=await pool.conne
       values($1,'announcement.published',$2::jsonb)`,[req.admin!.id,JSON.stringify({announcement_id:r.rows[0].id,title})]);
     await enqueueTelegramAnnouncement(client,title,body);
     await client.query('commit');
+    try {
+      const sent=await publishTelegramChannelAnnouncement(title,body);
+      if(!sent) console.log('Telegram channel announcement skipped: TELEGRAM_CHANNEL_ID is not configured.');
+    } catch(error) {
+      console.error('Telegram channel announcement failed:',error instanceof Error?error.message:'unknown error');
+    }
     res.status(201).json({mode,announcement:r.rows[0]});
     return;
   }

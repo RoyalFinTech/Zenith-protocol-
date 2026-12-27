@@ -17,6 +17,7 @@ const memberRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/me.t
 const configSource = readFileSync(fileURLToPath(new URL('../src/config.ts', import.meta.url)), 'utf8');
 const telegramServiceSource = readFileSync(fileURLToPath(new URL('../src/services/telegram.ts', import.meta.url)), 'utf8');
 const telegramRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/telegram.ts', import.meta.url)), 'utf8');
+const authRouteSource = readFileSync(fileURLToPath(new URL('../src/routes/auth.ts', import.meta.url)), 'utf8');
 const telegramMigrationSource = readFileSync(fileURLToPath(new URL('../../supabase/migrations/20261226230000_telegram_member_companion.sql', import.meta.url)), 'utf8');
 
 describe('admin portal static application', () => {
@@ -195,5 +196,33 @@ describe('member support screenshot and admin notification usability', () => {
     expect(html).toContain('data-notification-view');
     expect(html).toContain('data-support-attachment');
     expect(adminRouteSource).toContain('member_support_attachments');
+  });
+
+  it('provides a bounded Telegram FAQ and optional official-channel announcements', () => {
+    expect(configSource).toContain('TELEGRAM_CHANNEL_ID');
+    expect(configSource).toContain('telegramChannelId');
+    expect(telegramServiceSource).toContain('publishTelegramChannelAnnouncement');
+    expect(telegramServiceSource).toContain('answerKnownFaq');
+    expect(telegramServiceSource).toContain("command:'faq'");
+    expect(telegramServiceSource).toContain('we cannot recover that wallet or its keys');
+    expect(telegramServiceSource).toContain('I will not guess about account balances');
+    expect(adminRouteSource).toContain('publishTelegramChannelAnnouncement(title,body)');
+    expect(telegramServiceSource).toContain('Wallet signatures remain the only sign-in method');
+  });
+
+  it('keeps wallet-only sign-in while delivering withdrawal PIN recovery through linked Telegram', () => {
+    expect(authRouteSource).toContain("router.post('/pin/reset/request', requireAuth");
+    expect(authRouteSource).toContain("router.post('/pin/reset/verify', requireAuth");
+    expect(authRouteSource).toContain("sendTelegramPinRecoveryCode(linked.telegram_chat_id,code)");
+    expect(authRouteSource).toContain("purpose:'withdrawal_pin_only'");
+    expect(authRouteSource).toContain("interval '10 minutes'");
+    expect(authRouteSource).toContain("attempts>=5");
+    expect(authRouteSource).toContain("from telegram_member_links where user_id=$1");
+    expect(authRouteSource).toContain("router.post('/pin/change', requireAuth");
+    expect(telegramServiceSource).toContain("sendTelegramPinRecoveryCode");
+    expect(telegramServiceSource).toContain("It only resets your withdrawal PIN");
+    expect(authRouteSource).not.toContain('sendWhatsAppPinResetCode');
+    expect(publicHtml).toContain('/api/auth/pin/reset/request');
+    expect(publicHtml).toContain('/api/auth/pin/reset/verify');
   });
 });

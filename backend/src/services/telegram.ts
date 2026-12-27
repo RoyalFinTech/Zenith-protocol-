@@ -33,6 +33,16 @@ async function sendTelegramMessage(chatId: string, text: string, replyMarkup?: R
 
 const formatMessage = (title: string, body: string) => `${title.trim()}\n\n${body.trim()}`.slice(0, 4096);
 
+export async function sendTelegramPinRecoveryCode(chatId:string,code:string):Promise<void>{
+  await sendTelegramMessage(chatId,'🔐 Zenith Protocol withdrawal PIN recovery\n\nYour one-time recovery code is: '+code+'\n\nThis code expires in 10 minutes and can be used once. It only resets your withdrawal PIN; it cannot sign in, access your wallet or recover your wallet. If you did not request this, ignore this message. Never share this code with anyone.');
+}
+
+export async function publishTelegramChannelAnnouncement(title:string,body:string):Promise<boolean>{
+  if(!env.telegramEnabled||!env.telegramChannelId) return false;
+  await sendTelegramMessage(env.telegramChannelId,'📢 '+title+'\n\n'+body+'\n\nOfficial Zenith Protocol website: '+env.appOrigin);
+  return true;
+}
+
 export async function enqueueTelegramForUser(
   client: PoolClient,
   userId: string,
@@ -140,6 +150,7 @@ async function configureTelegramCommands(): Promise<void> {
   const commands=[
     {command:'start',description:'Start or link your Zenith Protocol account'},
     {command:'help',description:'See companion bot commands'},
+    {command:'faq',description:'Get answers to common wallet and platform questions'},
     {command:'app',description:'Open the ZENIT Mini App'},
     {command:'withdraw',description:'Open the secure withdrawal request screen'},
     {command:'status',description:'Check your linked account status'},
@@ -222,6 +233,26 @@ async function completeTelegramLink(token: string, chatId: string, telegramUserI
   }
 }
 
+
+function answerKnownFaq(question:string):string|null{
+  const q=question.toLowerCase();
+  if(/seed phrase|recovery phrase|secret phrase|private key|lost.*wallet|wallet.*lost|recover.*wallet|account recovery/.test(q))
+    return 'Wallet security: Zenith Protocol never holds or asks for your recovery phrase or private keys. Keep your recovery phrase written down and stored securely offline. If you lose access to your wallet and its recovery phrase, we cannot recover that wallet or its keys. A new wallet is a new identity and does not automatically restore your old account. Never send secret wallet information to anyone, including this bot.';
+  if(/otp|one.time password|verification code/.test(q))
+    return 'Zenith Protocol uses wallet-signature authentication. We do not use OTP for wallet sign-in or wallet recovery. A one-time Telegram code is available only for withdrawal PIN reset, and the member must still authenticate with their registered wallet. Connect your existing wallet and approve the ownership signature. Never share a code or secret with anyone claiming to be support.';
+  if(/withdraw|withdrawal|payout/.test(q))
+    return 'Withdrawals must be requested inside the official wallet-authenticated workspace. Connect and sign with your wallet, then enter your withdrawal PIN when prompted. The bot cannot approve or send payouts. Use /app to open the secure workspace.';
+  if(/deposit|package|activation|payment/.test(q))
+    return 'To activate a package, open your wallet-authenticated dashboard and review the package details and payment instructions. A pending activation may show a time window, but a submitted transaction must be verified on-chain. Do not send funds to addresses supplied in an unofficial chat.';
+  if(/referral|invite/.test(q))
+    return 'Your referral link is available after your Telegram account is linked to your ZENIT member account. Use /referral to retrieve it.';
+  if(/connect.*wallet|wallet.*connect|login|sign.?in|register|new account/.test(q))
+    return 'Your wallet address is your Zenith Protocol member identity. Connect the wallet you previously registered and approve the ownership signature to access your account. New wallets create a separate identity; they do not automatically access an existing wallet account.';
+  if(/support|contact|admin/.test(q))
+    return 'For help, open official Zenith Protocol support: '+env.appOrigin+'/contact-admin.html. Never send your recovery phrase, private key, wallet password or withdrawal PIN to support.';
+  return null;
+}
+
 async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
   const message = update.message;
   const chatId = message?.chat?.id == null ? '' : String(message.chat.id);
@@ -235,18 +266,25 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
     if (pairingToken) {
       const linked = await completeTelegramLink(pairingToken, chatId, telegramUserId, message?.from?.username ?? null);
       await sendTelegramMessage(chatId, linked
-        ? 'Your Telegram account is now linked to Zenith Protocol. You will receive only the updates you choose. Use /help to see available commands. Telegram is not used for wallet login or account recovery.'
+        ? 'Your Telegram account is now linked to Zenith Protocol. You will receive only the updates you choose. Use /help to see available commands. Telegram is not used for wallet login or wallet recovery. It can deliver a one-time code only to reset your withdrawal PIN after wallet authentication.'
         : 'That linking link is invalid, expired, or already used. Sign in with your wallet on the official Zenith Protocol website and generate a fresh Telegram link.');
       return;
     }
     await sendTelegramMessage(chatId,
-      'Welcome to the optional Zenith Protocol companion. To link notifications, first connect your wallet on the official website, open Notifications, and choose Link Telegram. Never send private keys or recovery phrases. This bot is not used for login, OTP, or account recovery.\n\nUse /help for commands.');
+      'Welcome to the optional Zenith Protocol companion. To link notifications, first connect your wallet on the official website, open Notifications, and choose Link Telegram. Zenith Protocol will never ask you to send your recovery phrase, private key, wallet password or withdrawal PIN. If you lose your wallet and recovery phrase, we cannot restore it. This bot is not used for login, OTP, or account recovery.\n\nUse /help for commands.');
     return;
   }
 
+  if (/^\/faq(?:@\w+)?$/.test(text)) {
+    await sendTelegramMessage(chatId,'Zenith Protocol quick answers:\n• Wallet access: connect your registered wallet and sign the ownership request.\n• Recovery: we cannot restore a lost wallet or replace a lost recovery phrase. A new wallet is a new identity.\n• OTP: not used for wallet sign-in or wallet recovery. A one-time code can be sent to your linked private Telegram chat for withdrawal PIN reset only, after wallet authentication.\n• Withdrawals: use the official Mini App, wallet signature and withdrawal PIN.\n• Deposits: follow payment instructions shown inside the authenticated website and wait for on-chain verification.\n• Referrals: link your Telegram account and use /referral.\n\nAsk a short question, or use /support for the team. Never share your recovery phrase or private key.');
+    return;
+  }
+  const faqReply=answerKnownFaq(text);
+  if(faqReply){await sendTelegramMessage(chatId,faqReply);return;}
+
   if (/^\/help(?:@\w+)?$/.test(text)) {
     await sendTelegramMessage(chatId,
-      'Zenith Protocol companion commands:\n/app — open the ZENIT Mini App\n/withdraw — open the secure withdrawal request screen\n/status — check your linked account status\n/referral — get your referral link\n/notifications — recent private updates\n/announcements — latest public announcements\n/support — open the official support page\n/settings — manage Telegram preferences on the website\n\nWallet signatures remain the only sign-in method. Withdrawals still require wallet authentication and your withdrawal PIN. This bot never asks for private keys, recovery phrases, or OTP codes.');
+      'Zenith Protocol companion commands:\n/faq — common wallet and platform questions\n/app — open the ZENIT Mini App\n/withdraw — open the secure withdrawal request screen\n/status — check your linked account status\n/referral — get your referral link\n/notifications — recent private updates\n/announcements — latest public announcements\n/support — open the official support page\n/settings — manage Telegram preferences on the website\n\nWallet signatures remain the only sign-in method. Withdrawals still require wallet authentication and your withdrawal PIN. This bot never asks for private keys, recovery phrases, or OTP codes.');
     return;
   }
 
@@ -316,7 +354,7 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
     await sendTelegramMessage(chatId, summary || 'There are no recent public announcements.');
     return;
   }
-  await sendTelegramMessage(chatId, 'Use /help to see Zenith Protocol companion commands.');
+  await sendTelegramMessage(chatId, 'I could not confidently match that question to an approved answer. Use /faq for common topics or contact the Zenith Protocol team here: '+env.appOrigin+'/contact-admin.html. I will not guess about account balances, deposits, withdrawals or transaction status. Never share your recovery phrase or private key.');
 }
 
 export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void> {

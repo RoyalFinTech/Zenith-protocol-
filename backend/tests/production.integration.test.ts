@@ -382,15 +382,21 @@ describeProduction('production API against a real PostgreSQL test database', () 
       'select count(*)::int as count from user_sessions where user_id=$1 and revoked_at is null', [userId]
     );
     await database.pool.query(
-      `insert into pin_reset_challenges(id,user_id,whatsapp_number,otp_hash,expires_at)
-       values($1,$2,'+15555550123',$3,now()+interval '10 minutes')`,
+      `insert into telegram_member_links(user_id,telegram_chat_id,telegram_user_id,telegram_username)
+       values($1,77777777,88888888,'ci_member') on conflict(user_id) do update
+       set telegram_chat_id=excluded.telegram_chat_id,telegram_user_id=excluded.telegram_user_id`,
+      [userId]
+    );
+    await database.pool.query(
+      `insert into pin_reset_challenges(id,user_id,whatsapp_number,telegram_chat_id,otp_hash,expires_at)
+       values($1,$2,null,77777777,$3,now()+interval '10 minutes')`,
       [challengeId,userId,otpHash]
     );
     try {
       const response = await request('/api/auth/pin/reset/verify', {
         method:'POST',
-        headers:{'content-type':'application/json'},
-        body:JSON.stringify({challengeId,code:recoveryCode,newPin:'5731'})
+        headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},
+        body:JSON.stringify({challengeId,code:recoveryCode,newPin:'5731',confirmation:'5731'})
       });
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({updated:true,purpose:'withdrawal_pin'});
@@ -404,6 +410,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(savedPin.rows[0]?.pin_hash).toMatch(/^scrypt\$/);
     } finally {
       await database.pool.query('delete from pin_reset_challenges where id=$1',[challengeId]);
+      await database.pool.query('delete from telegram_member_links where user_id=$1',[userId]);
       await database.pool.query('update app_users set pin_hash=null where id=$1',[userId]);
     }
   });
