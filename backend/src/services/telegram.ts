@@ -265,24 +265,24 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
     await sendTelegramMessage(chatId, 'This Telegram chat is not linked to a Zenith Protocol member account. Connect your wallet on the official website and use Notifications → Link Telegram first.');
     return;
   }
-  if (/^\/app(?:@\\w+)?$/.test(text)) {
+  if (/^\/app(?:@\w+)?$/.test(text)) {
     await sendTelegramMessage(chatId,'Open your secure Zenith Protocol Mini App. You will still sign in with your connected wallet.',{
       inline_keyboard:[[{text:'Open ZENIT Mini App',web_app:{url:`${env.appOrigin}/telegram-app.html`}}]]
     });
     return;
   }
-  if (/^\/withdraw(?:@\\w+)?$/.test(text)) {
+  if (/^\/withdraw(?:@\w+)?$/.test(text)) {
     await sendTelegramMessage(chatId,'For your security, withdrawals are completed inside the wallet-authenticated ZENIT Mini App. You must connect your wallet and enter your withdrawal PIN; the bot cannot approve or send a payout for you.',{
       inline_keyboard:[[{text:'Request a withdrawal',web_app:{url:`${env.appOrigin}/telegram-app.html?flow=withdraw`}}]]
     });
     return;
   }
-  if (/^\/status(?:@\\w+)?$/.test(text)) {
+  if (/^\/status(?:@\w+)?$/.test(text)) {
     const wallet=linked.wallet_address||'';
     const masked=wallet.length>12?wallet.slice(0,6)+'…'+wallet.slice(-4):'Not available';
     const status=linked.account_status==='active'?'Active':'Suspended';
-    const reason=linked.account_status==='active'||!linked.suspension_reason?'':'\\nRecorded reason: '+linked.suspension_reason;
-    await sendTelegramMessage(chatId,`Zenith Protocol account status: ${status}\\nWallet: ${masked}${reason}${linked.account_status==='active'?'':'\\nReconnect your wallet on the official website to request an account review.'}`);
+    const reason=linked.account_status==='active'||!linked.suspension_reason?'':'\nRecorded reason: '+linked.suspension_reason;
+    await sendTelegramMessage(chatId,`Zenith Protocol account status: ${status}\nWallet: ${masked}${reason}${linked.account_status==='active'?'':'\nReconnect your wallet on the official website to request an account review.'}`);
     return;
   }
   if (/^\/referral(?:@\w+)?$/.test(text)) {
