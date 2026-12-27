@@ -63,6 +63,16 @@ describe('admin portal static application', () => {
     expect(html).toContain('Member profile');
     expect(html).toContain('/users/');
     expect(html).toContain('Daily accrued platform revenue');
+    expect(adminRouteSource).toContain("req.query.granularity??\u0027day\u0027");
+    expect(adminRouteSource).toContain("date_trunc($2,created_at)");
+    expect(adminRouteSource).toContain("type='deposit'");
+    expect(adminRouteSource).toContain("from chain_settlement_evidence where observed_at");
+    expect(html).toContain('Member growth');
+    expect(html).toContain('Completed deposit trend');
+    expect(html).toContain('Settlement evidence activity');
+    expect(html).toContain('id="chartGranularity"');
+    expect(html).toContain('Weekly');
+    expect(html).toContain('Yearly');
     expect(html).toContain('/chain-health');
     expect(html).toContain('data-tab="transactions"');
     expect(html).toContain('/transactions?limit=500');
