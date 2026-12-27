@@ -715,15 +715,20 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const submittedHash = `0x${'a'.repeat(64)}`;
     const submitted = await database.pool.query<{id:string}>(
       `insert into package_purchases(
-         user_id,package_id,amount,asset,status,payment_tx_hash,
+         user_id,package_id,amount,asset,status,
          package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
-       ) values($1,$2,30,'USDT','pending',$3,'starter',20,70,10,'[]'::jsonb)
+       ) values($1,$2,30,'USDT','pending','starter',20,70,10,'[]'::jsonb)
        returning id`,
-      [userId,second!.id,submittedHash]
+      [userId,second!.id]
     );
 
     try {
       const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const savedHash = await request(`/api/packages/purchases/${submitted.rows[0]!.id}/submit`, {
+        method:'POST', headers:authorization, body:JSON.stringify({txHash:submittedHash})
+      });
+      expect(savedHash.status).toBe(200);
+      expect(await savedHash.json()).toMatchObject({status:'pending',paymentTxHash:submittedHash});
       const list = await request('/api/packages/purchases?limit=20', { headers: authorization });
       expect(list.status).toBe(200);
       const purchases = (await list.json()).purchases as Array<{id:string;activation_expires_at:string|null}>;
