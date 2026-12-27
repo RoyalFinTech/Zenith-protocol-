@@ -466,8 +466,9 @@ router.get('/support-messages/:messageId/attachments/:attachmentId',async(req,re
   const messageId=String(req.params.messageId),attachmentId=String(req.params.attachmentId);
   if(!/^[0-9a-f-]{36}$/i.test(messageId)||!/^[0-9a-f-]{36}$/i.test(attachmentId)) throw new HttpError(400,'Invalid attachment reference');
   const r=await query(`select a.file_name,a.mime_type,a.content from member_support_attachments a where a.id=$1 and a.support_message_id=$2`,[attachmentId,messageId]);
-  if(!r.rowCount) throw new HttpError(404,'Support attachment not found');
-  res.setHeader('Content-Type',r.rows[0].mime_type);res.setHeader('Content-Disposition','inline; filename="'+String(r.rows[0].file_name).replace(/["\\\\]/g,'_')+'"');res.setHeader('Cache-Control','private, no-store');res.send(r.rows[0].content);
+  const attachment=r.rows[0];
+  if(!attachment) throw new HttpError(404,'Support attachment not found');
+  res.setHeader('Content-Type',attachment.mime_type);res.setHeader('Content-Disposition','inline; filename="'+String(attachment.file_name).replace(/["\\\\]/g,'_')+'"');res.setHeader('Cache-Control','private, no-store');res.send(attachment.content);
 }catch(e){next(e)}});
 
 router.patch('/support-messages/:messageId',async(req,res,next)=>{const client=await pool.connect();try{
