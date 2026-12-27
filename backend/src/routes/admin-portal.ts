@@ -454,10 +454,21 @@ router.get('/support-messages',async(req,res,next)=>{try{
   if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'Support inbox access denied');
   const limit=parseLimit(req.query.limit,100,300);
   const r=await query(`select m.id,m.category,m.subject,m.message,m.status,m.created_at,m.updated_at,
-    m.admin_note,m.responded_at,u.id as user_id,u.username,u.display_name,u.wallet_address
+    m.admin_note,m.responded_at,u.id as user_id,u.username,u.display_name,u.wallet_address,
+    coalesce((select json_agg(json_build_object('id',a.id,'file_name',a.file_name,'mime_type',a.mime_type,'byte_size',a.byte_size,'created_at',a.created_at) order by a.created_at) from member_support_attachments a where a.support_message_id=m.id),'[]'::json) as attachments
     from member_support_messages m join app_users u on u.id=m.user_id
     order by case m.status when 'open' then 0 when 'in_progress' then 1 else 2 end,m.created_at desc limit $1`,[limit]);
   res.json({messages:r.rows});
+}catch(e){next(e)}});
+
+router.get('/support-messages/:messageId/attachments/:attachmentId',async(req,res,next)=>{try{
+  if(!['super_admin','admin','support'].includes(req.admin!.role)) throw new HttpError(403,'Support attachment access denied');
+  const messageId=String(req.params.messageId),attachmentId=String(req.params.attachmentId);
+  if(!/^[0-9a-f-]{36}$/i.test(messageId)||!/^[0-9a-f-]{36}$/i.test(attachmentId)) throw new HttpError(400,'Invalid attachment reference');
+  const r=await query(`select a.file_name,a.mime_type,a.content from member_support_attachments a where a.id=$1 and a.support_message_id=$2`,[attachmentId,messageId]);
+  const attachment=r.rows[0];
+  if(!attachment) throw new HttpError(404,'Support attachment not found');
+  res.setHeader('Content-Type',attachment.mime_type);res.setHeader('Content-Disposition','inline; filename="'+String(attachment.file_name).replace(/["\\\\]/g,'_')+'"');res.setHeader('Cache-Control','private, no-store');res.send(attachment.content);
 }catch(e){next(e)}});
 
 router.patch('/support-messages/:messageId',async(req,res,next)=>{const client=await pool.connect();try{
