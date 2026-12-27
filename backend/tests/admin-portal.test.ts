@@ -173,7 +173,7 @@ describe('member support screenshot and admin notification usability', () => {
     expect(adminRouteSource).toContain("router.get('/support-messages/:messageId/attachments/:attachmentId'");
     expect(adminRouteSource).toContain("Support attachment access denied");
     expect(adminRouteSource).toContain("Cache-Control','private, no-store");
-    expect(serverSource).toContain("express.json({limit:'7mb'})");
+    expect(serverSource).toContain("express.json({limit:'17mb'})");
     expect(contactPage).toContain('id="screenshots"');
     expect(contactPage).toContain('image/jpeg,image/png,image/webp');
   });
