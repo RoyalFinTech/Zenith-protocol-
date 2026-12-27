@@ -197,7 +197,7 @@ export async function configureTelegramWebhook(): Promise<void> {
   console.log('Telegram webhook configured.');
 }
 
-async function completeTelegramLink(token: string, chatId: string, telegramUserId: string, username: string | null): Promise<boolean> {
+export async function completeTelegramLink(token: string, chatId: string, telegramUserId: string, username: string | null): Promise<{ linked: boolean; reassigned: boolean }> {
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const client = await pool.connect();
   try {
@@ -210,23 +210,47 @@ async function completeTelegramLink(token: string, chatId: string, telegramUserI
     );
     if (!pair.rowCount) {
       await client.query('rollback');
-      return false;
+      return { linked: false, reassigned: false };
     }
-    await client.query(`delete from telegram_outbox where user_id=$1 and status in ('pending','sending')`, [pair.rows[0].user_id]);
+    const targetUserId = pair.rows[0].user_id as string;
+    await client.query(`delete from telegram_outbox where user_id=$1 and status in ('pending','sending')`, [targetUserId]);
+
+    // A valid pairing token is issued only inside a wallet-authenticated session.
+    // Possession of the Telegram private chat proves control of the notification
+    // destination, so a fresh pairing can move this optional connection from an
+    // older member account without transferring or recovering either wallet.
+    const previousLinks = await client.query<{ user_id: string }>(
+      `delete from telegram_member_links
+       where (telegram_chat_id=$2 or telegram_user_id=$3) and user_id<>$1
+       returning user_id`,
+      [targetUserId, chatId, telegramUserId]
+    );
+    for (const previous of previousLinks.rows) {
+      await client.query(
+        `delete from telegram_outbox where user_id=$1 and status in ('pending','sending')`,
+        [previous.user_id]
+      );
+      await client.query(
+        `insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
+         values($1,'telegram_link_reassigned','telegram_member_link',$1,$2)`,
+        [targetUserId, JSON.stringify({ previousUserId: previous.user_id, channel: 'telegram', reason: 'wallet_authenticated_relink' })]
+      );
+    }
+
     await client.query(
       `insert into telegram_member_links(user_id,telegram_chat_id,telegram_user_id,telegram_username)
        values($1,$2,$3,$4)
        on conflict(user_id) do update set telegram_chat_id=excluded.telegram_chat_id,
          telegram_user_id=excluded.telegram_user_id,telegram_username=excluded.telegram_username,
          linked_at=now(),updated_at=now()`,
-      [pair.rows[0].user_id, chatId, telegramUserId, username]
+      [targetUserId, chatId, telegramUserId, username]
     );
     await client.query('update telegram_link_tokens set consumed_at=now() where token_hash=$1', [tokenHash]);
     await client.query('commit');
-    return true;
+    return { linked: true, reassigned: previousLinks.rowCount > 0 };
   } catch (error) {
     await client.query('rollback').catch(() => undefined);
-    if ((error as { code?: string })?.code === '23505') return false;
+    if ((error as { code?: string })?.code === '23505') return { linked: false, reassigned: false };
     throw error;
   } finally {
     client.release();
@@ -264,10 +288,12 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
   if (start) {
     const pairingToken = start[1];
     if (pairingToken) {
-      const linked = await completeTelegramLink(pairingToken, chatId, telegramUserId, message?.from?.username ?? null);
-      await sendTelegramMessage(chatId, linked
-        ? 'Your Telegram account is now linked to Zenith Protocol. You will receive only the updates you choose. Use /help to see available commands. Telegram is not used for wallet login or wallet recovery. It can deliver a one-time code only to reset your withdrawal PIN after wallet authentication.'
-        : 'That linking link is invalid, expired, or already used. Sign in with your wallet on the official Zenith Protocol website and generate a fresh Telegram link.');
+      const result = await completeTelegramLink(pairingToken, chatId, telegramUserId, message?.from?.username ?? null);
+      await sendTelegramMessage(chatId, result.linked
+        ? (result.reassigned
+          ? 'Your Telegram account has been moved and linked to this Zenith Protocol member account. The previous member account is no longer connected to this Telegram chat. This changes notifications and withdrawal-PIN code delivery only; it does not move wallet ownership or sign you in. Wallet signatures remain required. Use /help for commands.'
+          : 'Your Telegram account is now linked to Zenith Protocol. You will receive only the updates you choose. Use /help to see available commands. Telegram is not used for wallet login or wallet recovery. It can deliver a one-time code only to reset your withdrawal PIN after wallet authentication.')
+        : 'This link is no longer active. It may have expired, already been used, or been replaced by a newer link. Return to the wallet-authenticated Zenith Protocol account you want to link, generate a fresh Telegram link, and open that newest link within 10 minutes.');
       return;
     }
     await sendTelegramMessage(chatId,
