@@ -103,6 +103,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminId = randomUUID();
     let appealId = '';
     let suspensionNotificationId = '';
+    let reviewNonceValue = '';
     const adminEmail = `ci-super-${randomUUID().slice(0,8)}@example.test`;
     const adminPassword = 'CI-Super-Admin-Passphrase-2026!';
     const passwordHash = await hashAdminPassword(adminPassword);
@@ -144,6 +145,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       });
       expect(reviewChallenge.status).toBe(200);
       const challenge = await reviewChallenge.json() as {nonce:string;message:string};
+      reviewNonceValue = challenge.nonce;
       const reviewSignature = await testWallet.signMessage({message:challenge.message});
       const loginWithReviewSignature = await request('/api/auth/verify',{
         method:'POST',headers:{'content-type':'application/json'},
@@ -195,6 +197,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       token = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId:renewedId});
     } finally {
       if(appealId) await database.pool.query('delete from member_support_messages where id=$1',[appealId]);
+      if(reviewNonceValue) await database.pool.query('delete from auth_nonces where nonce=$1',[reviewNonceValue]);
       if(suspensionNotificationId) await database.pool.query('delete from notifications where id=$1',[suspensionNotificationId]);
       await database.pool.query(`update app_users set account_status='active',suspended_at=null,suspension_reason=null where id=$1`, [userId]);
       await database.pool.query(`delete from admin_users where id=$1`, [adminId]);
