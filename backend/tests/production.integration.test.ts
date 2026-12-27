@@ -130,6 +130,8 @@ describeProduction('production API against a real PostgreSQL test database', () 
         method: 'PATCH', headers, body: JSON.stringify({ action: 'suspend', reason: 'CI suspension acceptance test' })
       });
       expect(suspended.status).toBe(200);
+      const suspendedData = await suspended.json() as {notificationCreated:boolean};
+      expect(suspendedData.notificationCreated).toBe(true);
       const account = await database.pool.query<{account_status:string;suspended_at:Date|null;suspension_reason:string|null}>(
         `select account_status,suspended_at,suspension_reason from app_users where id=$1`, [userId]
       );
