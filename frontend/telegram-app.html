@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071321">
+  <title>Zenith Protocol Mini App</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:#071321;color:#f4f6fa}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 0,rgba(198,162,75,.18),transparent 45%),#071321}
+    main{width:min(440px,100%);padding:30px 24px;border:1px solid rgba(240,207,114,.3);border-radius:24px;background:linear-gradient(145deg,#102239,#091624);box-shadow:0 24px 70px rgba(0,0,0,.38);text-align:center}
+    .logo{width:84px;height:84px;object-fit:contain;margin:0 auto 16px}
+    .eyebrow{color:#e5c36e;font-size:11px;font-weight:800;letter-spacing:.16em}
+    h1{margin:10px 0 12px;font-size:26px;line-height:1.2}
+    p{margin:0 auto 22px;color:#bdc9d7;font-size:14px;line-height:1.65}
+    .actions{display:grid;gap:10px}
+    button,a{display:block;width:100%;padding:14px 16px;border:1px solid #c6a24b;border-radius:12px;background:#c6a24b;color:#101927;font-size:14px;font-weight:800;text-decoration:none;cursor:pointer}
+    .secondary{background:transparent;color:#f4f6fa;border-color:rgba(255,255,255,.2)}
+    .foot{margin-top:18px;color:#91a1b5;font-size:11px;line-height:1.55}
+  </style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <main>
+    <img class="logo" src="/zenit-logo.png" alt="Zenith Protocol logo">
+    <div class="eyebrow">ZENITH PROTOCOL</div>
+    <h1>Your member workspace, inside Telegram</h1>
+    <p>Open your secure wallet-first workspace, manage account activity, or continue to the withdrawal request screen.</p>
+    <div class="actions">
+      <button id="openDashboard" type="button">Open member dashboard</button>
+      <button id="requestWithdrawal" class="secondary" type="button">Request a withdrawal</button>
+      <a class="secondary" href="/contact-admin.html">Contact support</a>
+    </div>
+    <div class="foot">Wallet signatures remain required for account access. Withdrawals require your withdrawal PIN. Never share private keys, recovery phrases or OTP codes in Telegram.</div>
+  </main>
+  <script>
+    (function(){
+      const webApp=window.Telegram&&window.Telegram.WebApp;
+      webApp?.ready();webApp?.expand();
+      webApp?.setHeaderColor?.('#071321');webApp?.setBackgroundColor?.('#071321');
+      function open(flow){
+        const target=new URL('/',window.location.origin);
+        target.searchParams.set('telegram','1');
+        if(flow)target.searchParams.set('flow',flow);
+        window.location.assign(target.toString());
+      }
+      document.getElementById('openDashboard').addEventListener('click',()=>open(''));
+      document.getElementById('requestWithdrawal').addEventListener('click',()=>open('withdraw'));
+      if(webApp?.MainButton){
+        webApp.MainButton.setText('Open member dashboard');
+        webApp.MainButton.show();
+        webApp.MainButton.onClick(()=>open(''));
+      }
+    })();
+  </script>
+</body>
+</html>
