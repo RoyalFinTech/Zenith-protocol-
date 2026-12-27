@@ -143,20 +143,20 @@ describeProduction('production API against a real PostgreSQL test database', () 
       suspensionNotificationId = suspensionNotice.rows[0]!.id;
 
       const reviewChallenge = await request('/api/auth/review-nonce',{
-        method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({address:testAddress})
+        method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.123'},body:JSON.stringify({address:testAddress})
       });
       expect(reviewChallenge.status).toBe(200);
       const challenge = await reviewChallenge.json() as {nonce:string;message:string};
       reviewNonceValue = challenge.nonce;
       const reviewSignature = await testWallet.signMessage({message:challenge.message});
       const loginWithReviewSignature = await request('/api/auth/verify',{
-        method:'POST',headers:{'content-type':'application/json'},
+        method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.123'},
         body:JSON.stringify({address:testAddress,nonce:challenge.nonce,signature:reviewSignature})
       });
       expect(loginWithReviewSignature.status).toBe(400);
 
       const review = await request('/api/auth/suspension-review',{
-        method:'POST',headers:{'content-type':'application/json'},
+        method:'POST',headers:{'content-type':'application/json','x-forwarded-for':'198.51.100.123'},
         body:JSON.stringify({
           address:testAddress,nonce:challenge.nonce,signature:reviewSignature,
           reasonCode:'system_check',
