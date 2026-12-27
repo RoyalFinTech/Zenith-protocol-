@@ -91,10 +91,10 @@ assert.match(html, /This code resets only your withdrawal PIN/);
 // This catches parse-time failures that otherwise prevent the submit handler
 // from being registered and silently reload/clear the member's form.
 const supportHtml = readFileSync(resolve(process.cwd(), 'contact-admin.html'), 'utf8');
-const supportScripts = [...supportHtml.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+const supportScripts = [...supportHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 assert.ok(supportScripts.length > 0, 'Support page must include its controller script');
 assert.doesNotThrow(() => new vm.Script(supportScripts.at(-1)[1]), 'Support page controller must parse before it can register submission and confirmation handlers');
 assert.match(supportHtml, /id="supportSuccess" class="success-overlay hidden"/);
 assert.match(supportHtml, /id="successTitle">Thank you for contacting Zenith Protocol/);
 assert.match(supportHtml, /respond within 24 hours/);
-assert.match(supportHtml, /classList\\.remove\\('hidden'\\)/);
+assert.match(supportHtml, /classList\.remove\('hidden'\)/);
