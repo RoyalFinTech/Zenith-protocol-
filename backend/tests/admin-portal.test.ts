@@ -180,7 +180,7 @@ describe('member support screenshot and admin notification usability', () => {
 
   it('makes admin notification and support review controls actionable', () => {
     expect(html).toContain('id="adminNotificationBell"');
-    expect(html).toContain('data-open-tab="notifications"');
+    expect(html).toContain('data-scroll-target="adminNotificationHistory"');
     expect(html).toContain('data-open-tab="support"');
     expect(html).toContain('data-notification-view');
     expect(html).toContain('data-support-attachment');
