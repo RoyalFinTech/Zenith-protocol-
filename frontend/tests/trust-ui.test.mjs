@@ -369,3 +369,8 @@ assert.match(html, /Keep your recovery phrase written down and stored securely o
 assert.match(html, /Zenith Protocol staff and our Telegram bot will never ask you to send them/);
 assert.match(html, /we cannot recover the wallet or its keys/);
 assert.match(html, /walletSafetyNotice\(\)/);
+
+assert.doesNotMatch(html, /api\/auth\/pin\/reset\/(?:request|verify)/);
+assert.doesNotMatch(html, /SEND RECOVERY CODE|Enter recovery code|ACCOUNT RECOVERY/);
+assert.match(html, /OTP recovery is disabled/);
+assert.match(html, /No OTP or wallet account recovery is offered/);
