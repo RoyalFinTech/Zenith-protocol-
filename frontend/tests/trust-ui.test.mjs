@@ -65,6 +65,9 @@ assert.doesNotMatch(html, /dash-3d-scene|dash-coin-stack/);
 assert.match(html, /function wallet3DVisual\(\)/);
 assert.match(html, /wallet-premium-hero/);
 assert.match(html, /wallet-3d-stage/);
+assert.match(html, /YOUR REFERRAL CODE/);
+assert.match(html, /CONTINUE WITH REFERRAL/);
+assert.match(html, /This invitation will be linked to your wallet and used for your Starter package sponsor and matrix placement/);
 
 assert.match(html, /data-action="package-preview"/);
 assert.match(html, /function withdrawalModal\(\)/);
