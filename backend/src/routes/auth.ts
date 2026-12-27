@@ -5,9 +5,9 @@ import { env } from '../config.js';
 import { randomNonce, randomReferralCode } from '../utils/crypto.js';
 import { issueSession } from '../services/jwt.js';
 import { HttpError } from '../utils/http.js';
-import { enqueueTelegramForUser } from '../services/telegram.js';
+import { enqueueTelegramForUser, sendTelegramPinRecoveryCode } from '../services/telegram.js';
 import { v4 as uuid } from 'uuid';
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual, createPublicKey, verify as verifySignature } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, createPublicKey, verify as verifySignature } from 'node:crypto';
 import { sendWelcomeEmail } from '../services/email.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -239,12 +239,70 @@ router.post('/pin/change', requireAuth, async (req,res,next)=>{
   }catch(e){next(e);}
 });
 
-router.post('/pin/reset/request', (_req,res) => {
-  res.status(410).json({ error: 'OTP-based PIN recovery is disabled. Connect your registered wallet, open Profile → Withdrawal Security, and create a new withdrawal PIN.' });
+router.post('/pin/reset/request', requireAuth, async (req,res,next)=>{
+  try{
+    const userId=req.auth!.userId;
+    const linked=(await query<{telegram_chat_id:string}>(
+      `select telegram_chat_id::text from telegram_member_links where user_id=$1 limit 1`,[userId]
+    )).rows[0];
+    if(!linked) throw new HttpError(409,'Link your Telegram account first in Notifications → Telegram before requesting PIN recovery');
+    const recent=(await query<{count:string}>(
+      `select count(*)::text as count from pin_reset_challenges where user_id=$1 and created_at>now()-interval '30 minutes'`,[userId]
+    )).rows[0];
+    if(Number(recent?.count??0)>=3) throw new HttpError(429,'Too many recovery codes requested. Try again in 30 minutes.');
+    await query(`update pin_reset_challenges set consumed_at=now() where user_id=$1 and consumed_at is null`,[userId]);
+    const challengeId=uuid();
+    const code=String(randomInt(0,1000000)).padStart(6,'0');
+    const otpHash=createHash('sha256').update(code).digest('hex');
+    await query(
+      `insert into pin_reset_challenges(id,user_id,whatsapp_number,telegram_chat_id,otp_hash,expires_at)
+       values($1,$2,null,$3,$4,now()+interval '10 minutes')`,
+      [challengeId,userId,linked.telegram_chat_id,otpHash]
+    );
+    try{await sendTelegramPinRecoveryCode(linked.telegram_chat_id,code);}
+    catch(error){
+      await query(`delete from pin_reset_challenges where id=$1`,[challengeId]);
+      console.error('ZENIT Telegram PIN recovery delivery failed',error instanceof Error?error.message:'unknown error');
+      throw new HttpError(502,'Unable to deliver a recovery code to your linked Telegram account. Check that you have started the official bot and try again.');
+    }
+    res.status(202).json({accepted:true,challengeId,expiresInSeconds:600,delivery:'telegram'});
+  }catch(e){next(e);}
 });
 
-router.post('/pin/reset/verify', (_req,res) => {
-  res.status(410).json({ error: 'OTP-based PIN recovery is disabled. Connect your registered wallet, open Profile → Withdrawal Security, and create a new withdrawal PIN.' });
+router.post('/pin/reset/verify', requireAuth, async (req,res,next)=>{
+  const client=await pool.connect();
+  try{
+    const challengeId=String(req.body?.challengeId??'');
+    const code=String(req.body?.code??'').trim();
+    const newPin=String(req.body?.newPin??'').trim();
+    const confirmation=String(req.body?.confirmation??'').trim();
+    if(!/^[0-9a-fA-F-]{36}$/.test(challengeId)||!/^[0-9]{6}$/.test(code)||!PIN_PATTERN.test(newPin)||newPin!==confirmation)
+      throw new HttpError(400,'Enter the 6-digit Telegram code and matching new 4-digit PIN entries');
+    await client.query('begin');
+    const row=(await client.query<{id:string;user_id:string;otp_hash:string;attempts:number;expires_at:Date;consumed_at:Date|null;telegram_chat_id:string}>(
+      `select id,user_id,otp_hash,attempts,expires_at,consumed_at,telegram_chat_id::text from pin_reset_challenges where id=$1 and user_id=$2 for update`,
+      [challengeId,req.auth!.userId]
+    )).rows[0];
+    if(!row||row.consumed_at) throw new HttpError(400,'This recovery code is invalid or has already been used');
+    if(new Date(row.expires_at).getTime()<Date.now()) throw new HttpError(400,'This recovery code has expired. Request a new code.');
+    if(row.attempts>=5) throw new HttpError(429,'Too many incorrect recovery attempts. Request a new code.');
+    const supplied=createHash('sha256').update(code).digest();
+    const expected=Buffer.from(row.otp_hash,'hex');
+    const valid=expected.length===supplied.length&&timingSafeEqual(expected,supplied);
+    if(!valid){
+      const attempts=row.attempts+1;
+      await client.query(`update pin_reset_challenges set attempts=$1,consumed_at=case when $1>=5 then now() else consumed_at end where id=$2`,[attempts,row.id]);
+      await client.query('commit');
+      throw new HttpError(401,'Incorrect recovery code');
+    }
+    const pinHash=await hashPin(newPin);
+    await client.query(`update app_users set pin_hash=$1,pin_failed_attempts=0,pin_locked_until=null,updated_at=now() where id=$2`,[pinHash,req.auth!.userId]);
+    await client.query(`update pin_reset_challenges set consumed_at=now() where id=$1 and consumed_at is null`,[row.id]);
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'pin_reset','app_user',$1,$2)`,[req.auth!.userId,JSON.stringify({channel:'telegram',purpose:'withdrawal_pin_only'})]);
+    await client.query('commit');
+    res.json({updated:true,purpose:'withdrawal_pin',delivery:'telegram'});
+  }catch(e){await client.query('rollback').catch(()=>{});next(e);}
+  finally{client.release();}
 });
 
 router.post('/webauthn/register/options', requireAuth, async (req,res,next)=>{
