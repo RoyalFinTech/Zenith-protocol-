@@ -63,7 +63,7 @@ describe('admin portal static application', () => {
     expect(html).toContain('Member profile');
     expect(html).toContain('/users/');
     expect(html).toContain('Daily accrued platform revenue');
-    expect(adminRouteSource).toContain("granularity=\u0027day\u0027");
+    expect(adminRouteSource).toContain("req.query.granularity??\u0027day\u0027");
     expect(adminRouteSource).toContain("date_trunc($2,created_at)");
     expect(adminRouteSource).toContain("type='deposit'");
     expect(adminRouteSource).toContain("from chain_settlement_evidence where observed_at");
