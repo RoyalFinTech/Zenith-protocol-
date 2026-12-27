@@ -359,3 +359,13 @@ assert.match(html, /\/api\/auth\/pin\/change/);
 assert.match(html, /PIN_SETUP_REQUIRED/);
 assert.match(html, /Create your withdrawal PIN/);
 assert.match(html, /hasPin\?"CHANGE WITHDRAWAL PIN/);
+
+
+// Wallet custody and recovery warnings must remain visible at the main member touchpoints.
+assert.match(html, /Protect your wallet:/);
+assert.match(html, /function walletSafetyNotice\(\)/);
+assert.match(html, /Your wallet is your ZENIT account identity/);
+assert.match(html, /Keep your recovery phrase written down and stored securely offline/);
+assert.match(html, /Zenith Protocol staff and our Telegram bot will never ask you to send them/);
+assert.match(html, /we cannot recover the wallet or its keys/);
+assert.match(html, /walletSafetyNotice\(\)/);
