@@ -100,3 +100,8 @@ assert.match(html,/classList\.add\("wallet-welcome-active"\)/);
 assert.match(html,/classList\.remove\("wallet-welcome-active"\)/);
 assert.match(walletBridge,/switchChain\(adapter\.wagmiConfig, \{ chainId: BSC_CHAIN_ID \}\)/);
 assert.match(walletBridge,/async function ensureBscNetwork\(\)/);
+
+assert.match(html,/Activation time remaining/);
+assert.match(html,/Start a new activation/);
+assert.match(html,/html\.theme-light \.package-status-dock/);
+assert.match(walletBridge,/\/api\/packages\/purchases\/\$\{purchase\.id\}\/submit/);
