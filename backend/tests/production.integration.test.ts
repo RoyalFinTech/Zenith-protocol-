@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import { issueSession } from '../src/services/jwt.js';
 import { completeTelegramLink } from '../src/services/telegram.js';
 import { adminLogin, hashAdminPassword } from '../src/services/admin-auth.js';
-import { createHash, randomBytes, randomUUID, scryptSync } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, scryptSync } from 'node:crypto';
 import { privateKeyToAccount } from 'viem/accounts';
 
 const integrationEnvironmentReady = Boolean(process.env.DATABASE_URL && process.env.JWT_SECRET);
