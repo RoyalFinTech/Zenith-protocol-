@@ -45,7 +45,7 @@ try {
     if (anyAdmin.rowCount) {
       console.log('An administrator already exists; provisioning skipped. Use the admin Security flow to manage credentials.');
     } else {
-      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error('ADMIN_EMAIL must be a valid email address when provisioning the first demo administrator.');
       }
       if (password.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters when provisioning the first demo administrator.');
@@ -53,7 +53,7 @@ try {
       const derived = await scrypt(password, salt, 64);
       const passwordHash = `scrypt$${salt}$${Buffer.from(derived).toString('hex')}`;
       const inserted = await client.query(
-        'insert into public.admin_users(email,password_hash,role) values($1,$2,\\'super_admin\\') returning id,email,is_active,role,created_at',
+        'insert into public.admin_users(email,password_hash,role) values($1,$2,\'super_admin\') returning id,email,is_active,role,created_at',
         [email, passwordHash]
       );
       console.log(`Admin account provisioned: ${inserted.rows[0].email}`);
