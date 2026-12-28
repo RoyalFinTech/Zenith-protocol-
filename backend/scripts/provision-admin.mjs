@@ -55,7 +55,7 @@ try {
       const anyAdmin = await client.query('select id from public.admin_users limit 1');
       if (anyAdmin.rowCount) throw new Error('An administrator already exists. Use the admin Security flow to change credentials or add staff.');
       const inserted = await client.query(
-        'insert into public.admin_users(email,password_hash,role) values($1,$2,\\'super_admin\\') returning id,email,is_active,role,created_at',
+        'insert into public.admin_users(email,password_hash,role) values($1,$2,\'super_admin\') returning id,email,is_active,role,created_at',
         [email, passwordHash]
       );
       console.log(`Admin account provisioned: ${inserted.rows[0].email}`);
