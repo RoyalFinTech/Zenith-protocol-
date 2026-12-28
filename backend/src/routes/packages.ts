@@ -258,7 +258,7 @@ router.post('/purchases', async (req, res, next) => {
       throw new HttpError(409, 'Package pricing or settlement economics changed; refresh and retry');
     }
     if (!purchase) throw new HttpError(500, 'Unable to create package purchase');
-    if (!pending) {
+    if (!pending && !env.demoMode) {
       const notifyClient = await pool.connect();
       let notificationId: string | undefined;
       try {
