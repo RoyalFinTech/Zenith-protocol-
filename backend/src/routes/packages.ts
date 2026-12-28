@@ -55,7 +55,7 @@ router.get('/catalog', async (_req, res, next) => {
       where pp.active=true and p.active=true
       order by p.sort_order, pp.sort_order
     `);
-    res.json({ packages: r.rows, paymentConfigured: Boolean(env.paymentReceiverAddress) });
+    res.json({ packages: r.rows, paymentConfigured: env.demoMode || Boolean(env.paymentReceiverAddress), simulated:env.demoMode });
   } catch (e) { next(e); }
 });
 
@@ -372,7 +372,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
   const client = await pool.connect();
   const purchaseId = String(req.params.purchaseId);
   try {
-    const txHash = env.demoMode ? '' : String(req.body?.txHash ?? '').trim() as `0x${string}`;
+    const txHash = (env.demoMode ? '' : String(req.body?.txHash ?? '').trim()) as `0x${string}`;
     if (!env.demoMode && !/^0x[a-fA-F0-9]{64}$/.test(txHash)) throw new HttpError(400, 'Valid transaction hash required');
 
     const purchase = (await query<{
