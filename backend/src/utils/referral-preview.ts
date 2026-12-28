@@ -37,9 +37,9 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
 <meta property="og:title" content="${safeTitle}">
 <meta property="og:description" content="${safeDescription}">
 <meta property="og:url" content="${safeShareUrl}">
-<meta property="og:image" content="${safeLogoUrl}">
-<meta property="og:image:alt" content="Official ZENIT Protocol logo">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${safeBannerUrl}">\n<meta property="og:image:secure_url" content="${safeBannerUrl}">\n<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Official ZENIT Protocol invitation banner">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${safeTitle}">
 <meta name="twitter:description" content="${safeDescription}">
 <meta name="twitter:image" content="${safeBannerUrl}">
@@ -64,7 +64,7 @@ h1{margin:12px auto 16px;max-width:640px;font-size:clamp(30px,6vw,52px);line-hei
 </style>
 </head>
 <body><main class="invite">
-<img class="logo" src="/zenit-logo.png?v=zenit-official-20261204" alt="Official ZENIT Protocol logo">\n<img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">
+<img class="logo" src="/zenit-logo.png?v=zenit-official-20261204" alt="Official ZENIT Protocol logo">\n<img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">\n<img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">
 <img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">\n<div class="eyebrow">Your invitation to the ZENIT ecosystem</div>
 <h1>Welcome to ZENIT Protocol</h1>
 <p class="lead">Step into a connected decentralized digital wealth ecosystem built on <strong>BNB Smart Chain</strong>. ZENIT brings wallet connectivity, blockchain-powered transactions, structured member programs, referral tools and on-chain participation together in one modern Web3 experience.</p>
