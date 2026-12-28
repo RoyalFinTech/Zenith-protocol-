@@ -101,3 +101,20 @@ assert.match(supportHtml, /id="supportSuccess" class="success-overlay hidden"/);
 assert.match(supportHtml, /id="successTitle">Thank you for contacting Zenith Protocol/);
 assert.match(supportHtml, /respond within 24 hours/);
 assert.match(supportHtml, /classList\.remove\('hidden'\)/);
+
+
+// Dashboard activation notice must remain fully visible in the lower-left
+// workspace area on desktop, adapt to mobile safe areas, and scroll when tall.
+assert.match(html, /\.package-status-dock\{position:fixed;left:calc\(var\(--sidebar\) \+ 20px\)/);
+assert.match(html, /max-height:calc\(100dvh - 32px/);
+assert.match(html, /overscroll-behavior:contain/);
+assert.match(html, /aria-label="Hide"/);
+assert.match(html, /@media\(max-width:820px\)\{\.package-status-dock\{left:12px;right:12px/);
+
+// Live wallet/backend states use a pulsing green indicator in both themes.
+assert.match(html, /\.status-dot-live\{background:#35e879!important/);
+assert.match(html, /@keyframes zenit-status-pulse/);
+assert.match(html, /WALLET CONNECTED/);
+assert.match(html, /BACKEND SYNCED/);
+assert.match(html, /walletReady\?"status-dot-live":""/);
+assert.match(html, /backendReady\?"status-dot-live":""/);
