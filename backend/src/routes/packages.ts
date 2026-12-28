@@ -267,7 +267,7 @@ router.post('/purchases', async (req, res, next) => {
           notifyClient,
           req.auth!.userId,
           'Package purchase created',
-          env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
+          env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
         );
         await notifyClient.query('commit');
       } catch (notificationError) {
