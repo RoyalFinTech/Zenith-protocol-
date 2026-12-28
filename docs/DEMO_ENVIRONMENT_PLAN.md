@@ -2,7 +2,7 @@
 
 **Branch:** demo/sandbox-environment
 **Production baseline:** main
-**Status:** Planning and source audit; no demo service or database has been provisioned yet.
+**Status:** Source audit in progress; isolated demo database provisioned, service not yet deployed.
 
 ## Non-negotiable isolation rules
 1. Production Render services, production Supabase project, production environment variables, production wallet receiver, and production records remain untouched.
@@ -86,10 +86,14 @@ Each confirmed purchase allocation model is 20% direct/referral, 70% matrix, and
 - [x] Identified production Render service and Royal workspace.
 - [x] Confirmed production backend's real-chain purchase path must not be reused unchanged.
 - [x] Retrieved canonical package catalogue and matrix economics from repository documentation.
-- [ ] Complete active SQL/API lifecycle audit.
+- [x] Trace wallet nonce/signature authentication and referral attribution at first successful wallet authentication.
+- [x] Trace package eligibility, Starter → Growth → Elite upgrades, sponsor-subtree placement, binary parent positions, direct/referral allocation, matrix ancestor allocation, and platform revenue accounting.
+- [x] Confirm the member withdrawal route only creates a reserved request; admin payout completion verifies a real BNB Smart Chain transfer and must remain disabled in demo.
+- [ ] Finish auditing frontend transaction/withdrawal and notification flows.
 - [ ] Implement and test demo-only backend behavior.
 - [ ] Implement demo UI ribbon and simulation flows.
-- [ ] Provision isolated database and Render service.
+- [x] Provision isolated Render PostgreSQL database (free plan, Ohio; currently creating; expires 2027-01-27).
+- [ ] Provision demo web service and configure demo-only environment variables.
 - [ ] Deploy and complete end-to-end QA.
 
-**Important:** This plan file is not a claim that the demo is deployed. No demo database, Render service, or public demo URL has been created yet.
+**Important:** The isolated demo database resource has been created, but it is still provisioning. The demo web service, migrations, simulation code, and public demo URL have not yet been created or verified. The temporary free database currently has an expiry date of 2027-01-27.
