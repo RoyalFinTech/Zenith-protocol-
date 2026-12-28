@@ -81,3 +81,9 @@ jobs:
       - run: npm run test:login
       - run: npm run test:trust-ui
       - run: npm run test:telegram-ui
+      - run: node --check public/demo-banner.js
+      - name: Build isolated demo admin portal
+        working-directory: admin-portal
+        env:
+          ZENIT_API_URL: https://demo-api.example.com
+        run: npm run build
