@@ -7,13 +7,16 @@ const required = (name: string, fallback?: string) => {
 };
 
 const nodeEnv = process.env.NODE_ENV ?? 'development';
-const demoMode = process.env.DEMO_MODE === 'true';
+const demoModeSetting = (process.env.DEMO_MODE ?? 'false').trim().toLowerCase();
+if (!['true','false'].includes(demoModeSetting)) throw new Error('DEMO_MODE must be exactly true or false');
+const demoMode = demoModeSetting === 'true';
 const databaseUrl = required('DATABASE_URL');
 const demoProjectRef = (process.env.DEMO_PROJECT_REF ?? '').trim();
 if (demoMode) {
   if (!/^[a-z0-9]{20}$/.test(demoProjectRef) || !databaseUrl.includes(demoProjectRef)) throw new Error('DEMO_MODE requires DATABASE_URL to identify the explicitly configured DEMO_PROJECT_REF');
+  if (process.env.JWT_SECRET?.trim()) throw new Error('Demo mode must use DEMO_JWT_SECRET and must not receive the production JWT_SECRET');
   if (process.env.PAYMENT_RECEIVER_ADDRESS?.trim() || process.env.PAYOUT_SENDER_ADDRESS?.trim()) throw new Error('Demo mode must not be configured with payment receiver or payout sender addresses');
-  if (process.env.TELEGRAM_BOT_TOKEN?.trim() || process.env.RESEND_API_KEY?.trim() || process.env.MAILERSEND_API_KEY?.trim() || process.env.MAILERSEND_SMTP_PASSWORD?.trim() || process.env.VAPID_PRIVATE_KEY?.trim()) throw new Error('Demo mode must not be configured with external messaging or push credentials');
+  if (process.env.TELEGRAM_BOT_TOKEN?.trim() || process.env.RESEND_API_KEY?.trim() || process.env.MAILERSEND_API_KEY?.trim() || process.env.MAILERSEND_SMTP_PASSWORD?.trim() || process.env.MAILERSEND_SMTP_USER?.trim() || process.env.VAPID_PRIVATE_KEY?.trim()) throw new Error('Demo mode must not be configured with external messaging or push credentials');
 }
 const port = Number(process.env.PORT ?? 8787);
 const chainId = Number(process.env.CHAIN_ID ?? 56);
