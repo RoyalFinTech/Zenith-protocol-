@@ -64,7 +64,7 @@ h1{margin:12px auto 16px;max-width:640px;font-size:clamp(30px,6vw,52px);line-hei
 </style>
 </head>
 <body><main class="invite">
-<img class="logo" src="/zenit-logo.png?v=zenit-official-20261204" alt="Official ZENIT Protocol logo">\n<img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">\n<img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">
+<img class="logo" src="/zenit-logo.png?v=zenit-official-20261204" alt="Official ZENIT Protocol logo">\n<img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">
 <img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">\n<div class="eyebrow">Your invitation to the ZENIT ecosystem</div>
 <h1>Welcome to ZENIT Protocol</h1>
 <p class="lead">Step into a connected decentralized digital wealth ecosystem built on <strong>BNB Smart Chain</strong>. ZENIT brings wallet connectivity, blockchain-powered transactions, structured member programs, referral tools and on-chain participation together in one modern Web3 experience.</p>
