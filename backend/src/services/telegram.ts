@@ -388,6 +388,29 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
     return;
   }
 
+  if (!env.telegramChannelId) {
+    await sendTelegramMessage(chatId, 'The official Zenith Protocol channel is not configured yet. Please try again later.');
+    return;
+  }
+  if (!telegramChannelVerified) await verifyTelegramChannelAdmin();
+  if (!telegramChannelVerified) {
+    await sendTelegramMessage(chatId, 'The official channel connection is temporarily unavailable. Please try again later.');
+    return;
+  }
+  let channelMember = false;
+  try { channelMember = await isTelegramChannelMember(telegramUserId); }
+  catch (error) {
+    console.error('Telegram channel membership check failed:', error instanceof Error ? error.message : 'unknown error');
+    await sendTelegramMessage(chatId, 'We could not verify your membership in the official Zenith Protocol channel. Please try again shortly.');
+    return;
+  }
+  if (!channelMember) {
+    await sendTelegramMessage(chatId, 'Please join the official Zenith Protocol channel before using the companion bot.', {
+      inline_keyboard: [[{ text: 'Join official channel', url: 'https://t.me/zenithprotocoldomain' }]]
+    });
+    return;
+  }
+
   if (/^\/faq(?:@\w+)?$/.test(text)) {
     await sendTelegramMessage(chatId,'Zenith Protocol quick answers:\n• Wallet access: connect your registered wallet and sign the ownership request.\n• Wallet recovery: Zenith Protocol is NOT responsible for wallet recovery and cannot restore a lost wallet or recovery phrase. A new wallet is a new identity.\n• Secret protection: we will NEVER ask for your secret phrase, secret key, private key, wallet password or withdrawal PIN. Never share them with anyone, including this bot.\n• PIN recovery: a one-time code is available only for withdrawal-PIN reset in your linked private Telegram chat, after wallet authentication. It cannot sign in or recover a wallet.\n• Withdrawals: use the official Mini App, wallet signature and withdrawal PIN.\n• Deposits: follow payment instructions shown inside the authenticated website and wait for on-chain verification.\n• Referrals: link your Telegram account and use /referral.\n\nAsk a short question, or use /support for the team.');
     return;
