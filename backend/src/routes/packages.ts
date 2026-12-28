@@ -677,7 +677,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         await client.query(`
           insert into platform_revenue_ledger(package_purchase_id,kind,amount,asset,metadata)
           values($1,'unallocated_matrix',$2,$3,$4::jsonb) on conflict (package_purchase_id,kind) do nothing
-        `,[purchaseId,unallocatedMatrix,purchase.asset,JSON.stringify({reason:'No eligible matrix ancestor at one or more levels',purchaseAmount:purchase.amount,matrixPool:matrixAmount,allocatedMatrix,simulated:env.demoMode})]);
+        `,[purchaseId,unallocatedMatrix.amount,purchase.asset,JSON.stringify({reason:'No eligible matrix ancestor at one or more levels',purchaseAmount:purchase.amount,matrixPool:matrixAmount,allocatedMatrix,simulated:env.demoMode})]);
       }
 
       await client.query(`
@@ -725,7 +725,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       void sendUserPushNotification(
         req.auth!.userId,
         'Package activated',
-        `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`,
+        env.demoMode ? `${purchase.package_code} was activated in the demo at simulated position #${node.position}. No funds were transferred.` : `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`,
         notificationId
       ).catch(error => console.warn('package activation push notification failed', error));
     }
