@@ -185,9 +185,9 @@ router.patch('/preferences', async (req,res,next)=>{
 
 router.get('/telegram/status', async (req,res,next)=>{
   try{
-    if(!env.telegramEnabled){res.json({enabled:false,linked:false,botUsername:null});return;}
+    if(!env.telegramEnabled){res.json({enabled:false,linked:false,botUsername:null,demoMode:env.demoMode});return;}
     const link=(await query(`select telegram_username,announcements_enabled,personal_notifications_enabled,referral_updates_enabled,linked_at from telegram_member_links where user_id=$1`,[req.auth!.userId])).rows[0];
-    res.json({enabled:true,botUsername:env.telegramBotUsername,linked:Boolean(link),preferences:link?{announcements:link.announcements_enabled,personal:link.personal_notifications_enabled,referrals:link.referral_updates_enabled}:null,linkedAt:link?.linked_at??null});
+    res.json({enabled:true,demoMode:env.demoMode,botUsername:env.telegramBotUsername,linked:Boolean(link),preferences:link?{announcements:link.announcements_enabled,personal:link.personal_notifications_enabled,referrals:link.referral_updates_enabled}:null,linkedAt:link?.linked_at??null});
   }catch(e){next(e)}
 });
 
