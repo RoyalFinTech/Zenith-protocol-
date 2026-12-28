@@ -1,5 +1,5 @@
 import pg from 'pg';
-import { createHash, randomBytes, scrypt as scryptCb } from 'node:crypto';
+import { randomBytes, scrypt as scryptCb } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const { Pool } = pg;
@@ -29,18 +29,6 @@ if (nodeEnv === 'production' && !demoMode && process.env.ALLOW_PRODUCTION_ADMIN_
   console.error('Production admin provisioning requires ALLOW_PRODUCTION_ADMIN_PROVISIONING=YES.');
   process.exit(1);
 }
-if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-  console.error('ADMIN_EMAIL must be a valid email address.');
-  process.exit(1);
-}
-if (password.length < 12) {
-  console.error('ADMIN_PASSWORD must be at least 12 characters.');
-  process.exit(1);
-}
-
-const salt = randomBytes(16).toString('hex');
-const derived = await scrypt(password, salt, 64);
-const passwordHash = `scrypt$${salt}$${Buffer.from(derived).toString('hex')}`;
 
 const pool = new Pool({
   connectionString: databaseUrl,
@@ -53,14 +41,19 @@ try {
   const client = await pool.connect();
   try {
     await client.query('begin');
-    const existing = await client.query('select id from public.admin_users where lower(email)=lower($1) limit 1 for update', [email]);
-    if (existing.rowCount) {
-      console.log('The configured administrator already exists; no credentials were changed.');
+    const anyAdmin = await client.query('select id from public.admin_users limit 1 for update');
+    if (anyAdmin.rowCount) {
+      console.log('An administrator already exists; provisioning skipped. Use the admin Security flow to manage credentials.');
     } else {
-      const anyAdmin = await client.query('select id from public.admin_users limit 1');
-      if (anyAdmin.rowCount) throw new Error('An administrator already exists. Use the admin Security flow to change credentials or add staff.');
+      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        throw new Error('ADMIN_EMAIL must be a valid email address when provisioning the first demo administrator.');
+      }
+      if (password.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters when provisioning the first demo administrator.');
+      const salt = randomBytes(16).toString('hex');
+      const derived = await scrypt(password, salt, 64);
+      const passwordHash = `scrypt$${salt}$${Buffer.from(derived).toString('hex')}`;
       const inserted = await client.query(
-        'insert into public.admin_users(email,password_hash,role) values($1,$2,\'super_admin\') returning id,email,is_active,role,created_at',
+        'insert into public.admin_users(email,password_hash,role) values($1,$2,\\'super_admin\\') returning id,email,is_active,role,created_at',
         [email, passwordHash]
       );
       console.log(`Admin account provisioned: ${inserted.rows[0].email}`);
