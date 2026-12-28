@@ -8,7 +8,7 @@ import { createPublicClient, http } from 'viem';
 import { env } from '../config.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 import { sendUserPushNotification } from '../services/notifications.js';
-import { enqueueTelegramAnnouncement, enqueueTelegramForUser, publishTelegramChannelAnnouncement } from '../services/telegram.js';
+import { enqueueTelegramAnnouncement, enqueueTelegramForUser, publishTelegramChannelAnnouncement, getTelegramChannelStatus } from '../services/telegram.js';
 const router=Router();
 router.post('/login',async(req,res,next)=>{try{
   const email=String(req.body?.email??'').trim().toLowerCase(),password=String(req.body?.password??'');
@@ -424,7 +424,7 @@ router.get('/notifications',async(req,res,next)=>{try{
       (select count(*)::int from telegram_outbox where status='pending') as telegram_pending,
       (select count(*)::int from telegram_outbox where status='failed') as telegram_failed`)
   ]);
-  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null,channelConfigured:Boolean(env.telegramChannelId)}});
+  res.json({announcements:announcements.rows,personal:personal.rows,counts:counts.rows[0],telegram:{enabled:env.telegramEnabled,botUsername:env.telegramBotUsername||null,channel:getTelegramChannelStatus()}});
 }catch(e){next(e)}});
 
 router.post('/notifications',async(req,res,next)=>{const client=await pool.connect();try{

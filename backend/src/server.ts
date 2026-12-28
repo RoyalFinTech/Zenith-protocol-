@@ -12,6 +12,7 @@ import adminPortalRoutes from './routes/admin-portal.js';
 import publicRoutes from './routes/public.js';
 import telegramRoutes from './routes/telegram.js';
 import { startTelegramIntegration } from './services/telegram.js';
+import { renderReferralPreviewHtml } from './utils/referral-preview.js';
 import mutationRoutes from './routes/mutations.js';
 import packageRoutes from './routes/packages.js';
 import { env } from './config.js';
@@ -82,6 +83,16 @@ const frontend=path.resolve(__dirname,'../frontend-dist');
 app.get('/r/:code',(req,res,next)=>{
   const code=String(req.params.code ?? '').trim().toUpperCase();
   if(!/^[A-F0-9]{12}$/.test(code)) return next(new HttpError(404,'Referral invitation not found'));
+  const userAgent=String(req.get('user-agent')??'');
+  const isPreviewCrawler=/(TelegramBot|Twitterbot|facebookexternalhit|WhatsApp|LinkedInBot|Discordbot|Slackbot|Googlebot|bingbot|Pinterest|vkShare)/i.test(userAgent);
+  if(isPreviewCrawler){
+    const html=renderReferralPreviewHtml(code,env.appOrigin);
+    if(!html) return next(new HttpError(404,'Referral invitation not found'));
+    res.setHeader('Vary','User-Agent');
+    res.setHeader('Cache-Control','public, max-age=300, s-maxage=300');
+    res.type('html').status(200).send(html);
+    return;
+  }
   res.setHeader('Cache-Control','no-store');
   res.redirect(302,'/?ref='+encodeURIComponent(code)+'&continue=1');
 });

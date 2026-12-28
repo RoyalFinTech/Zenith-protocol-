@@ -12,6 +12,7 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
   const referralUrl = new URL(`/?ref=${encodeURIComponent(code)}&continue=1`, origin).toString();
   const shareUrl = new URL(`/r/${encodeURIComponent(code)}`, origin).toString();
   const logoUrl = new URL('/zenit-logo.png?v=zenit-official-20261204', origin).toString();
+  const bannerUrl = new URL('/zenith%20banna.jpeg?v=zenit-channel-banner-20261228', origin).toString();
   const title = 'ZENIT Protocol | Decentralized Web3 Wealth Ecosystem';
   const description = 'Discover ZENIT Protocol, a connected digital wealth ecosystem built on BNB Smart Chain, bringing together wallet connectivity, blockchain-powered transactions, member programs, referral tools and on-chain participation.';
   const safeTitle = escapeHtml(title);
@@ -20,6 +21,7 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
   const safeReferralUrl = escapeHtml(referralUrl);
   const safeShareUrl = escapeHtml(shareUrl);
   const safeLogoUrl = escapeHtml(logoUrl);
+  const safeBannerUrl = escapeHtml(bannerUrl);
 
   return `<!doctype html>
 <html lang="en">
@@ -35,18 +37,20 @@ export function renderReferralPreviewHtml(rawCode: string, appOrigin: string): s
 <meta property="og:title" content="${safeTitle}">
 <meta property="og:description" content="${safeDescription}">
 <meta property="og:url" content="${safeShareUrl}">
-<meta property="og:image" content="${safeLogoUrl}">
-<meta property="og:image:alt" content="Official ZENIT Protocol logo">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${safeBannerUrl}">
+<meta property="og:image:secure_url" content="${safeBannerUrl}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Official ZENIT Protocol invitation banner">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${safeTitle}">
 <meta name="twitter:description" content="${safeDescription}">
-<meta name="twitter:image" content="${safeLogoUrl}">
+<meta name="twitter:image" content="${safeBannerUrl}">
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:clamp(14px,3vw,32px);background:radial-gradient(ellipse at 50% 0,rgba(202,166,82,.18),transparent 42%),#07111f;color:#f2f7fd;font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .invite{position:relative;width:min(100%,760px);padding:clamp(26px,5vw,58px);overflow:hidden;border:1px solid rgba(240,207,114,.3);border-radius:26px;background:linear-gradient(145deg,#102039,#0b1829 66%,#111a28);box-shadow:0 28px 90px #0009;text-align:center}
 .invite:before{content:"";position:absolute;inset:0 12% auto;height:1px;background:linear-gradient(90deg,transparent,rgba(240,207,114,.65),transparent)}
-.logo{display:block;width:min(190px,48vw);height:auto;max-height:180px;object-fit:contain;margin:0 auto 20px}
+.logo{display:block;width:min(150px,40vw);height:auto;max-height:130px;object-fit:contain;margin:0 auto 18px}.share-banner{display:block;width:100%;max-height:360px;aspect-ratio:1200/630;object-fit:cover;border:1px solid rgba(240,207,114,.22);border-radius:16px;margin:0 auto 24px;background:#0b1829}
 .eyebrow{color:#f0cf72;font-size:11px;font-weight:850;letter-spacing:.22em;text-transform:uppercase}
 h1{margin:12px auto 16px;max-width:640px;font-size:clamp(30px,6vw,52px);line-height:1.08;letter-spacing:-.04em}
 .lead{max-width:610px;margin:0 auto 24px;color:#c2d0df;font-size:clamp(15px,2vw,18px);line-height:1.75}
@@ -63,6 +67,7 @@ h1{margin:12px auto 16px;max-width:640px;font-size:clamp(30px,6vw,52px);line-hei
 </head>
 <body><main class="invite">
 <img class="logo" src="/zenit-logo.png?v=zenit-official-20261204" alt="Official ZENIT Protocol logo">
+<img class="share-banner" src="${safeBannerUrl}" alt="ZENIT Protocol official invitation banner">
 <div class="eyebrow">Your invitation to the ZENIT ecosystem</div>
 <h1>Welcome to ZENIT Protocol</h1>
 <p class="lead">Step into a connected decentralized digital wealth ecosystem built on <strong>BNB Smart Chain</strong>. ZENIT brings wallet connectivity, blockchain-powered transactions, structured member programs, referral tools and on-chain participation together in one modern Web3 experience.</p>
