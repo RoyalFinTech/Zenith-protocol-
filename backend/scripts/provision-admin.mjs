@@ -50,20 +50,18 @@ try {
     await client.query('begin');
     const existing = await client.query('select id from public.admin_users where lower(email)=lower($1) limit 1 for update', [email]);
     if (existing.rowCount) {
-      await client.query('commit');
-      console.log('The configured demo administrator already exists; no credentials were changed.');
-      process.exitCode = 0;
-      return;
+      console.log('The configured administrator already exists; no credentials were changed.');
+    } else {
+      const anyAdmin = await client.query('select id from public.admin_users limit 1');
+      if (anyAdmin.rowCount) throw new Error('An administrator already exists. Use the admin Security flow to change credentials or add staff.');
+      const inserted = await client.query(
+        'insert into public.admin_users(email,password_hash,role) values($1,$2,\\'super_admin\\') returning id,email,is_active,role,created_at',
+        [email, passwordHash]
+      );
+      console.log(`Admin account provisioned: ${inserted.rows[0].email}`);
+      console.log('Credentials are stored as a scrypt password hash; the plaintext password was not written to the database.');
     }
-    const anyAdmin = await client.query('select id from public.admin_users limit 1');
-    if (anyAdmin.rowCount) throw new Error('An administrator already exists. Use the admin Security flow to change credentials or add staff.');
-    const inserted = await client.query(
-      'insert into public.admin_users(email,password_hash,role) values($1,$2,\'super_admin\') returning id,email,is_active,role,created_at',
-      [email, passwordHash]
-    );
     await client.query('commit');
-    console.log(`Admin account provisioned: ${inserted.rows[0].email}`);
-    console.log('Credentials are stored as a scrypt password hash; the plaintext password was not written to the database.');
   } catch (error) {
     await client.query('rollback').catch(() => {});
     throw error;
