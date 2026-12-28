@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { randomBytes } from 'node:crypto';
 import { pool, query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError, parseLimit } from '../utils/http.js';
@@ -268,7 +267,7 @@ router.post('/purchases', async (req, res, next) => {
           notifyClient,
           req.auth!.userId,
           'Package purchase created',
-          `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
+          env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
         );
         await notifyClient.query('commit');
       } catch (notificationError) {
@@ -310,7 +309,7 @@ router.post('/purchases', async (req, res, next) => {
   }
 });
 
-router.get('/purchases', async (req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select pp.id,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.created_at,pp.confirmed_at,pp.settlement_block_number,pp.settlement_confirmations,pp.referral_code,pp.settlement_error,ppk.code as package_code,ppk.name as package_name,p.code as program_code,p.name as program_name,case when pp.status='pending' and pp.payment_tx_hash is null then pp.created_at + interval '3 hours' else null end as activation_expires_at from package_purchases pp join program_packages ppk on ppk.id=pp.package_id join programs p on p.id=ppk.program_id where pp.user_id=$1 order by pp.created_at desc limit $2`,[req.auth!.userId,limit]);res.json({purchases:r.rows});}catch(e){next(e)}});
+router.get('/purchases', async (req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select pp.id,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.created_at,pp.confirmed_at,pp.settlement_block_number,pp.settlement_confirmations,pp.referral_code,pp.settlement_error,ppk.code as package_code,ppk.name as package_name,p.code as program_code,p.name as program_name,case when pp.status='pending' and pp.payment_tx_hash is null then pp.created_at + interval '3 hours' else null end as activation_expires_at from package_purchases pp join program_packages ppk on ppk.id=pp.package_id join programs p on p.id=ppk.program_id where pp.user_id=$1 order by pp.created_at desc limit $2`,[req.auth!.userId,limit]);res.json({purchases:r.rows,simulated:env.demoMode});}catch(e){next(e)}});
 
 router.post('/purchases/:purchaseId/expire', async (req,res,next)=>{try{
   const id=String(req.params.purchaseId);
@@ -373,7 +372,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
   const client = await pool.connect();
   const purchaseId = String(req.params.purchaseId);
   try {
-    const txHash = env.demoMode ? (`0x${randomBytes(32).toString('hex')}` as `0x${string}`) : String(req.body?.txHash ?? '').trim() as `0x${string}`;
+    const txHash = env.demoMode ? '' : String(req.body?.txHash ?? '').trim() as `0x${string}`;
     if (!env.demoMode && !/^0x[a-fA-F0-9]{64}$/.test(txHash)) throw new HttpError(400, 'Valid transaction hash required');
 
     const purchase = (await query<{
@@ -390,13 +389,14 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
 
     if (!purchase) throw new HttpError(404, 'Purchase not found');
     if (purchase.status === 'confirmed') {
+      if (env.demoMode) return res.json({ status:'confirmed', simulated:true, purchase:{ id:purchase.id, packageCode:purchase.package_code, programCode:purchase.program_code, simulationRef:purchase.id } });
       if (purchase.payment_tx_hash?.toLowerCase() === txHash.toLowerCase()) {
         return res.json({ status:'confirmed', purchase:{ id:purchase.id, packageCode:purchase.package_code, programCode:purchase.program_code, txHash } });
       }
       throw new HttpError(409, 'Purchase is already confirmed with a different transaction');
     }
     if (purchase.status !== 'pending') throw new HttpError(409, 'Purchase is not pending');
-    if (purchase.payment_tx_hash && purchase.payment_tx_hash.toLowerCase() !== txHash.toLowerCase()) throw new HttpError(409, 'A different transaction is already registered for this purchase');
+    if (!env.demoMode && purchase.payment_tx_hash && purchase.payment_tx_hash.toLowerCase() !== txHash.toLowerCase()) throw new HttpError(409, 'A different transaction is already registered for this purchase');
 
     let receiver: string | null = null;
     let token: string | null = null;
@@ -594,14 +594,14 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
     await client.query(`
       update package_purchases set status='confirmed',payment_tx_hash=$2,settlement_error=null,confirmed_at=now(),
       settlement_block_number=$3,settlement_confirmations=$4 where id=$1
-    `, [purchaseId,txHash,env.demoMode ? null : receipt.blockNumber,confirmations]);
+    `, [purchaseId,env.demoMode ? null : txHash,env.demoMode ? null : receipt.blockNumber,confirmations]);
 
     await client.query(`
       insert into ledger_transactions(user_id,type,program_code,amount,asset,status,reference,tx_hash,description,metadata)
       values($1,'deposit',$2,$3,$4,'completed',$5,$6,$7,$8::jsonb) on conflict (reference) do nothing
     `, [
       req.auth!.userId,purchase.program_code,purchase.amount,purchase.asset,
-      `package:${purchaseId}:payment`,txHash,env.demoMode ? 'Simulated package activation — no blockchain payment' : 'Package payment verified on-chain',
+      `package:${purchaseId}:payment`,env.demoMode ? null : txHash,env.demoMode ? 'Simulated package activation — no blockchain payment' : 'Package payment verified on-chain',
       JSON.stringify({purchaseId,packageCode:purchase.package_code,receiver,token,confirmations,simulated:env.demoMode})
     ]);
 
@@ -690,7 +690,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
       values($1,'package_purchase_confirmed','package_purchase',$2,$3::jsonb)
     `, [req.auth!.userId,purchaseId,JSON.stringify({
-      txHash,packageCode:purchase.package_code,programCode:purchase.program_code,
+      txHash:env.demoMode ? null : txHash,packageCode:purchase.package_code,programCode:purchase.program_code,
       position:node.position,level:node.level,membershipId:membershipRow?.id,simulated:env.demoMode
     })]);
 
@@ -728,7 +728,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         notificationId
       ).catch(error => console.warn('package activation push notification failed', error));
     }
-    res.json({ status:'confirmed', simulated:env.demoMode, purchase:{id:purchaseId,packageCode:purchase.package_code,programCode:purchase.program_code,position:node.position,level:node.level,txHash,confirmations,simulated:env.demoMode} });
+    res.json({ status:'confirmed', simulated:env.demoMode, purchase:{id:purchaseId,packageCode:purchase.package_code,programCode:purchase.program_code,position:node.position,level:node.level,...(env.demoMode ? {simulationRef:purchaseId} : {txHash,confirmations}),simulated:env.demoMode} });
   } catch (e) {
     await client.query('rollback').catch(()=>{});
     const pgCode = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code?: unknown }).code ?? '') : '';
