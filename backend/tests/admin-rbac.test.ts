@@ -45,6 +45,7 @@ describe('admin role-based permissions', () => {
     expect(adminPermissionForRoute('GET','/notifications')).toBe('notifications.read');
     expect(adminPermissionForRoute('POST','/notifications')).toBe('notifications.manage');
     expect(adminPermissionForRoute('GET','/support-messages')).toBe('support.read');
+    expect(adminPermissionForRoute('GET','/support-messages/123e4567-e89b-12d3-a456-426614174000/attachments/123e4567-e89b-12d3-a456-426614174001')).toBe('support.read');
     expect(adminPermissionForRoute('PATCH','/support-messages/id')).toBe('support.manage');
     expect(adminPermissionForRoute('POST','/support-messages/id/reply')).toBe('support.manage');
     expect(adminPermissionForRoute('GET','/chain-monitor/history')).toBe('blockchain.read');
