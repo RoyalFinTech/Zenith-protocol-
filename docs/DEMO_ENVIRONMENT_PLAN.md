@@ -2,7 +2,7 @@
 
 **Branch:** demo/sandbox-environment
 **Production baseline:** main
-**Status:** Source audit in progress; isolated demo database provisioned, service not yet deployed.
+**Status:** Source audit in progress; isolated Supabase demo project is healthy and the production schema migration set has been applied there (with one destructive bootstrap-cleanup migration intentionally omitted). Demo application code and service are not yet deployed.
 
 ## Non-negotiable isolation rules
 1. Production Render services, production Supabase project, production environment variables, production wallet receiver, and production records remain untouched.
@@ -90,10 +90,16 @@ Each confirmed purchase allocation model is 20% direct/referral, 70% matrix, and
 - [x] Trace package eligibility, Starter → Growth → Elite upgrades, sponsor-subtree placement, binary parent positions, direct/referral allocation, matrix ancestor allocation, and platform revenue accounting.
 - [x] Confirm the member withdrawal route only creates a reserved request; admin payout completion verifies a real BNB Smart Chain transfer and must remain disabled in demo.
 - [ ] Finish auditing frontend transaction/withdrawal and notification flows.
+- [x] Connected isolated Supabase project `ctrnkxqobheuuuxuzsxl` (`Zenith-protocol-demo`, `eu-west-1`) and verified `ACTIVE_HEALTHY`.
+- [x] Applied the canonical schema plus ordered follow-up migrations to the isolated demo project; verified the expected six package tiers, two programmes, 156 matrix nodes, empty member/financial tables, and RLS enabled on all listed public tables.
+- [x] Kept production untouched; all database operations targeted only the demo project.
+- [ ] Resolve the one intentionally skipped `remove_seeded_admin_bootstrap` migration after confirming whether any demo admin rows need cleanup (currently zero rows, so no cleanup is required).
+- [ ] Fix the remaining mutable-search-path lint warning on `public.package_economics_quote(uuid)` in a reviewed follow-up migration.
 - [ ] Implement and test demo-only backend behavior.
 - [ ] Implement demo UI ribbon and simulation flows.
-- [x] Provision isolated Render PostgreSQL database (free plan, Ohio; currently creating; expires 2027-01-27).
+- [x] Provision isolated Render PostgreSQL database (free plan, Ohio; available; expires 2027-01-27; currently unused pending final database choice).
+- [x] Provision and connect isolated Supabase demo project (free plan, EU West / Ireland; healthy; currently selected as the demo database).
 - [ ] Provision demo web service and configure demo-only environment variables.
 - [ ] Deploy and complete end-to-end QA.
 
-**Important:** The isolated demo database resource has been created, but it is still provisioning. The demo web service, migrations, simulation code, and public demo URL have not yet been created or verified. The temporary free database currently has an expiry date of 2027-01-27.
+**Database state (2026-12-28):** The isolated Supabase project is healthy. The canonical production schema and ordered follow-up migrations have been applied only to that demo project. The database contains the package catalogue and matrix capacity seed data, but no member accounts, sessions, transactions, purchases, withdrawals, or admin users. All public tables listed by Supabase have RLS enabled and remain inaccessible to the public Data API by default. The `remove_seeded_admin_bootstrap` migration was deliberately not applied because it issues an unconditional `DELETE FROM public.admin_users`; the demo currently has zero admin rows, so there is nothing to clean up. Supabase's advisor still reports a mutable `search_path` warning for `public.package_economics_quote(uuid)`; fix before deployment. The separately provisioned Render Postgres database remains available but unused. Demo web service, simulation code, and public demo URL have not yet been created or verified.
