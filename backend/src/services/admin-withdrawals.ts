@@ -52,7 +52,7 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
     await client.query(
       `insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
        values($4,$1,'withdrawal_request',$2,$3::jsonb)`,
-      [`admin_${nextStatus}`,withdrawalId,JSON.stringify({adminId:actorAdminId,previousStatus:current.status,nextStatus,reason}),actorUserId]
+      [`admin_${nextStatus}`,withdrawalId,JSON.stringify({adminId:actorAdminId,previousStatus:current.status,nextStatus,reason,simulated:env.demoMode}),actorUserId]
     );
     const statusCopy:Record<string,string>={
       approved:'Your withdrawal request was approved.',
@@ -60,10 +60,12 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
       rejected:'Your withdrawal request was rejected and the reserved balance was released.',
       failed:'Your withdrawal payout failed and the reserved balance was released.'
     };
-    const notificationId=await createUserNotification(client,current.user_id,'Withdrawal status updated',statusCopy[nextStatus]||`Your withdrawal status changed to ${nextStatus}.`);
+    const statusTitle=env.demoMode?'Demo withdrawal status updated':'Withdrawal status updated';
+    const statusMessage=env.demoMode?`Your simulated withdrawal status changed to ${nextStatus}. No funds were transferred.`:statusCopy[nextStatus]||`Your withdrawal status changed to ${nextStatus}.`;
+    const notificationId=await createUserNotification(client,current.user_id,statusTitle,statusMessage);
     await client.query('commit');
-    if(notificationId){void sendUserPushNotification(current.user_id,'Withdrawal status updated',statusCopy[nextStatus]||`Your withdrawal status changed to ${nextStatus}.`,notificationId).catch(error=>console.warn('withdrawal status push notification failed',error));}
-    return updated;
+    if(notificationId){void sendUserPushNotification(current.user_id,statusTitle,statusMessage,notificationId).catch(error=>console.warn('withdrawal status push notification failed',error));}
+    return {...updated,simulated:env.demoMode};
   }catch(e){ await client.query('rollback').catch(()=>{}); throw e; }
   finally{ client.release(); }
 }
