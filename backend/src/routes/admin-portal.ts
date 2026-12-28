@@ -97,6 +97,7 @@ router.get('/overview',async(req,res,next)=>{try{
     canAudit?query(`select id,action,entity_type,created_at,metadata from audit_logs order by created_at desc limit 25`):Promise.resolve(null)
   ]);
   res.json({
+    mode:env.demoMode?'demo-simulation':'live',
     ...(users?{users:users.rows[0]}:{}),purchases:purchases.rows[0],
     ...(revenue?{revenue:revenue.rows[0]}:{}),...(liabilities?{liabilities:liabilities.rows[0]}:{}),
     ...(withdrawals?{withdrawals:withdrawals.rows[0]}:{}),...(programs?{programs:programs.rows}:{}),
@@ -213,7 +214,7 @@ router.get('/transactions',async(req,res,next)=>{try{
    from withdrawal_requests w join app_users u on u.id=w.user_id
  ) select id,occurred_at,source_type,amount,asset,status,reference,tx_hash,description,username,wallet_address
    from platform_transactions order by occurred_at desc limit $1`,[limit]);
- res.json({transactions:r.rows,mode:'platform-records'});
+ res.json({transactions:r.rows,mode:env.demoMode?'demo-simulation':'platform-records',simulated:env.demoMode});
 }catch(e){next(e)}});
 router.get('/purchases',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
