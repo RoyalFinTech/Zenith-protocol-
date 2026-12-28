@@ -205,6 +205,10 @@ describe('member support screenshot and admin notification usability', () => {
     expect(telegramServiceSource).toContain('getChatMember');
     expect(telegramServiceSource).toContain('can_post_messages');
     expect(telegramServiceSource).toContain('isTelegramChannelMember');
+    expect(telegramServiceSource).toContain('Join official Zenith Protocol channel');
+    expect(telegramServiceSource).toContain('Please join the official Zenith Protocol channel before using the companion bot');
+    expect(adminRouteSource).toContain('getTelegramChannelStatus()');
+    expect(html).toContain('Official channel:');
     expect(telegramServiceSource).toContain('answerKnownFaq');
     expect(telegramServiceSource).toContain("command:'faq'");
     expect(telegramServiceSource).toContain('ZENITH PROTOCOL IS NOT RESPONSIBLE FOR WALLET RECOVERY');
