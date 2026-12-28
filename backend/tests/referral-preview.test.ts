@@ -7,7 +7,9 @@ describe('branded referral share preview', () => {
     expect(html).not.toBeNull();
     expect(html).toContain('<meta property="og:title" content="ZENIT Protocol | Decentralized Web3 Wealth Ecosystem">');
     expect(html).toContain('<meta property="og:description"');
-    expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/zenit-logo.png');
+    expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/zenith%20banna.jpeg?v=zenit-channel-banner-20261228');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+    expect(html).toContain('ZENIT Protocol official invitation banner');
     expect(html).toContain('https://zenith-protocol-qvfe.onrender.com/?ref=ABCDEF123456&amp;continue=1');
     expect(html).toContain('YOUR INVITATION CODE');
     expect(html).toContain('ABCDEF123456');
