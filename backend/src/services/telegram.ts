@@ -353,8 +353,13 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
   if (start) {
     const pairingToken = start[1];
     if (pairingToken) {
-      if (!env.telegramChannelId || !telegramChannelVerified) {
+      if (!env.telegramChannelId) {
         await sendTelegramMessage(chatId, 'Telegram channel membership is temporarily unavailable. Please try again later or contact official Zenith Protocol support: '+env.appOrigin+'/contact-admin.html.');
+        return;
+      }
+      if (!telegramChannelVerified) await verifyTelegramChannelAdmin();
+      if (!telegramChannelVerified) {
+        await sendTelegramMessage(chatId, 'The official channel connection is not ready yet. Please try again later.');
         return;
       }
       let isMember = false;
