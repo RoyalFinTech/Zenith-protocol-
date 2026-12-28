@@ -267,7 +267,7 @@ router.post('/purchases', async (req, res, next) => {
           notifyClient,
           req.auth!.userId,
           'Package purchase created',
-          env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
+          env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
         );
         await notifyClient.query('commit');
       } catch (notificationError) {
@@ -621,7 +621,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         `, [
           purchase.referrer_user_id,purchase.program_code,directAmount,purchase.asset,
           `package:${purchaseId}:direct:${purchase.referrer_user_id}`,
-          env.demoMode ? 'Simulated direct referral earning — demo data only' : 'Direct referral earning from confirmed package purchase',
+          env.demoMode ? 'Simulated direct referral earning — demo data only' : env.demoMode ? 'Simulated direct referral earning — demo data only' : 'Direct referral earning from confirmed package purchase',
           JSON.stringify({purchaseId,sourceUserId:req.auth!.userId,percent:economics.direct_percent,tier:packageInfo.tier,simulated:env.demoMode})
         ]);
       } else {
@@ -661,7 +661,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         `, [
           ancestor.user_id,purchase.program_code,matrixLevelAmount,purchase.asset,
           `package:${purchaseId}:matrix:${rule.level}:${ancestor.user_id}`,
-          env.demoMode ? `Simulated matrix level ${rule.level} earning — demo data only` : `Matrix level ${rule.level} earning from confirmed package purchase`,
+          env.demoMode ? `Simulated matrix level ${rule.level} earning — demo data only` : env.demoMode ? `Simulated matrix level ${rule.level} earning — demo data only` : `Matrix level ${rule.level} earning from confirmed package purchase`,
           JSON.stringify({purchaseId,sourceUserId:req.auth!.userId,level:rule.level,percentOfMatrixPool:rule.percent_of_matrix_pool,tier:packageInfo.tier,simulated:env.demoMode})
         ]);
         allocatedMatrix=(await client.query<{amount:string}>(`select ($1::numeric + $2::numeric)::text as amount`,[allocatedMatrix,matrixLevelAmount])).rows[0]!.amount;
@@ -691,7 +691,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
       values($1,'package_purchase_confirmed','package_purchase',$2,$3::jsonb)
     `, [req.auth!.userId,purchaseId,JSON.stringify({
-      txHash:env.demoMode ? null : txHash,packageCode:purchase.package_code,programCode:purchase.program_code,
+      txHash:env.demoMode ? null : txHash:env.demoMode ? null : txHash,packageCode:purchase.package_code,programCode:purchase.program_code,
       position:node.position,level:node.level,membershipId:membershipRow?.id,simulated:env.demoMode
     })]);
 
