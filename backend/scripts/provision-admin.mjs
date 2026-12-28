@@ -7,6 +7,8 @@ const scrypt = promisify(scryptCb);
 
 const databaseUrl = process.env.DATABASE_URL?.trim();
 const nodeEnv = process.env.NODE_ENV ?? 'development';
+const demoMode = process.env.DEMO_MODE === 'true';
+const demoProjectRef = (process.env.DEMO_PROJECT_REF ?? '').trim();
 const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD ?? '';
 
@@ -14,7 +16,11 @@ if (!databaseUrl) {
   console.error('DATABASE_URL is required.');
   process.exit(1);
 }
-if (nodeEnv === 'production' && process.env.ALLOW_PRODUCTION_ADMIN_PROVISIONING !== 'YES') {
+if (demoMode && (!/^[a-z0-9]{20}$/.test(demoProjectRef) || !databaseUrl.includes(demoProjectRef) || process.env.JWT_SECRET?.trim())) {
+  console.error('Demo admin provisioning requires the isolated demo database and must not receive JWT_SECRET.');
+  process.exit(1);
+}
+if (nodeEnv === 'production' && !demoMode && process.env.ALLOW_PRODUCTION_ADMIN_PROVISIONING !== 'YES') {
   console.error('Production admin provisioning requires ALLOW_PRODUCTION_ADMIN_PROVISIONING=YES.');
   process.exit(1);
 }
@@ -44,8 +50,13 @@ try {
     await client.query('begin');
     const existing = await client.query('select id from public.admin_users where lower(email)=lower($1) limit 1 for update', [email]);
     if (existing.rowCount) {
-      throw new Error('An admin account with that email already exists. Use the admin Security flow to change credentials.');
+      await client.query('commit');
+      console.log('The configured demo administrator already exists; no credentials were changed.');
+      process.exitCode = 0;
+      return;
     }
+    const anyAdmin = await client.query('select id from public.admin_users limit 1');
+    if (anyAdmin.rowCount) throw new Error('An administrator already exists. Use the admin Security flow to change credentials or add staff.');
     const inserted = await client.query(
       'insert into public.admin_users(email,password_hash,role) values($1,$2,\'super_admin\') returning id,email,is_active,role,created_at',
       [email, passwordHash]
