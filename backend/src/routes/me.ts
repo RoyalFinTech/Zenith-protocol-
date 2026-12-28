@@ -88,7 +88,7 @@ router.post('/support-messages',async(req,res,next)=>{const client=await pool.co
    if(!validSignature) throw new HttpError(400,'The uploaded file does not match its image format');
    return {name,mime,bytes};
  });
- const totalAttachmentBytes=prepared.reduce((total,file)=>total+file.bytes.length,0);
+ const totalAttachmentBytes=prepared.reduce((total: number,file: {bytes: Buffer})=>total+file.bytes.length,0);
  if(totalAttachmentBytes>12*1024*1024) throw new HttpError(400,'The combined size of all screenshots must be 12 MB or smaller. Please attach fewer or smaller images.');
  await client.query('begin');
  const r=await client.query(`insert into member_support_messages(user_id,category,subject,message) values($1,$2,$3,$4) returning id,category,subject,message,status,created_at`,[req.auth!.userId,category,subject,message]);
