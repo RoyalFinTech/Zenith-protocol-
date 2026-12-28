@@ -2,7 +2,7 @@
 
 **Branch:** demo/sandbox-environment
 **Production baseline:** main
-**Status:** Source audit in progress; isolated Supabase demo project is healthy and the production schema migration set has been applied there (with one destructive bootstrap-cleanup migration intentionally omitted). Demo application code and service are not yet deployed.
+**Status:** Source audit completed for the primary wallet, package, matrix, withdrawal, notification and admin paths. First demo-mode application slice is implemented on `demo/sandbox-environment` and under CI review in draft PR #188. Isolated Supabase demo project is healthy. No demo service is deployed yet.
 
 ## Non-negotiable isolation rules
 1. Production Render services, production Supabase project, production environment variables, production wallet receiver, and production records remain untouched.
@@ -89,17 +89,21 @@ Each confirmed purchase allocation model is 20% direct/referral, 70% matrix, and
 - [x] Trace wallet nonce/signature authentication and referral attribution at first successful wallet authentication.
 - [x] Trace package eligibility, Starter → Growth → Elite upgrades, sponsor-subtree placement, binary parent positions, direct/referral allocation, matrix ancestor allocation, and platform revenue accounting.
 - [x] Confirm the member withdrawal route only creates a reserved request; admin payout completion verifies a real BNB Smart Chain transfer and must remain disabled in demo.
-- [ ] Finish auditing frontend transaction/withdrawal and notification flows.
+- [x] Finish auditing frontend transaction/withdrawal and notification flows.
 - [x] Connected isolated Supabase project `ctrnkxqobheuuuxuzsxl` (`Zenith-protocol-demo`, `eu-west-1`) and verified `ACTIVE_HEALTHY`.
 - [x] Applied the canonical schema plus ordered follow-up migrations to the isolated demo project; verified the expected six package tiers, two programmes, 156 matrix nodes, empty member/financial tables, and RLS enabled on all listed public tables.
 - [x] Kept production untouched; all database operations targeted only the demo project.
 - [ ] Resolve the one intentionally skipped `remove_seeded_admin_bootstrap` migration after confirming whether any demo admin rows need cleanup (currently zero rows, so no cleanup is required).
 - [x] Fixed the mutable-search-path warning on `public.package_economics_quote(uuid)` with a dedicated follow-up migration; verified the function executes and the Supabase security advisor reports no remaining security findings.
-- [ ] Implement and test demo-only backend behavior.
-- [ ] Implement demo UI ribbon and simulation flows.
+- [x] Implement first demo-only backend behavior: fail-closed mode, separate JWT secret, explicit demo database identity, disabled external messaging/push, simulated package settlement, and simulated admin withdrawal completion (CI/runtime tests pending).
+- [x] Implement demo UI ribbon and package simulation branch in the existing wallet bridge; no token transfer or payment submission is called for demo quotes.
+- [x] Point the demo admin portal build at a configured demo API origin; its payout completion flow no longer requests a real transaction hash in demo mode.
 - [x] Provision isolated Render PostgreSQL database (free plan, Ohio; available; expires 2027-01-27; currently unused pending final database choice).
 - [x] Provision and connect isolated Supabase demo project (free plan, EU West / Ireland; healthy; currently selected as the demo database).
 - [ ] Provision demo web service and configure demo-only environment variables.
+- [ ] Provision separate demo admin static site with `admin-portal/build.mjs` and `ZENIT_API_URL` pointing only to the demo API.
 - [ ] Deploy and complete end-to-end QA.
+
+**Application state (2026-12-28):** Draft PR [#188](https://github.com/RoyalFinTech/Zenith-protocol-/pull/188) contains the first implementation slice. CI caught an initial TypeScript syntax error in the simulated settlement route; that was corrected, and checks for the latest commits are being rerun. The PR is draft-only, not merged, and no Render demo service has been created. The admin portal now builds with a generated `demo-config.js` from the `ZENIT_API_URL` build variable; the static site still needs provisioning and a demo API origin.
 
 **Database state (2026-12-28):** The isolated Supabase project is healthy. The canonical production schema and ordered follow-up migrations have been applied only to that demo project, plus a demo-branch follow-up migration that pins the package quote helper's `search_path`. The database contains the package catalogue and matrix capacity seed data, but no member accounts, sessions, transactions, purchases, withdrawals, or admin users. All public tables listed by Supabase have RLS enabled and remain inaccessible to the public Data API by default. The `remove_seeded_admin_bootstrap` migration was deliberately not applied because it issues an unconditional `DELETE FROM public.admin_users`; the demo currently has zero admin rows, so there is nothing to clean up. Supabase's security advisor now reports no security findings after the dedicated `search_path` hardening migration. Informational RLS-without-policy notices are expected for this architecture: the Node API connects directly to PostgreSQL and the public Data API has no table privileges. The separately provisioned Render Postgres database remains available but unused. Demo web service, simulation code, and public demo URL have not yet been created or verified.
