@@ -15,6 +15,71 @@ type TelegramUpdate = {
 
 const apiUrl = (method: string) => `https://api.telegram.org/bot${env.telegramBotToken}/${method}`;
 
+type TelegramApiResult<T> = { ok?: boolean; description?: string; result?: T };
+let telegramChannelVerified = false;
+let telegramChannelCheckError: string | null = null;
+
+async function telegramApi<T>(method: string, payload: Record<string, unknown>): Promise<T> {
+  const response = await fetch(apiUrl(method), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(12000)
+  });
+  const result = await response.json().catch(() => null) as TelegramApiResult<T> | null;
+  if (!response.ok || !result?.ok || result.result === undefined) {
+    throw new Error(String(result?.description ?? `Telegram ${method} request failed`).slice(0, 240));
+  }
+  return result.result;
+}
+
+export async function isTelegramChannelMember(telegramUserId: string): Promise<boolean> {
+  if (!env.telegramEnabled || !env.telegramChannelId || !telegramChannelVerified) return false;
+  const member = await telegramApi<{ status?: string; is_member?: boolean }>('getChatMember', {
+    chat_id: env.telegramChannelId,
+    user_id: telegramUserId
+  });
+  return member.status === 'creator' || member.status === 'administrator' ||
+    member.status === 'member' || (member.status === 'restricted' && member.is_member === true);
+}
+
+async function verifyTelegramChannelAdmin(): Promise<void> {
+  telegramChannelVerified = false;
+  telegramChannelCheckError = null;
+  if (!env.telegramChannelId) {
+    telegramChannelCheckError = 'TELEGRAM_CHANNEL_ID is not configured';
+    console.error('Telegram channel is not configured; membership gate and channel announcements are unavailable.');
+    return;
+  }
+  try {
+    const bot = await telegramApi<{ id: number }>('getMe', {});
+    const member = await telegramApi<{ status?: string; can_post_messages?: boolean }>('getChatMember', {
+      chat_id: env.telegramChannelId,
+      user_id: bot.id
+    });
+    if (member.status !== 'creator' && member.status !== 'administrator') {
+      throw new Error('Bot is not an administrator of the configured Telegram channel');
+    }
+    if (member.status !== 'creator' && member.can_post_messages !== true) {
+      throw new Error('Bot is an administrator but does not have channel posting permission');
+    }
+    telegramChannelVerified = true;
+    console.log('Telegram channel access verified: bot is an administrator with posting permission; membership checks are available.');
+  } catch (error) {
+    telegramChannelCheckError = error instanceof Error ? error.message : 'Telegram channel permission check failed';
+    console.error('Telegram channel permission check failed:', telegramChannelCheckError);
+  }
+}
+
+export function getTelegramChannelStatus(): { configured: boolean; verified: boolean; error: string | null; username: string | null } {
+  return {
+    configured: Boolean(env.telegramChannelId),
+    verified: telegramChannelVerified,
+    error: telegramChannelCheckError,
+    username: env.telegramChannelId.startsWith('@') ? env.telegramChannelId.slice(1) : null
+  };
+}
+
 async function sendTelegramMessage(chatId: string, text: string, replyMarkup?: Record<string, unknown>): Promise<number | null> {
   if (!env.telegramEnabled) throw new Error('Telegram companion is not configured');
   const response = await fetch(apiUrl('sendMessage'), {
@@ -288,6 +353,23 @@ async function handlePrivateMessage(update: TelegramUpdate): Promise<void> {
   if (start) {
     const pairingToken = start[1];
     if (pairingToken) {
+      if (!env.telegramChannelId || !telegramChannelVerified) {
+        await sendTelegramMessage(chatId, 'Telegram channel membership is temporarily unavailable. Please try again later or contact official Zenith Protocol support: '+env.appOrigin+'/contact-admin.html.');
+        return;
+      }
+      let isMember = false;
+      try { isMember = await isTelegramChannelMember(telegramUserId); }
+      catch (error) {
+        console.error('Telegram channel membership check failed:', error instanceof Error ? error.message : 'unknown error');
+        await sendTelegramMessage(chatId, 'We could not verify your membership in the official Zenith Protocol channel. Please try again shortly.');
+        return;
+      }
+      if (!isMember) {
+        await sendTelegramMessage(chatId, 'To link Telegram to Zenith Protocol, first join our official channel @zenithprotocoldomain. After joining, reopen the newest Telegram linking link and press Start again. Your one-time link remains valid for 10 minutes.', {
+          inline_keyboard: [[{ text: 'Join official Zenith Protocol channel', url: 'https://t.me/zenithprotocoldomain' }]]
+        });
+        return;
+      }
       const result = await completeTelegramLink(pairingToken, chatId, telegramUserId, message?.from?.username ?? null);
       await sendTelegramMessage(chatId, result.linked
         ? (result.reassigned
@@ -398,6 +480,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<void
 export function startTelegramIntegration(): void {
   if (!env.telegramEnabled) return;
   startTelegramOutboxWorker();
+  void verifyTelegramChannelAdmin();
   void configureTelegramWebhook().catch(() => {
     console.error('Telegram webhook setup failed; check the configured bot credentials and webhook URL.');
   });
