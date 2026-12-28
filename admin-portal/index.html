@@ -104,4 +104,5 @@ $("#content").addEventListener("submit",async e=>{if(e.target.id==="notification
 if(token){api("/me").then(d=>{admin=d.admin;activateApp()}).catch(()=>lock())}
 setInterval(()=>{if(token&&admin)refreshAlertBadge()},30000);
 </script>
+  <script src="/demo-banner.js" defer></script>
 </body></html>
