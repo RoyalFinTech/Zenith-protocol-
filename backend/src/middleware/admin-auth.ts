@@ -36,7 +36,7 @@ export function adminPermissionForRoute(method:string,path:string):AdminPermissi
   if(method==='GET'&&p==='/transactions') return 'transactions.read';
   if(method==='GET'&&p==='/notifications') return 'notifications.read';
   if(method==='POST'&&p==='/notifications') return 'notifications.manage';
-  if(method==='GET'&&p==='/support-messages') return 'support.read';
+  if(method==='GET'&&(p==='/support-messages'||/^\/support-messages\/[^/]+\/attachments\/[^/]+$/.test(p))) return 'support.read';
   if((method==='PATCH'&&/^\/support-messages\/[^/]+$/.test(p))||(method==='POST'&&/^\/support-messages\/[^/]+\/reply$/.test(p))) return 'support.manage';
   if(method==='GET'&&p==='/purchases') return 'purchases.read';
   if(method==='GET'&&p==='/revenue') return 'revenue.read';

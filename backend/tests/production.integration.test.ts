@@ -231,20 +231,29 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(before.status).toBe(200);
       const beforeCount = Number(((await before.json()) as {counts:{open_messages:number}}).counts.open_messages);
 
+      const pngFixture='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lN8AAAAASUVORK5CYII=';
       const submitted = await request('/api/me/support-messages',{
         method:'POST',
         headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},
-        body:JSON.stringify({category:'feedback',subject:'CI support delivery verification',message:'Please review this integration-test feedback and confirm the admin inbox route.'})
+        body:JSON.stringify({category:'feedback',subject:'CI support delivery verification',message:'Please review this integration-test feedback and confirm the admin inbox route.',attachments:[{fileName:'support-test.png',mimeType:'image/png',dataBase64:pngFixture}]})
       });
       expect(submitted.status).toBe(201);
-      const submittedData = await submitted.json() as {message:{id:string;status:string}};
+      const submittedData = await submitted.json() as {message:{id:string;status:string};attachments:number};
       supportId = submittedData.message.id;
       expect(submittedData.message.status).toBe('open');
+      expect(submittedData.attachments).toBe(1);
 
       const inbox = await request('/api/admin-portal/support-messages?limit=200',{headers:adminHeaders});
       expect(inbox.status).toBe(200);
-      const inboxData = await inbox.json() as {messages:Array<{id:string;subject:string;message:string}>};
-      expect(inboxData.messages.some(item=>item.id===supportId&&item.subject==='CI support delivery verification')).toBe(true);
+      const inboxData = await inbox.json() as {messages:Array<{id:string;subject:string;message:string;attachments:Array<{id:string;file_name:string;mime_type:string;byte_size:number}>}>};
+      const supportMessage=inboxData.messages.find(item=>item.id===supportId&&item.subject==='CI support delivery verification');
+      expect(supportMessage).toBeDefined();
+      expect(supportMessage?.attachments).toHaveLength(1);
+      expect(supportMessage?.attachments[0]).toMatchObject({file_name:'support-test.png',mime_type:'image/png'});
+      const attachment=await request(`/api/admin-portal/support-messages/${supportId}/attachments/${supportMessage!.attachments[0].id}`,{headers:adminHeaders});
+      expect(attachment.status).toBe(200);
+      expect(attachment.headers.get('content-type')).toContain('image/png');
+      expect(Buffer.from(await attachment.arrayBuffer())).toEqual(Buffer.from(pngFixture,'base64'));
 
       const after = await request('/api/admin-portal/notifications',{headers:adminHeaders});
       const afterCount = Number(((await after.json()) as {counts:{open_messages:number}}).counts.open_messages);
