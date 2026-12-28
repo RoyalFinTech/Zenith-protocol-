@@ -267,7 +267,7 @@ router.post('/purchases', async (req, res, next) => {
           notifyClient,
           req.auth!.userId,
           'Package purchase created',
-          env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
+          env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : env.demoMode ? `${packageRow.name} is ready for simulated activation. No USDT transfer is required.` : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
         );
         await notifyClient.query('commit');
       } catch (notificationError) {
@@ -456,6 +456,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
     if (!fresh) throw new HttpError(404, 'Purchase not found');
     if (fresh.status === 'confirmed') {
       await client.query('commit');
+      if (env.demoMode) return res.json({ status:'confirmed', simulated:true, purchase:{id:purchaseId,packageCode:purchase.package_code,programCode:purchase.program_code,simulationRef:purchaseId} });
       if (fresh.payment_tx_hash?.toLowerCase() === txHash.toLowerCase()) {
         return res.json({ status:'confirmed', purchase:fresh });
       }
@@ -620,7 +621,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         `, [
           purchase.referrer_user_id,purchase.program_code,directAmount,purchase.asset,
           `package:${purchaseId}:direct:${purchase.referrer_user_id}`,
-          'Direct referral earning from confirmed package purchase',
+          env.demoMode ? 'Simulated direct referral earning — demo data only' : 'Direct referral earning from confirmed package purchase',
           JSON.stringify({purchaseId,sourceUserId:req.auth!.userId,percent:economics.direct_percent,tier:packageInfo.tier,simulated:env.demoMode})
         ]);
       } else {
@@ -628,7 +629,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         await client.query(`
           insert into platform_revenue_ledger(package_purchase_id,kind,amount,asset,metadata)
           values($1,'unallocated_direct',$2,$3,$4::jsonb) on conflict (package_purchase_id,kind) do nothing
-        `,[purchaseId,directAmount,purchase.asset,JSON.stringify({reason:'No sponsor on confirmed purchase',purchaseAmount:purchase.amount})]);
+        `,[purchaseId,directAmount,purchase.asset,JSON.stringify({reason:'No sponsor on confirmed purchase',purchaseAmount:purchase.amount,simulated:env.demoMode})]);
       }
 
       const rules = (await client.query<{level:number;percent_of_matrix_pool:string}>(`
@@ -660,7 +661,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         `, [
           ancestor.user_id,purchase.program_code,matrixLevelAmount,purchase.asset,
           `package:${purchaseId}:matrix:${rule.level}:${ancestor.user_id}`,
-          `Matrix level ${rule.level} earning from confirmed package purchase`,
+          env.demoMode ? `Simulated matrix level ${rule.level} earning — demo data only` : `Matrix level ${rule.level} earning from confirmed package purchase`,
           JSON.stringify({purchaseId,sourceUserId:req.auth!.userId,level:rule.level,percentOfMatrixPool:rule.percent_of_matrix_pool,tier:packageInfo.tier,simulated:env.demoMode})
         ]);
         allocatedMatrix=(await client.query<{amount:string}>(`select ($1::numeric + $2::numeric)::text as amount`,[allocatedMatrix,matrixLevelAmount])).rows[0]!.amount;
@@ -676,7 +677,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         await client.query(`
           insert into platform_revenue_ledger(package_purchase_id,kind,amount,asset,metadata)
           values($1,'unallocated_matrix',$2,$3,$4::jsonb) on conflict (package_purchase_id,kind) do nothing
-        `,[purchaseId,unallocatedMatrix,purchase.asset,JSON.stringify({reason:'No eligible matrix ancestor at one or more levels',purchaseAmount:purchase.amount,matrixPool:matrixAmount,allocatedMatrix})]);
+        `,[purchaseId,unallocatedMatrix,purchase.asset,JSON.stringify({reason:'No eligible matrix ancestor at one or more levels',purchaseAmount:purchase.amount,matrixPool:matrixAmount,allocatedMatrix,simulated:env.demoMode})]);
       }
 
       await client.query(`
@@ -698,7 +699,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       client,
       req.auth!.userId,
       'Package activated',
-      env.demoMode ? `${purchase.package_code} was activated in the demo at simulated matrix position #${node.position}. No funds were transferred.` : `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`
+      env.demoMode ? `${purchase.package_code} was activated in the demo at simulated matrix position #${node.position}. No funds were transferred.` : env.demoMode ? `${purchase.package_code} was activated at simulated matrix position #${node.position}. No funds were transferred.` : `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`
     );
     await client.query('commit');
 
