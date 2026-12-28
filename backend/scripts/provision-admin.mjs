@@ -9,6 +9,11 @@ const databaseUrl = process.env.DATABASE_URL?.trim();
 const nodeEnv = process.env.NODE_ENV ?? 'development';
 const demoMode = process.env.DEMO_MODE === 'true';
 const demoProjectRef = (process.env.DEMO_PROJECT_REF ?? '').trim();
+let databaseIdentity = '';
+try {
+  const parsedDatabaseUrl = new URL(databaseUrl || '');
+  databaseIdentity = `${parsedDatabaseUrl.hostname} ${decodeURIComponent(parsedDatabaseUrl.username)}`.toLowerCase();
+} catch {}
 const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD ?? '';
 
@@ -16,7 +21,7 @@ if (!databaseUrl) {
   console.error('DATABASE_URL is required.');
   process.exit(1);
 }
-if (demoMode && (!/^[a-z0-9]{20}$/.test(demoProjectRef) || !databaseUrl.includes(demoProjectRef) || process.env.JWT_SECRET?.trim())) {
+if (demoMode && (!/^[a-z0-9]{20}$/.test(demoProjectRef) || !databaseIdentity.includes(demoProjectRef) || process.env.JWT_SECRET?.trim())) {
   console.error('Demo admin provisioning requires the isolated demo database and must not receive JWT_SECRET.');
   process.exit(1);
 }
