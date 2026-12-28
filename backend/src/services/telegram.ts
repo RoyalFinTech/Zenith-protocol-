@@ -103,7 +103,7 @@ export async function sendTelegramPinRecoveryCode(chatId:string,code:string):Pro
 }
 
 export async function publishTelegramChannelAnnouncement(title:string,body:string):Promise<boolean>{
-  if(!env.telegramEnabled||!env.telegramChannelId) return false;
+  if(!env.telegramEnabled||!env.telegramChannelId||!telegramChannelVerified) return false;
   await sendTelegramMessage(env.telegramChannelId,'📢 '+title+'\n\n'+body+'\n\nOfficial Zenith Protocol website: '+env.appOrigin);
   return true;
 }
