@@ -37,6 +37,7 @@ router.patch('/profile', async (req,res,next)=>{
     if (username && !/^[a-z0-9_]{3,24}$/.test(username)) throw new HttpError(400,'Username must be 3–24 characters using lowercase letters, numbers or underscores');
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400,'Valid email address required');
     const avatarUrl = req.body?.avatarUrl == null ? null : String(req.body.avatarUrl);
+    if (avatarUrl !== null && (avatarUrl.length > 1024 * 1024 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(avatarUrl))) throw new HttpError(400,'Profile photo must be a valid JPG, PNG or WebP image no larger than 1 MB after processing');
     if (displayName && (displayName.length < 2 || displayName.length > 80)) throw new HttpError(400,'Display name must be 2–80 characters');
     if (fullName.length > 120) throw new HttpError(400,'Full name must be 120 characters or fewer');
     const existing = (await query<{email:string|null}>(`select email from app_users where id=$1`, [req.auth!.userId])).rows[0];
