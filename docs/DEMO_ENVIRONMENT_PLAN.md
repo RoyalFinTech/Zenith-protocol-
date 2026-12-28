@@ -100,9 +100,14 @@ Each confirmed purchase allocation model is 20% direct/referral, 70% matrix, and
 - [x] Point the demo admin portal build at a configured demo API origin; its payout completion flow no longer requests a real transaction hash in demo mode.
 - [x] Provision isolated Render PostgreSQL database (free plan, Ohio; available; expires 2027-01-27; currently unused pending final database choice).
 - [x] Provision and connect isolated Supabase demo project (free plan, EU West / Ireland; healthy; currently selected as the demo database).
-- [ ] Provision demo web service and configure demo-only environment variables.
-- [ ] Provision separate demo admin static site with `admin-portal/build.mjs` and `ZENIT_API_URL` pointing only to the demo API.
+- [x] Create separate Render demo API web service `zenith-protocol-demo-api` in Royal's workspace (Frankfurt, free plan, branch `demo/sandbox-environment`, auto-deploy disabled).
+- [x] Create separate Render demo admin static site `zenith-protocol-demo-admin` (free static site, branch `demo/sandbox-environment`, auto-deploy disabled) and verify its initial deploy is live.
+- [x] Configure admin portal build API origin to `https://zenith-protocol-demo-api.onrender.com` and include the admin site in demo API CORS.
+- [x] Generate a separate demo JWT secret and set fail-closed demo mode/project-ref variables in Render.
+- [ ] Add the isolated Supabase Session Pooler `DATABASE_URL` and `WALLETCONNECT_PROJECT_ID` to the demo API service, then provision the demo admin and deploy the API.
 - [ ] Deploy and complete end-to-end QA.
+
+**Application state (2026-12-28):** Render resources: API service `srv-dcpf3g0ae00c738fun3g` (`https://zenith-protocol-demo-api.onrender.com`, dashboard `https://dashboard.render.com/web/srv-dcpf3g0ae00c738fun3g`) and admin static site `srv-dcpf3kdckfvc73bj6hbg` (`https://zenith-protocol-demo-admin.onrender.com`, dashboard `https://dashboard.render.com/static/srv-dcpf3kdckfvc73bj6hbg`). The admin static site is live, but its API is not yet deployed. The API service has auto-deploy disabled and its first build failed before deployment; no API runtime is serving traffic. Render env includes a generated demo-only JWT secret, `DEMO_MODE=true`, the exact demo project ref, Node 22 and the build dependency override. No production secrets, payment receiver, payout sender, mail, Telegram or push credentials were copied. The demo admin login email is `demo-admin@zenithprotocol.local`; its password is stored as a demo-only Render environment variable and will be shared after provisioning. 
 
 **Application state (2026-12-28):** Draft PR [#188](https://github.com/RoyalFinTech/Zenith-protocol-/pull/188) contains the first implementation slice. CI caught an initial TypeScript syntax error in the simulated settlement route; that was corrected, and checks for the latest commits are being rerun. The PR is draft-only, not merged, and no Render demo service has been created. The admin portal now builds with a generated `demo-config.js` from the `ZENIT_API_URL` build variable; the static site still needs provisioning and a demo API origin.
 
