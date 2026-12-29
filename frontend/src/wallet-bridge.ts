@@ -16,6 +16,8 @@ let initPromise: Promise<void> | null = null;
 let lastAddress = '';
 let authInFlightAddress = '';
 let purchaseInFlight = false;
+let packageSettlementRecoveryTimer: ReturnType<typeof setInterval> | null = null;
+let packageSettlementRecoveryInFlight = false;
 let syncInFlight: Promise<void> | null = null;
 let authRetryAt = 0;
 // True only after this tab has completed a valid session restore/authentication
@@ -213,6 +215,7 @@ window.addEventListener('zenit:authenticated', (event: Event) => {
   if (address) lastAddress = address as `0x${string}`;
   pinChallengePending = false;
   appHandoffComplete = true;
+  startPackageSettlementRecovery();
 });
 
 async function restoreSession(address: `0x${string}`) {
@@ -778,6 +781,80 @@ async function disconnect() {
 }
 
 
+
+/**
+ * Recover submitted on-chain package payments after a tab reload, wallet-app
+ * handoff, or transient API failure. The server remains authoritative: this
+ * only resubmits the saved transaction hash to the existing verifier, which
+ * rechecks the BSC receipt, exact transfer, sender, receiver and amount before
+ * it can activate a position or credit any referral/matrix earnings.
+ */
+async function reconcileSubmittedPackagePurchases() {
+  if (!authToken || packageSettlementRecoveryInFlight) return;
+  packageSettlementRecoveryInFlight = true;
+  try {
+    const base = API || window.location.origin;
+    const response = await fetch(`${base}/api/packages/purchases?limit=20`, {
+      headers: { Authorization: `Bearer ${authToken}`, accept: 'application/json' },
+      cache: 'no-store'
+    });
+    if (!response.ok) return;
+    const data = await response.json() as {
+      purchases?: Array<{ id:string; status:string; payment_tx_hash:string|null }>;
+    };
+    const pending = (data.purchases || []).filter(p =>
+      p.status === 'pending' &&
+      typeof p.payment_tx_hash === 'string' &&
+      /^0x[a-fA-F0-9]{64}$/.test(p.payment_tx_hash)
+    );
+    if (pending.length === 0) {
+      if (packageSettlementRecoveryTimer) clearInterval(packageSettlementRecoveryTimer);
+      packageSettlementRecoveryTimer = null;
+      return;
+    }
+
+    let activated = 0;
+    for (const purchase of pending) {
+      const confirm = await fetch(`${base}/api/packages/purchases/${encodeURIComponent(purchase.id)}/confirm`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ txHash: purchase.payment_tx_hash })
+      });
+      const result = await confirm.json().catch(() => ({})) as { status?:string; error?:string };
+      if (confirm.ok && result.status === 'confirmed') activated++;
+      // A not-yet-final receipt or temporary RPC/API error is retried on the
+      // next pass. The backend's idempotency checks prevent duplicate credits.
+    }
+
+    if (activated > 0) {
+      await (window as any).zenitLoadBackend?.(authToken);
+      (window as any).zenitToast?.(
+        'Package activation recovered',
+        activated === 1
+          ? 'A previously submitted payment was verified and your package position is now active.'
+          : `${activated} previously submitted payments were verified and their package positions are now active.`,
+        'success'
+      );
+    }
+  } catch (error) {
+    console.warn('Submitted package settlement recovery will retry', error);
+  } finally {
+    packageSettlementRecoveryInFlight = false;
+  }
+}
+
+function startPackageSettlementRecovery() {
+  if (packageSettlementRecoveryTimer) return;
+  void reconcileSubmittedPackagePurchases();
+  packageSettlementRecoveryTimer = setInterval(() => {
+    void reconcileSubmittedPackagePurchases();
+  }, 15000);
+}
+
 async function buyPackage(packageCode: string, referralCode = '') {
   if (purchaseInFlight) throw new Error('A package payment is already in progress');
   purchaseInFlight = true;
@@ -844,6 +921,9 @@ async function buyPackage(packageCode: string, referralCode = '') {
       throw new Error(`Your wallet broadcast transaction ${hash}, but the site could not save its reference. Do not send another payment. Keep this transaction hash and contact Zenith Protocol support: ${submitError.message}`);
     }
 
+    // Keep a recovery pass active while this submitted payment awaits settlement.
+    // If this tab closes, the next authenticated session resumes the same saved hash.
+    startPackageSettlementRecovery();
     (window as any).zenitRefreshPackageStatus?.();
     (window as any).zenitToast?.('Payment submitted', 'Your transaction reference is saved. Waiting for BNB Smart Chain confirmation.', 'info');
     await waitForTransactionReceipt(adapter.wagmiConfig, { hash, chainId: BSC_CHAIN_ID, confirmations: 2 });
