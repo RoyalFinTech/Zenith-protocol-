@@ -5,7 +5,7 @@ import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
 import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
-import { comparePackageTiers, isUniqueConstraintViolation } from '../utils/financial.js';
+import { comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules } from '../utils/financial.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
 import { recordShadowSettlementEvidence } from '../services/settlement-evidence.js';
 
@@ -632,11 +632,12 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         `,[purchaseId,directAmount,purchase.asset,JSON.stringify({reason:'No sponsor on confirmed purchase',purchaseAmount:purchase.amount,simulated:env.demoMode})]);
       }
 
-      const rules = (await client.query<{level:number;percent_of_matrix_pool:string}>(`
-        select level,percent_of_matrix_pool
-        from jsonb_to_recordset($1::jsonb) as x(level integer, percent_of_matrix_pool numeric)
-        order by level
-      `, [JSON.stringify(economics.matrix_distribution_rules)])).rows;
+      let rules: ReturnType<typeof normalizeMatrixDistributionRules>;
+      try {
+        rules = normalizeMatrixDistributionRules(economics.matrix_distribution_rules);
+      } catch {
+        throw new HttpError(409, 'This purchase has an invalid matrix distribution snapshot and requires review');
+      }
 
       let currentNodeId = parentNodeId;
       let allocatedMatrix = '0';
@@ -735,14 +736,13 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
     const pgCode = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code?: unknown }).code ?? '') : '';
     const isPaymentTxConflict = pgCode === '23505' && String(e).includes('uq_package_purchases_payment_tx_hash');
     const status = e instanceof HttpError ? e.status : (isPaymentTxConflict ? 409 : 500);
-    if (status >= 400 && status < 500) {
-      const message = e instanceof HttpError
-        ? e.message
-        : 'This transaction has already been used for another package purchase';
-      await query(`update package_purchases set settlement_error=$2 where id=$1 and user_id=$3 and status='pending'`, [purchaseId, message, req.auth!.userId]).catch(()=>{});
-      if (isPaymentTxConflict) {
-        return next(new HttpError(409, message));
-      }
+    const message = status >= 400 && status < 500
+      ? (e instanceof HttpError ? e.message : 'This transaction has already been used for another package purchase')
+      : 'Settlement could not be completed due to an internal processing error. Please retry; no package activation or earnings were committed.';
+    console.error('Package purchase settlement failed', { purchaseId, userId: req.auth!.userId, status, error: e });
+    await query(`update package_purchases set settlement_error=$2 where id=$1 and user_id=$3 and status='pending'`, [purchaseId, message, req.auth!.userId]).catch(()=>{});
+    if (isPaymentTxConflict) {
+      return next(new HttpError(409, message));
     }
     next(e);
   } finally {
