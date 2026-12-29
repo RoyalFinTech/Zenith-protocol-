@@ -17,9 +17,9 @@ function verifyTransactionPin(pin:string,encoded:string){
   return expected.length===actual.length&&timingSafeEqual(expected,actual);
 }
 
-router.get('/',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,50,200); const r=await query(`select id,occurred_at,type,program_code,amount,asset,status,reference,tx_hash,description from ledger_transactions where user_id=$1 order by occurred_at desc limit $2`,[req.auth!.userId,limit]);res.json({transactions:r.rows});}catch(e){next(e)}});
-router.get('/withdrawals',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where user_id=$1 order by created_at desc limit $2`,[req.auth!.userId,limit]);res.json({withdrawals:r.rows});}catch(e){next(e)}});
-router.get('/withdrawals/:id',async(req,res,next)=>{try{const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where id=$1 and user_id=$2`,[req.params.id,req.auth!.userId]);if(!r.rowCount)throw new HttpError(404,'Withdrawal not found');res.json({withdrawal:r.rows[0]});}catch(e){next(e)}});
+router.get('/',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,50,200); const r=await query(`select id,occurred_at,type,program_code,amount,asset,status,reference,tx_hash,description from ledger_transactions where user_id=$1 order by occurred_at desc limit $2`,[req.auth!.userId,limit]);res.json({transactions:r.rows,simulated:env.demoMode});}catch(e){next(e)}});
+router.get('/withdrawals',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where user_id=$1 order by created_at desc limit $2`,[req.auth!.userId,limit]);res.json({withdrawals:r.rows,simulated:env.demoMode});}catch(e){next(e)}});
+router.get('/withdrawals/:id',async(req,res,next)=>{try{const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where id=$1 and user_id=$2`,[req.params.id,req.auth!.userId]);if(!r.rowCount)throw new HttpError(404,'Withdrawal not found');res.json({withdrawal:r.rows[0],simulated:env.demoMode});}catch(e){next(e)}});
 
 router.post('/withdrawals',async(req,res,next)=>{
   const client=await pool.connect();
@@ -59,12 +59,14 @@ router.post('/withdrawals',async(req,res,next)=>{
     }
     await client.query(`update app_users set pin_failed_attempts=0,pin_locked_until=null where id=$1`,[req.auth!.userId]);
     const r=await client.query(`insert into withdrawal_requests(user_id,amount,asset,destination_address,status) values($1,$2,$3,$4,'pending') returning id,amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amount,asset,address]);
-    await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address})]);
-    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset})]);
-    const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`);
+    await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,env.demoMode ? 'Simulated withdrawal amount reserved — demo data only' : 'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address,simulated:env.demoMode})]);
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset,simulated:env.demoMode})]);
+    const notificationTitle=env.demoMode?'Demo withdrawal submitted':'Withdrawal submitted';
+    const notificationMessage=env.demoMode?`Your simulated ${amount} USDT withdrawal request was submitted for review. No funds will be transferred.`:`Your ${amount} USDT withdrawal request was submitted for review.`;
+    const notificationId=await createUserNotification(client,req.auth!.userId,notificationTitle,notificationMessage);
     await client.query('commit');
-    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
-    res.status(201).json({withdrawal:r.rows[0]});
+    if(notificationId){void sendUserPushNotification(req.auth!.userId,notificationTitle,notificationMessage,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
+    res.status(201).json({withdrawal:r.rows[0],simulated:env.demoMode});
   }catch(e){await client.query('rollback').catch(()=>{});next(e);}
   finally{client.release();}
 });

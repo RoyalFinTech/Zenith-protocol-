@@ -804,12 +804,26 @@ async function buyPackage(packageCode: string, referralCode = '') {
       body: JSON.stringify({ packageCode, referralCode: referralCode || undefined })
     });
     const quoteData = await quoteR.json().catch(() => ({})) as {
-      purchase?: { id:string; amount:string; token:`0x${string}`; receiver:`0x${string}`; decimals:number };
+      purchase?: { id:string; amount:string; token?:`0x${string}`; receiver?:`0x${string}`; decimals?:number; simulation?:boolean };
       error?: string;
     };
     if (!quoteR.ok || !quoteData.purchase) throw new Error(quoteData.error || 'Unable to prepare package payment');
 
     const purchase = quoteData.purchase;
+    if (purchase.simulation) {
+      (window as any).zenitToast?.('Demo activation', 'Activating this package with simulated data. No USDT transfer or blockchain transaction will be requested.', 'info');
+      const confirmR = await fetch(`${base}/api/packages/purchases/${purchase.id}/confirm`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json', Authorization: `Bearer ${authToken}` },
+        body: JSON.stringify({ simulation: true })
+      });
+      const confirmData = await confirmR.json().catch(() => ({})) as { status?:string; simulated?:boolean; purchase?:unknown; error?:string };
+      if (!confirmR.ok || !confirmData.simulated) throw new Error(confirmData.error || 'The demo activation could not be completed');
+      await (window as any).zenitLoadBackend?.(authToken);
+      (window as any).zenitToast?.('Demo package activated', 'Your simulated package and matrix position are ready. No real funds were used.', 'success');
+      return confirmData;
+    }
+    if (!purchase.token || !purchase.receiver || purchase.decimals == null) throw new Error('Payment configuration is incomplete');
     (window as any).zenitToast?.('Payment ready', `Confirm ${purchase.amount} USDT in your wallet.`, 'info');
 
     const hash = await writeContract(adapter.wagmiConfig, {

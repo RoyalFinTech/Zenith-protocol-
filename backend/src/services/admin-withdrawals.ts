@@ -52,7 +52,7 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
     await client.query(
       `insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
        values($4,$1,'withdrawal_request',$2,$3::jsonb)`,
-      [`admin_${nextStatus}`,withdrawalId,JSON.stringify({adminId:actorAdminId,previousStatus:current.status,nextStatus,reason}),actorUserId]
+      [`admin_${nextStatus}`,withdrawalId,JSON.stringify({adminId:actorAdminId,previousStatus:current.status,nextStatus,reason,simulated:env.demoMode}),actorUserId]
     );
     const statusCopy:Record<string,string>={
       approved:'Your withdrawal request was approved.',
@@ -60,15 +60,37 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
       rejected:'Your withdrawal request was rejected and the reserved balance was released.',
       failed:'Your withdrawal payout failed and the reserved balance was released.'
     };
-    const notificationId=await createUserNotification(client,current.user_id,'Withdrawal status updated',statusCopy[nextStatus]||`Your withdrawal status changed to ${nextStatus}.`);
+    const statusTitle=env.demoMode?'Demo withdrawal status updated':'Withdrawal status updated';
+    const statusMessage=env.demoMode?`Your simulated withdrawal status changed to ${nextStatus}. No funds were transferred.`:statusCopy[nextStatus]||`Your withdrawal status changed to ${nextStatus}.`;
+    const notificationId=await createUserNotification(client,current.user_id,statusTitle,statusMessage);
     await client.query('commit');
-    if(notificationId){void sendUserPushNotification(current.user_id,'Withdrawal status updated',statusCopy[nextStatus]||`Your withdrawal status changed to ${nextStatus}.`,notificationId).catch(error=>console.warn('withdrawal status push notification failed',error));}
-    return updated;
+    if(notificationId){void sendUserPushNotification(current.user_id,statusTitle,statusMessage,notificationId).catch(error=>console.warn('withdrawal status push notification failed',error));}
+    return {...updated,simulated:env.demoMode};
   }catch(e){ await client.query('rollback').catch(()=>{}); throw e; }
   finally{ client.release(); }
 }
 
 export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:string, txHash:string, actorUserId:string|null=null){
+  if (env.demoMode) {
+    const client=await pool.connect();
+    try {
+      await client.query('begin');
+      const row=(await client.query<{id:string;user_id:string;status:string}>('select id,user_id,status from withdrawal_requests where id=$1 for update',[withdrawalId])).rows[0];
+      if(!row) throw new HttpError(404,'Withdrawal not found');
+      if(row.status==='completed') throw new HttpError(409,'Withdrawal is already completed');
+      if(row.status!=='processing') throw new HttpError(409,'Only processing withdrawals can be completed');
+      const reservation=await client.query("update ledger_transactions set status='completed',description='Simulated withdrawal completed — no funds transferred',metadata=metadata||jsonb_build_object('simulated',true) where reference=$1 and type='withdrawal' and status='pending' returning id",[`withdrawal:${withdrawalId}`]);
+      if(reservation.rowCount!==1) throw new HttpError(409,'Withdrawal reservation ledger entry is missing or already finalized');
+      const updated=(await client.query("update withdrawal_requests set status='completed',tx_hash=null,rejection_reason=null,updated_at=now() where id=$1 and status='processing' returning id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at",[withdrawalId])).rows[0];
+      if(!updated) throw new HttpError(409,'Withdrawal is no longer processing');
+      await client.query("insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($3,'withdrawal_completed','withdrawal_request',$1,$2::jsonb)",[withdrawalId,JSON.stringify({adminId:actorAdminId,simulated:true}),actorUserId]);
+      const notificationId=await createUserNotification(client,row.user_id,'Demo withdrawal completed','Your simulated withdrawal was marked completed. No funds were transferred.');
+      await client.query('commit');
+      if(notificationId){void sendUserPushNotification(row.user_id,'Demo withdrawal completed','Your simulated withdrawal was marked completed. No funds were transferred.',notificationId).catch(error=>console.warn('withdrawal status push notification failed',error));}
+      return {withdrawal:updated,confirmations:0,simulated:true};
+    } catch(e) { await client.query('rollback').catch(()=>{}); throw e; }
+    finally { client.release(); }
+  }
   if(!/^0x[a-fA-F0-9]{64}$/.test(txHash)) throw new HttpError(400,'Valid payout transaction hash required');
   const normalizedTxHash = txHash as `0x${string}`;
   if(!env.payoutSenderAddress) throw new HttpError(503,'Payout sender is not configured');

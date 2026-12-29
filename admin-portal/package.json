@@ -1,0 +1,11 @@
+{
+  "name": "zenit-demo-admin-portal",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}
