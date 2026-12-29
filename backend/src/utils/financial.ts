@@ -26,3 +26,39 @@ export function isUniqueConstraintViolation(error: unknown, constraint: string):
   if (code !== '23505') return false;
   return Object.values(value).some(v => typeof v === 'string' && v.includes(constraint));
 }
+
+
+export type MatrixDistributionRule = {
+  level: number;
+  percent_of_matrix_pool: string;
+};
+
+/**
+ * Normalize the package-purchase JSON snapshot used by settlement.
+ * Current snapshots use percentOfMatrixPool (camelCase); accept the older
+ * percent_of_matrix_pool spelling as a compatibility fallback.
+ */
+export function normalizeMatrixDistributionRules(value: unknown): MatrixDistributionRule[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error('Matrix distribution rules must be a non-empty array');
+  }
+
+  const rules = value.map((entry): MatrixDistributionRule => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error('Matrix distribution rule must be an object');
+    }
+    const rule = entry as Record<string, unknown>;
+    const level = Number(rule.level);
+    const percentage = rule.percentOfMatrixPool ?? rule.percent_of_matrix_pool;
+    const percent = Number(percentage);
+    if (!Number.isInteger(level) || level < 1 || !Number.isFinite(percent) || percent <= 0 || percent > 100) {
+      throw new Error('Matrix distribution rule contains an invalid level or percentage');
+    }
+    return { level, percent_of_matrix_pool: String(percentage) };
+  }).sort((a, b) => a.level - b.level);
+
+  if (new Set(rules.map(rule => rule.level)).size !== rules.length) {
+    throw new Error('Matrix distribution rules contain duplicate levels');
+  }
+  return rules;
+}
