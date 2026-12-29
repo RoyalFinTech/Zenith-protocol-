@@ -6,7 +6,9 @@ import { bsc } from 'viem/chains';
 const client = createPublicClient({ chain: bsc, transport: http(env.bscRpcUrl, { timeout: 12_000 }) });
 const POLL_MS = 15_000;
 const LOOKBACK_BLOCKS = 5_000n;
-const CHUNK_BLOCKS = 1_000n;
+// Public BSC RPC endpoints commonly enforce eth_getLogs range limits.
+// Keep requests small so the scanner can run on the configured public endpoint.
+const CHUNK_BLOCKS = 100n;
 let timer: NodeJS.Timeout | undefined;
 let running = false;
 let nextBlock: bigint | undefined;
