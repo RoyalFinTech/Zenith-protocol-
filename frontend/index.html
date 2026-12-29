@@ -2630,14 +2630,15 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const expired=s==="cancelled"||(hasCountdown&&Date.now()>=expires);
     const active=s==="confirmed"?3:1,l=logo();
     const title=expired?"Activation window expired":(label[s]||"Payment update");
-    const message=expired?"The three-hour activation window has ended. No transaction hash was submitted for this attempt. Start a new activation to try again.":s==="pending"?(hasTx?"Your transaction has been submitted and its reference is saved. The countdown is paused while BNB Smart Chain verification completes.":"Complete the USDT transfer in your connected wallet before this three-hour activation window expires."):copy[s]||"Your package payment status is being updated.";
+    const demoRetry=s==="pending"&&p.simulated===true&&!hasTx;
+    const message=expired?"The three-hour activation window has ended. No transaction hash was submitted for this attempt. Start a new activation to try again.":s==="pending"?(hasTx?"Your transaction has been submitted and its reference is saved. The countdown is paused while BNB Smart Chain verification completes.":demoRetry?"This simulated activation is waiting to be completed. Retry now; no USDT transfer or blockchain transaction is required.":"Complete the USDT transfer in your connected wallet before this three-hour activation window expires."):copy[s]||"Your package payment status is being updated.";
     e.innerHTML=`<div class="package-status-head"><div class="package-status-brand"><div class="package-status-logo">${l?'<img src="'+esc(l)+'" alt="Zenith Protocol">':'<span class="gold">Z</span>'}</div><div><strong>Zenith package</strong><small>Payment status</small></div></div><button class="package-status-close" type="button" aria-label="Hide">×</button></div>
       <div class="package-status-body"><div class="package-status-main"><div class="package-status-icon ${esc(expired?"cancelled":s)}">${s==="confirmed"?"✓":expired||s==="failed"||s==="rejected"?"!":"↻"}</div><div><h3>${esc(title)}</h3><p>${esc(message)}</p></div><div class="package-status-amount"><strong>${esc(p.amount||"—")} ${esc(p.asset||"USDT")}</strong><small>${esc(p.package_name||p.packageName||p.package_code||"PACKAGE")}</small></div></div>
       <div class="package-progress">${["Purchase","On-chain","Verified","Activated"].map((n,i)=>{const cls=i<active?"done":i===active?"active":"";return '<div class="package-step '+cls+'"><div class="package-step-line"></div><span>'+n+'</span></div>'}).join("")}</div>
       <div class="package-meta"><div class="package-meta-row"><span>Package</span><strong>${esc(p.package_name||p.packageName||p.package_code||"—")}</strong></div><div class="package-meta-row"><span>Program</span><strong>${esc(p.program_name||p.programName||p.program_code||"—")}</strong></div><div class="package-meta-row"><span>Transaction</span><strong title="${esc(tx||"Awaiting blockchain transaction")}">${esc(short(tx)||"Awaiting transaction")}</strong></div>${p.settlement_confirmations?'<div class="package-meta-row"><span>Confirmations</span><strong>'+esc(p.settlement_confirmations)+'</strong></div>':""}</div>
       ${hasCountdown?'<div class="package-countdown" data-activation-expires="'+expires+'"><span>Activation time remaining</span><strong data-countdown-value>'+formatRemaining(expires-Date.now())+'</strong></div>':""}
       <div class="package-status-note ${s==="failed"||s==="rejected"?"error":""}">${esc(p.settlement_error||p.error||p.message||message)}</div>
-      ${(expired||s==="cancelled")?'<button class="package-retry" type="button">Start a new activation</button>':""}
+      ${(expired||s==="cancelled"||demoRetry)?'<button class="package-retry" type="button">'+(demoRetry?'Complete simulated activation':'Start a new activation')+'</button>':""}
       </div>`;
     e.classList.remove("hidden");
     e.querySelector(".package-status-close")?.addEventListener("click",()=>{state.dismissedId=p.id;e.classList.add("hidden")});
@@ -2645,7 +2646,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       const button=buttonEvent.currentTarget;button.disabled=true;button.textContent="Preparing new activation…";
       try{
         const token=localStorage.getItem("zenitToken");if(!token)throw new Error("Reconnect your wallet before starting a new activation.");
-        if(s==="pending"){
+        if(s==="pending"&&!demoRetry){
           const r=await fetch(api+"/api/packages/purchases/"+encodeURIComponent(p.id)+"/expire",{method:"POST",headers:{Authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
           const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"The activation window is not yet eligible to restart.");
         }
@@ -2662,7 +2663,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
     const token=localStorage.getItem("zenitToken");if(!token)return;
     try{
       const r=await fetch(api+"/api/packages/purchases?limit=10",{headers:{Authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
-      if(!r.ok)return;const p=(await r.json()).purchases?.[0];if(!p)return;
+      if(!r.ok)return;const data=await r.json();const p=data.purchases?.[0];if(!p)return;
+      p.simulated=Boolean(data.simulated);
       const changed=state.lastId!==p.id||state.lastStatus!==p.status||state.lastError!==(p.settlement_error||"")||state.lastPaymentTxHash!==(p.payment_tx_hash||"");
       state.lastId=p.id;state.lastStatus=p.status;state.lastError=p.settlement_error||"";state.lastPaymentTxHash=p.payment_tx_hash||"";state.lastPurchase=p;
       if((changed||force)&&state.dismissedId!==p.id)render(p);
