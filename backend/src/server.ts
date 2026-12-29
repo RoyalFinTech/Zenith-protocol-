@@ -20,6 +20,7 @@ import { healthcheck } from './db.js';
 import { HttpError } from './utils/http.js';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { recordApiFailure, recordRateLimitedAuth, startAdminAlertMonitor } from './services/admin-alerts.js';
+import { startAutomaticPaymentDetection } from './services/automatic-payment-detection.js';
 
 const app=express();
 app.set('trust proxy', 1);
@@ -118,5 +119,5 @@ export function createApp() { return app; }
 // Only listen when this module is the actual Node entrypoint. Importing the
 // application for integration tests must not create an unexpected listener.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  app.listen(env.port, '0.0.0.0',()=>{ startAdminAlertMonitor(); startTelegramIntegration(); console.log(`Zenit API listening on 0.0.0.0:${env.port}`); });
+  app.listen(env.port, '0.0.0.0',()=>{ startAdminAlertMonitor(); startTelegramIntegration(); startAutomaticPaymentDetection(); console.log(`Zenit API listening on 0.0.0.0:${env.port}`); });
 }
