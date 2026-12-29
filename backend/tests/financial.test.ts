@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation } from '../src/utils/financial.js';
+import { canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules } from '../src/utils/financial.js';
 import { HttpError, parseLimit } from '../src/utils/http.js';
 
 describe('package tier progression', () => {
@@ -74,5 +74,37 @@ describe('matrix response contract', () => {
     expect(node).not.toHaveProperty('user_id');
     expect(node).not.toHaveProperty('referrer_user_id');
     expect(node).toHaveProperty('is_current_user', true);
+  });
+});
+
+
+describe('matrix distribution snapshot compatibility', () => {
+  it('normalizes the camelCase snapshot key used by package purchases', () => {
+    expect(normalizeMatrixDistributionRules([
+      { level: 2, percentOfMatrixPool: 25 },
+      { level: 1, percentOfMatrixPool: 30 },
+      { level: 3, percentOfMatrixPool: 25 },
+      { level: 4, percentOfMatrixPool: 20 }
+    ])).toEqual([
+      { level: 1, percent_of_matrix_pool: '30' },
+      { level: 2, percent_of_matrix_pool: '25' },
+      { level: 3, percent_of_matrix_pool: '25' },
+      { level: 4, percent_of_matrix_pool: '20' }
+    ]);
+  });
+
+  it('continues to accept the legacy snake_case key', () => {
+    expect(normalizeMatrixDistributionRules([
+      { level: 1, percent_of_matrix_pool: '30.0000' }
+    ])).toEqual([{ level: 1, percent_of_matrix_pool: '30.0000' }]);
+  });
+
+  it('rejects malformed, zero-value and duplicate-level rules', () => {
+    expect(() => normalizeMatrixDistributionRules([])).toThrow();
+    expect(() => normalizeMatrixDistributionRules([{ level: 1, percentOfMatrixPool: 0 }])).toThrow();
+    expect(() => normalizeMatrixDistributionRules([
+      { level: 1, percentOfMatrixPool: 30 },
+      { level: 1, percentOfMatrixPool: 70 }
+    ])).toThrow();
   });
 });
