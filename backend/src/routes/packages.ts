@@ -5,7 +5,7 @@ import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
 import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
-import { comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules } from '../utils/financial.js';
+import { comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules, referralCodeForPackage } from '../utils/financial.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
 import { recordShadowSettlementEvidence } from '../services/settlement-evidence.js';
 
@@ -62,7 +62,7 @@ router.get('/catalog', async (_req, res, next) => {
 router.post('/purchases', async (req, res, next) => {
   try {
     const packageCode = String(req.body?.packageCode ?? '').trim();
-    const referralCode = String(req.body?.referralCode ?? '').trim().toUpperCase() || null;
+    const requestedReferralCode = String(req.body?.referralCode ?? '').trim().toUpperCase() || null;
     if (!packageCode) throw new HttpError(400, 'Package code is required');
 
     const receiver = receiverAddress();
@@ -82,6 +82,8 @@ router.post('/purchases', async (req, res, next) => {
 
     if (!packageRow) throw new HttpError(404, 'Package not found');
     if (!['starter','growth','elite'].includes(packageRow.tier)) throw new HttpError(409, 'Unsupported package tier');
+    // Referral attribution is established at Starter. Ignore stale UI referral values on upgrades.
+    const referralCode = referralCodeForPackage(packageRow.tier, requestedReferralCode);
 
     const currentMembership=(await query<{package_tier:string;status:string}>(`
       select package_tier,status
@@ -125,7 +127,8 @@ router.post('/purchases', async (req, res, next) => {
     let referrerId: string | null = null;
     let resolvedReferralCode: string | null = null;
     if (packageRow.tier !== 'starter') {
-      if (referralCode) throw new HttpError(400, 'Referral codes can only be supplied with the Starter purchase');
+      // Upgrades inherit the sponsor already attached to the member's matrix position.
+      // Never accept a new or stale browser-supplied code for Growth/Elite.
       referrerId = membership?.referrer_user_id ?? null;
     } else {
       // The wallet-authenticated referral captured for this member is canonical.
