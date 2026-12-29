@@ -6,8 +6,7 @@ import { bsc } from 'viem/chains';
 const client = createPublicClient({ chain: bsc, transport: http(env.bscRpcUrl, { timeout: 12_000 }) });
 const POLL_MS = 15_000;
 const LOOKBACK_BLOCKS = 5_000n;
-// Public BSC RPC endpoints commonly enforce eth_getLogs range limits.
-// Keep requests small so the scanner can run on the configured public endpoint.
+// Start with modest ranges, then recursively split when a public RPC rejects eth_getLogs.
 const CHUNK_BLOCKS = 100n;
 let timer: NodeJS.Timeout | undefined;
 let running = false;
@@ -26,21 +25,41 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
   const receiver = getAddress(env.paymentReceiverAddress);
   const token = getAddress(env.usdtContractAddress);
   const decimals = await client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' });
-  const logs = await client.getLogs({
-    address: token,
-    event: {
-      type: 'event',
-      name: 'Transfer',
-      inputs: [
-        { indexed: true, name: 'from', type: 'address' },
-        { indexed: true, name: 'to', type: 'address' },
-        { indexed: false, name: 'value', type: 'uint256' }
-      ]
-    },
-    args: { to: receiver },
-    fromBlock,
-    toBlock
-  });
+  let logs;
+  try {
+    logs = await client.getLogs({
+      address: token,
+      event: {
+        type: 'event',
+        name: 'Transfer',
+        inputs: [
+          { indexed: true, name: 'from', type: 'address' },
+          { indexed: true, name: 'to', type: 'address' },
+          { indexed: false, name: 'value', type: 'uint256' }
+        ]
+      },
+      args: { to: receiver },
+      fromBlock,
+      toBlock
+    });
+  } catch (error) {
+    const rpcError = error as { shortMessage?: string; details?: string; message?: string };
+    const message = [rpcError?.shortMessage, rpcError?.details, rpcError?.message].filter(Boolean).join(' ');
+    const isRangeLimit = /limit exceeded|exceeds defined limit|block range|too many results|query returned more than/i.test(message);
+    if (!isRangeLimit || fromBlock >= toBlock) throw error;
+
+    // Some public RPCs impose stricter limits than documented, or limit by
+    // result count rather than block count. Split and retry without skipping blocks.
+    const midpoint = fromBlock + (toBlock - fromBlock) / 2n;
+    console.warn('BSC RPC rejected an eth_getLogs range; retrying smaller ranges', {
+      fromBlock: Number(fromBlock),
+      toBlock: Number(toBlock),
+      midpoint: Number(midpoint)
+    });
+    await scanRange(fromBlock, midpoint);
+    await scanRange(midpoint + 1n, toBlock);
+    return;
+  }
 
   for (const log of logs) {
     if (!log.transactionHash || !log.args.from || log.args.value == null) continue;
