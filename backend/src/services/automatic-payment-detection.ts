@@ -1,0 +1,117 @@
+import { query } from '../db.js';
+import { env } from '../config.js';
+import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseUnits } from 'viem';
+import { bsc } from 'viem/chains';
+
+const client = createPublicClient({ chain: bsc, transport: http(env.bscRpcUrl, { timeout: 12_000 }) });
+const POLL_MS = 15_000;
+const LOOKBACK_BLOCKS = 5_000n;
+const CHUNK_BLOCKS = 1_000n;
+let timer: NodeJS.Timeout | undefined;
+let running = false;
+let nextBlock: bigint | undefined;
+
+type PendingPurchase = {
+  id: string;
+  user_id: string;
+  wallet_address: string;
+  amount: string;
+  created_at: Date;
+};
+
+async function scanRange(fromBlock: bigint, toBlock: bigint) {
+  if (!env.paymentReceiverAddress) return;
+  const receiver = getAddress(env.paymentReceiverAddress);
+  const token = getAddress(env.usdtContractAddress);
+  const decimals = await client.readContract({ address: token, abi: erc20Abi, functionName: 'decimals' });
+  const logs = await client.getLogs({
+    address: token,
+    event: {
+      type: 'event',
+      name: 'Transfer',
+      inputs: [
+        { indexed: true, name: 'from', type: 'address' },
+        { indexed: true, name: 'to', type: 'address' },
+        { indexed: false, name: 'value', type: 'uint256' }
+      ]
+    },
+    args: { to: receiver },
+    fromBlock,
+    toBlock
+  });
+
+  for (const log of logs) {
+    if (!log.transactionHash || !log.args.from || log.args.value == null) continue;
+    const sender = getAddress(log.args.from);
+    const txHash = log.transactionHash;
+    const tx = await client.getTransaction({ hash: txHash }).catch(() => null);
+    if (!tx || !tx.from || getAddress(tx.from) !== sender || getAddress(tx.to ?? '0x0000000000000000000000000000000000000000') !== token) continue;
+
+    let decoded;
+    try { decoded = decodeFunctionData({ abi: erc20Abi, data: tx.input }); } catch { continue; }
+    if (decoded.functionName !== 'transfer' || !decoded.args || getAddress(String(decoded.args[0])) !== receiver || decoded.args[1] !== log.args.value) continue;
+
+    const pending = await query<PendingPurchase>(`
+      select pp.id, pp.user_id, u.wallet_address, pp.amount, pp.created_at
+      from package_purchases pp
+      join app_users u on u.id=pp.user_id
+      where pp.status='pending'
+        and pp.payment_tx_hash is null
+        and lower(u.wallet_address)=lower($1)
+        and pp.created_at <= now()
+        and pp.created_at >= now() - interval '3 hours'
+        and pp.asset=$2
+    `, [sender, env.primaryAsset]);
+
+    const exact = pending.filter(p => {
+      try { return parseUnits(String(p.amount), decimals) === log.args.value; }
+      catch { return false; }
+    });
+    // A transfer is only auto-associated when exactly one pending purchase can match it.
+    if (exact.length !== 1) {
+      if (exact.length > 1) console.warn('Automatic package payment match is ambiguous; leaving transaction unassigned', { txHash, candidateCount: exact.length });
+      continue;
+    }
+
+    const purchase = exact[0]!;
+    const saved = await query(`
+      update package_purchases
+      set payment_tx_hash=$2, settlement_error=null
+      where id=$1 and status='pending' and payment_tx_hash is null
+      returning id
+    `, [purchase.id, txHash]);
+    if (saved.rowCount) {
+      console.info('Automatic USDT payment detected and linked to pending purchase', { purchaseId: purchase.id, txHash, blockNumber: Number(log.blockNumber) });
+    }
+  }
+}
+
+async function poll() {
+  if (running || !env.paymentReceiverAddress) return;
+  running = true;
+  try {
+    const latest = await client.getBlockNumber();
+    if (nextBlock == null) nextBlock = latest > LOOKBACK_BLOCKS ? latest - LOOKBACK_BLOCKS : 0n;
+    while (nextBlock <= latest) {
+      const end = nextBlock + CHUNK_BLOCKS - 1n > latest ? latest : nextBlock + CHUNK_BLOCKS - 1n;
+      await scanRange(nextBlock, end);
+      nextBlock = end + 1n;
+    }
+  } catch (error) {
+    console.error('Automatic USDT payment scan failed; it will retry', error instanceof Error ? error.message : error);
+  } finally {
+    running = false;
+  }
+}
+
+export function startAutomaticPaymentDetection() {
+  if (timer) return;
+  if (!env.paymentReceiverAddress) {
+    console.warn('Automatic USDT payment detection is disabled: PAYMENT_RECEIVER_ADDRESS is not configured');
+    return;
+  }
+  void poll();
+  timer = setInterval(() => void poll(), POLL_MS);
+  timer.unref?.();
+  console.log('Automatic BNB Smart Chain USDT payment detection started');
+}
