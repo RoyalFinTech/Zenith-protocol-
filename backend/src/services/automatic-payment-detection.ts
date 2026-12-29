@@ -92,9 +92,14 @@ async function poll() {
   running = true;
   try {
     const latest = await client.getBlockNumber();
-    if (nextBlock == null) nextBlock = latest > LOOKBACK_BLOCKS ? latest - LOOKBACK_BLOCKS : 0n;
-    while (nextBlock <= latest) {
-      const end = nextBlock + CHUNK_BLOCKS - 1n > latest ? latest : nextBlock + CHUNK_BLOCKS - 1n;
+    const requiredDepth = BigInt(Math.max(1, env.paymentConfirmations));
+    // Do not associate a hash until the event block has reached the configured
+    // confirmation depth, reducing the chance of saving a reorged transaction.
+    if (latest + 1n < requiredDepth) return;
+    const confirmedThrough = latest - requiredDepth + 1n;
+    if (nextBlock == null) nextBlock = confirmedThrough > LOOKBACK_BLOCKS ? confirmedThrough - LOOKBACK_BLOCKS : 0n;
+    while (nextBlock <= confirmedThrough) {
+      const end = nextBlock + CHUNK_BLOCKS - 1n > confirmedThrough ? confirmedThrough : nextBlock + CHUNK_BLOCKS - 1n;
       await scanRange(nextBlock, end);
       nextBlock = end + 1n;
     }
