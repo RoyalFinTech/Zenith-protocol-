@@ -64,7 +64,7 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
         and pp.asset=$2
     `, [sender, env.primaryAsset]);
 
-    const exact = pending.filter(p => {
+    const exact = pending.rows.filter((p: PendingPurchase) => {
       try { return new Date(p.created_at).getTime() <= transferTime && parseUnits(String(p.amount), decimals) === log.args.value; }
       catch { return false; }
     });
@@ -98,10 +98,12 @@ async function poll() {
     if (latest + 1n < requiredDepth) return;
     const confirmedThrough = latest - requiredDepth + 1n;
     if (nextBlock == null) nextBlock = confirmedThrough > LOOKBACK_BLOCKS ? confirmedThrough - LOOKBACK_BLOCKS : 0n;
-    while (nextBlock <= confirmedThrough) {
-      const end = nextBlock + CHUNK_BLOCKS - 1n > confirmedThrough ? confirmedThrough : nextBlock + CHUNK_BLOCKS - 1n;
-      await scanRange(nextBlock, end);
-      nextBlock = end + 1n;
+    let cursor: bigint = nextBlock;
+    while (cursor <= confirmedThrough) {
+      const end: bigint = cursor + CHUNK_BLOCKS - 1n > confirmedThrough ? confirmedThrough : cursor + CHUNK_BLOCKS - 1n;
+      await scanRange(cursor, end);
+      cursor = end + 1n;
+      nextBlock = cursor;
     }
   } catch (error) {
     console.error('Automatic USDT payment scan failed; it will retry', error instanceof Error ? error.message : error);
