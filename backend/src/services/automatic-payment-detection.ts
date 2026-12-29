@@ -120,11 +120,21 @@ async function poll() {
     const confirmedThrough = latest - requiredDepth + 1n;
     if (nextBlock == null) nextBlock = confirmedThrough > LOOKBACK_BLOCKS ? confirmedThrough - LOOKBACK_BLOCKS : 0n;
     let cursor: bigint = nextBlock;
+    const scanFrom = cursor;
     while (cursor <= confirmedThrough) {
       const end: bigint = cursor + CHUNK_BLOCKS - 1n > confirmedThrough ? confirmedThrough : cursor + CHUNK_BLOCKS - 1n;
       await scanRange(cursor, end);
       cursor = end + 1n;
       nextBlock = cursor;
+    }
+    if (cursor > scanFrom) {
+      console.info('Automatic USDT payment scan completed', {
+        fromBlock: Number(scanFrom),
+        throughBlock: Number(cursor - 1n),
+        latestBlock: Number(latest),
+        confirmedThroughBlock: Number(confirmedThrough),
+        blocksScanned: Number(cursor - scanFrom)
+      });
     }
   } catch (error) {
     console.error('Automatic USDT payment scan failed; it will retry', error instanceof Error ? error.message : error);
