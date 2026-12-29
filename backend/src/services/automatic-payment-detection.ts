@@ -51,6 +51,8 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
     try { decoded = decodeFunctionData({ abi: erc20Abi, data: tx.input }); } catch { continue; }
     if (decoded.functionName !== 'transfer' || !decoded.args || getAddress(String(decoded.args[0])) !== receiver || decoded.args[1] !== log.args.value) continue;
 
+    const block = await client.getBlock({ blockNumber: log.blockNumber });
+    const transferTime = Number(block.timestamp) * 1000;
     const pending = await query<PendingPurchase>(`
       select pp.id, pp.user_id, u.wallet_address, pp.amount, pp.created_at
       from package_purchases pp
@@ -58,13 +60,12 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
       where pp.status='pending'
         and pp.payment_tx_hash is null
         and lower(u.wallet_address)=lower($1)
-        and pp.created_at <= now()
         and pp.created_at >= now() - interval '3 hours'
         and pp.asset=$2
     `, [sender, env.primaryAsset]);
 
     const exact = pending.filter(p => {
-      try { return parseUnits(String(p.amount), decimals) === log.args.value; }
+      try { return new Date(p.created_at).getTime() <= transferTime && parseUnits(String(p.amount), decimals) === log.args.value; }
       catch { return false; }
     });
     // A transfer is only auto-associated when exactly one pending purchase can match it.
