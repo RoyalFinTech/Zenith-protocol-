@@ -62,3 +62,11 @@ export function normalizeMatrixDistributionRules(value: unknown): MatrixDistribu
   }
   return rules;
 }
+
+
+/** Referral codes are only meaningful when a Starter position is first created. */
+export function referralCodeForPackage(tier: string, suppliedCode: string | null | undefined): string | null {
+  if (tier !== 'starter') return null;
+  const normalized = String(suppliedCode ?? '').trim().toUpperCase();
+  return normalized || null;
+}

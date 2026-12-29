@@ -2084,8 +2084,8 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
       openModal(html);
     }
     async function confirmPackagePurchase(packageCode = "") {
-      const referral=(document.getElementById("purchaseReferral")?.value||"").trim().toUpperCase();
       const code=packageCode || (appState.selectedProgram === "2x6" ? "2x6-starter" : "2x4-starter");
+      const referral=code.endsWith("-starter") ? (document.getElementById("purchaseReferral")?.value||"").trim().toUpperCase() : "";
       closeModal();
       toast("Preparing package","Checking the selected Starter package and payment destination with the backend.","info");
       try{ await window.zenitBuyPackage(code,referral); }catch(e){ toast("Package payment failed",e?.message||String(e),"error"); }

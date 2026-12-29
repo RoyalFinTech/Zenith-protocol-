@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules } from '../src/utils/financial.js';
+import { canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules, referralCodeForPackage } from '../src/utils/financial.js';
 import { HttpError, parseLimit } from '../src/utils/http.js';
 
 describe('package tier progression', () => {
@@ -106,5 +106,21 @@ describe('matrix distribution snapshot compatibility', () => {
       { level: 1, percentOfMatrixPool: 30 },
       { level: 1, percentOfMatrixPool: 70 }
     ])).toThrow();
+  });
+});
+
+
+describe('package referral code scope', () => {
+  it('keeps a normalized referral code for Starter purchases', () => {
+    expect(referralCodeForPackage('starter', '  ab12cd34ef56  ')).toBe('AB12CD34EF56');
+  });
+
+  it('ignores stale referral input for Growth and Elite upgrades', () => {
+    expect(referralCodeForPackage('growth', 'AB12CD34EF56')).toBeNull();
+    expect(referralCodeForPackage('elite', 'AB12CD34EF56')).toBeNull();
+  });
+
+  it('normalizes blank Starter input to no referral', () => {
+    expect(referralCodeForPackage('starter', '   ')).toBeNull();
   });
 });
