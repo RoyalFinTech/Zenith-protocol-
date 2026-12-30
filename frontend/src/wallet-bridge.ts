@@ -1001,8 +1001,11 @@ async function depositUSDT(amountInput: string) {
     if(!account.isConnected||!account.address) throw new Error('Connect your wallet before making a deposit');
     if(!account.chainId||Number(account.chainId)!==BSC_CHAIN_ID) throw new Error('Switch your wallet to BNB Smart Chain');
     if(!(await waitForConnectorReady(account.address))) throw new Error('Wallet provider is still initializing; please try again');
-    if(!authToken) await authenticate(account.address);
-    if(!authToken) throw new Error('Wallet authentication is required');
+    if(!authToken||!lastAddress||lastAddress.toLowerCase()!==account.address.toLowerCase()){
+      const restored=authToken?await restoreSession(account.address):false;
+      if(!restored)await authenticate(account.address);
+    }
+    if(!authToken||lastAddress.toLowerCase()!==account.address.toLowerCase())throw new Error('The connected wallet does not match the authenticated member session');
 
     const base=API||window.location.origin;
     const intentR=await fetch(`${base}/api/deposits/intents`,{
