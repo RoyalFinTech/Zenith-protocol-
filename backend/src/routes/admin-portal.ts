@@ -329,14 +329,14 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
   if(withdrawal.status==='completed')throw new HttpError(409,'This withdrawal is already completed');
   if(withdrawal.tx_hash)throw new HttpError(409,'A transaction hash is already recorded for this withdrawal; verify it instead of preparing another payout');
   if(!['approved','processing'].includes(withdrawal.status))throw new HttpError(409,'Approve the withdrawal before preparing its payout');
-  const existing=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string}>(
-    `select id,status,tx_hash,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text
+  const existing=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string;nonce:string}>(
+    `select id,status,tx_hash,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text,nonce::text
      from withdrawal_payout_intents where withdrawal_request_id=$1 and status in ('prepared','submitted','verified')
      order by created_at desc limit 1 for update`,[withdrawalId])).rows[0];
   if(existing){
     await client.query('commit');
     return res.json({intent:existing,grossAmount:withdrawal.amount,serviceFee:withdrawal.service_fee,netPayout:withdrawal.payout_amount,
-      transaction:existing.status==='prepared'?{from:existing.sender_address,to:existing.token_address,data:existing.calldata,value:'0x0',chainId:56}:null,
+      transaction:existing.status==='prepared'?{from:existing.sender_address,to:existing.token_address,data:existing.calldata,value:'0x0',chainId:56,nonce:'0x'+BigInt(existing.nonce).toString(16),gas:'0x'+(BigInt(existing.gas_estimate)*120n/100n).toString(16)}:null,
       expectedGasCostBnb:formatUnits(BigInt(existing.gas_estimate)*BigInt(existing.gas_price_wei)*120n/100n,18)});
   }
   if(withdrawal.status==='approved')await client.query(`update withdrawal_requests set status='processing',updated_at=now() where id=$1`,[withdrawalId]);
@@ -360,26 +360,27 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
   if(Number(daily.count)+1>env.treasuryDailyPayoutCountLimit)throw new HttpError(409,'This payout would exceed the configured daily treasury transaction-count limit');
   const recipient=getAddress(withdrawal.destination_address);
   const calldata=encodeFunctionData({abi:erc20Abi,functionName:'transfer',args:[recipient,amountRaw]});
-  const [usdtBalance,bnbBalance,gasPrice]=await Promise.all([
+  const [usdtBalance,bnbBalance,gasPrice,nonce]=await Promise.all([
     publicClient.readContract({address:token,abi:erc20Abi,functionName:'balanceOf',args:[treasury]}),
     publicClient.getBalance({address:treasury}),
-    publicClient.getGasPrice()
+    publicClient.getGasPrice(),
+    publicClient.getTransactionCount({address:treasury,blockTag:'pending'})
   ]);
   if(usdtBalance<amountRaw)throw new HttpError(409,'Treasury USDT balance is insufficient for this net payout');
   const gasEstimate=await publicClient.estimateGas({account:treasury,to:token,data:calldata,value:0n});
   const gasReserve=gasEstimate*gasPrice*120n/100n;
   if(bnbBalance<gasReserve)throw new HttpError(409,'Treasury BNB balance is insufficient for the estimated network gas plus safety margin');
-  const intent=(await client.query<{id:string;status:string;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string}>(
+  const intent=(await client.query<{id:string;status:string;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string;nonce:string}>(
     `insert into withdrawal_payout_intents(withdrawal_request_id,admin_user_id,sender_address,recipient_address,chain_id,
-      token_address,token_decimals,amount,amount_raw,calldata,gas_estimate,gas_price_wei,status)
-     values($1,$2,$3,$4,56,$5,$6,$7,$8,$9,$10,$11,'prepared')
-     returning id,status,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text`,
-    [withdrawalId,req.admin!.id,treasury,recipient,token,decimals,withdrawal.payout_amount,amountRaw.toString(),calldata,gasEstimate.toString(),gasPrice.toString()])).rows[0];
+      token_address,token_decimals,amount,amount_raw,calldata,gas_estimate,gas_price_wei,nonce,status)
+     values($1,$2,$3,$4,56,$5,$6,$7,$8,$9,$10,$11,$12,'prepared')
+     returning id,status,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text,nonce::text`,
+    [withdrawalId,req.admin!.id,treasury,recipient,token,decimals,withdrawal.payout_amount,amountRaw.toString(),calldata,gasEstimate.toString(),gasPrice.toString(),nonce])).rows[0];
   if(!intent)throw new HttpError(500,'Unable to create the payout authorization intent');
   await client.query('commit');
   res.status(201).json({intent,grossAmount:withdrawal.amount,serviceFee:withdrawal.service_fee,netPayout:withdrawal.payout_amount,
     transaction:{from:treasury,to:token,data:calldata,value:'0x0',chainId:56,
-    gas:'0x'+(gasEstimate*120n/100n).toString(16)},expectedGasCostBnb:formatUnits(gasReserve,18)});
+    nonce:'0x'+nonce.toString(16),gas:'0x'+(gasEstimate*120n/100n).toString(16)},expectedGasCostBnb:formatUnits(gasReserve,18)});
 }catch(e){if(client)await client.query('rollback').catch(()=>{});next(e)}finally{client?.release()}});
 
 router.get('/withdrawals',async(req,res,next)=>{try{
