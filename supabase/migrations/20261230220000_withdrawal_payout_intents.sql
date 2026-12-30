@@ -4,6 +4,7 @@ create table if not exists public.withdrawal_payout_intents (
   id uuid primary key default gen_random_uuid(),
   withdrawal_request_id uuid not null references public.withdrawal_requests(id) on delete restrict,
   admin_user_id uuid not null references public.admin_users(id) on delete restrict,
+  submitted_by_admin_id uuid references public.admin_users(id) on delete set null,
   sender_address text not null check (sender_address ~* '^0x[0-9a-f]{40}$'),
   recipient_address text not null check (recipient_address ~* '^0x[0-9a-f]{40}$'),
   chain_id bigint not null check (chain_id = 56),
