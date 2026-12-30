@@ -61,7 +61,7 @@ router.get('/intents',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 
 router.post('/intents',async(req,res,next)=>{try{
-  const amount=amountParam(req.body?.amount),to=receiver(),{token}=await tokenInfo();
+  const amount=amountParam(req.body?.amount),to=receiver(),{token,decimals}=await tokenInfo();
   const r=await query(`insert into deposit_intents(user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address)
     values($1,$2,'USDT',$3,$4,$5,$6)
     returning id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,expires_at,created_at`,
@@ -71,7 +71,7 @@ router.post('/intents',async(req,res,next)=>{try{
   await query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
     values($1,'deposit_intent_created','deposit_intent',$2,$3::jsonb)`,
     [req.auth!.userId,intent.id,JSON.stringify({amount,asset:'USDT',chainId:env.chainId})]);
-  res.status(201).json({deposit:intent});
+  res.status(201).json({deposit:{...intent,decimals,requiredConfirmations:env.paymentConfirmations}});
 }catch(e){next(e)}});
 
 router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
