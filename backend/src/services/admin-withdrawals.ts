@@ -204,13 +204,13 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
     const confirmations=Number(currentBlock-receipt.blockNumber+1n);
     if(confirmations<env.paymentConfirmations) throw new HttpError(409,`Payout needs ${env.paymentConfirmations} confirmations; currently ${confirmations}`);
     const transfers=parseEventLogs({abi:erc20Abi,eventName:'Transfer',logs:receipt.logs,strict:false});
-    const matched=transfers.find(log=>
+    const matched=transfers.filter(log=>
       log.address.toLowerCase()===token.toLowerCase() &&
       String(log.args.from).toLowerCase()===payoutSender.toLowerCase() &&
       String(log.args.to).toLowerCase()===String(row.destination_address).toLowerCase() &&
       log.args.value===parseUnits(String(row.payout_amount),tokenDecimals)
     );
-    if(!matched) throw new HttpError(400,'No exact USDT payout of the recorded net amount to the withdrawal destination was found in this transaction');
+    if(matched.length!==1) throw new HttpError(400,'Payout transaction must contain exactly one matching USDT transfer for the recorded net amount');
     const reservation=await client.query(
       `update ledger_transactions
        set status='completed',tx_hash=$2,description=$3,metadata=metadata||$4::jsonb
