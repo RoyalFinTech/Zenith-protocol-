@@ -153,7 +153,15 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
     if(!tx.from||tx.from.toLowerCase()!==payoutSender.toLowerCase()) throw new HttpError(403,'Payout sender does not match the configured treasury address');
     if(!tx.to||tx.to.toLowerCase()!==token.toLowerCase()) throw new HttpError(400,'Payout transaction is not a USDT token transfer');
     const receipt=await publicClient.getTransactionReceipt({hash:normalizedTxHash});
-    if(receipt.status!=='success') throw new HttpError(400,'The payout transaction failed on-chain');
+    if(receipt.status!=='success'){
+      await client.query(`update withdrawal_payout_intents set status='failed',failure_reason='On-chain transaction reverted',updated_at=now()
+        where id=$1 and status='submitted'`,[payoutIntent.id]);
+      await client.query(`update withdrawal_requests set status='failed',updated_at=now() where id=$1 and status='processing'`,[withdrawalId]);
+      await client.query(`update ledger_transactions set status='failed',description='Withdrawal payout transaction reverted on-chain'
+        where reference=$1 and type='withdrawal' and status='pending'`,[`withdrawal:${withdrawalId}`]);
+      await client.query('commit');
+      throw new HttpError(400,'Payout transaction reverted on-chain. The withdrawal reservation has been released.');
+    }
     const currentBlock=await publicClient.getBlockNumber();
     const confirmations=Number(currentBlock-receipt.blockNumber+1n);
     if(confirmations<env.paymentConfirmations) throw new HttpError(409,`Payout needs ${env.paymentConfirmations} confirmations; currently ${confirmations}`);
