@@ -19,6 +19,8 @@ let purchaseInFlight = false;
 let depositInFlight = false;
 let packageSettlementRecoveryTimer: ReturnType<typeof setInterval> | null = null;
 let packageSettlementRecoveryInFlight = false;
+let depositRecoveryTimer: ReturnType<typeof setInterval> | null = null;
+let depositRecoveryInFlight = false;
 let syncInFlight: Promise<void> | null = null;
 let authRetryAt = 0;
 // True only after this tab has completed a valid session restore/authentication
@@ -217,6 +219,7 @@ window.addEventListener('zenit:authenticated', (event: Event) => {
   pinChallengePending = false;
   appHandoffComplete = true;
   startPackageSettlementRecovery();
+  startDepositRecovery();
 });
 
 async function restoreSession(address: `0x${string}`) {
@@ -848,6 +851,40 @@ async function reconcileSubmittedPackagePurchases() {
   }
 }
 
+
+async function reconcileSubmittedDeposits() {
+  if(depositRecoveryInFlight||!authToken)return;
+  depositRecoveryInFlight=true;
+  try{
+    const base=API||window.location.origin;
+    const response=await fetch(`${base}/api/deposits/intents?limit=50`,{headers:{Authorization:`Bearer ${authToken}`,accept:'application/json'},cache:'no-store'});
+    if(!response.ok)return;
+    const data=await response.json().catch(()=>({})) as {deposits?:Array<{id:string;status:string;tx_hash?:string|null;amount:string}>};
+    let changed=false;
+    for(const deposit of data.deposits||[]){
+      if(deposit.status!=='pending'||!deposit.tx_hash)continue;
+      const confirm=await fetch(`${base}/api/deposits/intents/${deposit.id}/confirm`,{
+        method:'POST',headers:{'content-type':'application/json',accept:'application/json',Authorization:`Bearer ${authToken}`},
+        body:JSON.stringify({txHash:deposit.tx_hash})
+      });
+      if(confirm.ok){
+        const result=await confirm.json().catch(()=>({})) as {status?:string};
+        if(result.status==='confirmed'){
+          changed=true;
+          (window as any).zenitToast?.('Deposit verified',`${deposit.amount} USDT deposit was confirmed on BNB Smart Chain.`,'success');
+        }
+      }
+    }
+    if(changed)await (window as any).zenitLoadBackend?.(authToken);
+  }catch(error){console.warn('Deposit settlement recovery check failed',error);}
+  finally{depositRecoveryInFlight=false;}
+}
+function startDepositRecovery(){
+  if(depositRecoveryTimer)return;
+  void reconcileSubmittedDeposits();
+  depositRecoveryTimer=setInterval(()=>{void reconcileSubmittedDeposits();},15000);
+}
+
 function startPackageSettlementRecovery() {
   if (packageSettlementRecoveryTimer) return;
   void reconcileSubmittedPackagePurchases();
@@ -998,6 +1035,7 @@ async function depositUSDT(amountInput: string) {
     }
     if(submitError)throw new Error(`Your wallet broadcast deposit transaction ${hash}, but the site could not save its reference. Do not send another payment. Keep this hash and contact Zenith Protocol support: ${submitError.message}`);
 
+    startDepositRecovery();
     (window as any).zenitToast?.('Deposit submitted','Your transaction reference is saved. Waiting for BNB Smart Chain confirmations.','info');
     await waitForTransactionReceipt(adapter.wagmiConfig,{hash,chainId:BSC_CHAIN_ID,confirmations:intent.requiredConfirmations});
     const confirmR=await fetch(`${base}/api/deposits/intents/${intent.id}/confirm`,{
