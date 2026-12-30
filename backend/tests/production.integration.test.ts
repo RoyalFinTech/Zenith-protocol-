@@ -488,7 +488,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const noPinWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress})
+        body:JSON.stringify({amount:'1.5',address:testAddress})
       });
       expect(noPinWithdrawal.status).toBe(428);
       expect(await noPinWithdrawal.json()).toMatchObject({code:'PIN_SETUP_REQUIRED'});
@@ -501,13 +501,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const rejectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'0000'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'0000'})
       });
       expect(rejectedWithdrawal.status).toBe(401);
       const protectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'4826'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'4826'})
       });
       expect(protectedWithdrawal.status).toBe(201);
       const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
@@ -732,12 +732,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminId = admin.rows[0]!.id;
     try {
       const withdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,1.25,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,1.25,1,0.25,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       const reservedWithdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,0.75,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,0.75,0,0.75,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       await database.pool.query(`
         insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
@@ -1047,7 +1047,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(summaryAfterWithdrawal.status).toBe(200);
     expect((await summaryAfterWithdrawal.json()).earnings.pending).toBe('0');
     await database.pool.query(`update matrix_memberships set status='completed' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
-    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '0.5', address: testAccount().address, pin: '4826' }) });
+    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) });
     expect(inactiveWithdrawal.status).toBe(409);
     await database.pool.query(`update matrix_memberships set status='active' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
     const overdraw = await request('/api/transactions/withdrawals', {
