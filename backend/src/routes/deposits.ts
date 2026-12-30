@@ -37,6 +37,23 @@ router.get('/balance',async(req,res,next)=>{try{
   res.json({balance:r.rows[0]});
 }catch(e){next(e)}});
 
+router.get('/ledger',async(req,res,next)=>{try{
+  const r=await query(`select dle.id,dle.created_at as occurred_at,dle.entry_type as type,
+      coalesce(p.code,'') as program_code,
+      case when dle.direction='debit' then -dle.amount else dle.amount end as amount,
+      dle.asset,'completed'::text as status,dle.reference,null::text as tx_hash,
+      case dle.entry_type
+        when 'verified_deposit' then 'USDT deposit verified on BNB Smart Chain'
+        when 'package_activation' then 'Deposited USDT used for package activation'
+        else 'Package activation deposit refund'
+      end as description
+    from deposit_ledger_entries dle
+    left join package_purchases pp on pp.id=dle.package_purchase_id
+    left join program_packages ppk on ppk.id=pp.package_id
+    left join programs p on p.id=ppk.program_id
+    where dle.user_id=$1 order by dle.created_at desc limit 100`,[req.auth!.userId]);
+  res.json({entries:r.rows});
+}catch(e){next(e)}});
 router.get('/intents',async(req,res,next)=>{try{
   const r=await query(`select id,amount,asset,chain_id,status,tx_hash,transfer_log_index,block_number,confirmations,verified_at,expires_at,created_at
     from deposit_intents where user_id=$1 order by created_at desc limit 50`,[req.auth!.userId]);
