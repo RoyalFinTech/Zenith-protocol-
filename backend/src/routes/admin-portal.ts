@@ -320,11 +320,13 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
     throw new HttpError(503,'Treasury payout limits are not configured; real sending remains disabled');
   const treasury=getAddress(env.payoutSenderAddress),token=getAddress(env.usdtContractAddress);
   client=await pool.connect();await client.query('begin');
+  await client.query('select pg_advisory_xact_lock(56,20261230)');
   const withdrawal=(await client.query<{id:string;amount:string;service_fee:string;payout_amount:string;destination_address:string;status:string;tx_hash:string|null}>(
     `select id,amount::text,service_fee::text,payout_amount::text,destination_address,status,tx_hash
      from withdrawal_requests where id=$1 for update`,[withdrawalId])).rows[0];
   if(!withdrawal)throw new HttpError(404,'Withdrawal request not found');
   if(withdrawal.status==='completed')throw new HttpError(409,'This withdrawal is already completed');
+  if(withdrawal.tx_hash)throw new HttpError(409,'A transaction hash is already recorded for this withdrawal; verify it instead of preparing another payout');
   if(!['approved','processing'].includes(withdrawal.status))throw new HttpError(409,'Approve the withdrawal before preparing its payout');
   const existing=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string}>(
     `select id,status,tx_hash,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text
