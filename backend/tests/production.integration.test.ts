@@ -1185,8 +1185,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
     );
     const indexNames = new Set(indexes.rows.map(row => row.indexname));
     for (const required of [
-      'uq_deposit_intents_chain_transfer','uq_deposit_ledger_verified_deposit',
-      'uq_deposit_ledger_activation_debit','uq_deposit_ledger_activation_refund'
+      'uq_deposit_intents_chain_transfer','uq_deposit_intents_chain_tx_hash',
+      'uq_deposit_ledger_verified_deposit','uq_deposit_ledger_activation_debit',
+      'uq_deposit_ledger_activation_refund'
     ]) expect(indexNames.has(required)).toBe(true);
 
     const purchaseColumns = await database.pool.query<{column_name:string;column_default:string|null}>(
