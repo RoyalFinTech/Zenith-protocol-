@@ -2012,10 +2012,13 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - No production member balances, ledger entries, purchases, withdrawals or wallet-auth security checks were changed by PRs #158–#161.
 
 
-## 2026-12-30 demo withdrawal-fee port
+## 2026-12-30 demo financial accounting upgrade
 
-- Draft PR #201 selectively adds the fixed 1 USDT fee to simulated demo withdrawals. Gross earnings remain reserved; fee and net payout are stored and displayed separately.
-- Existing demo withdrawal rows are migrated with service_fee=0 and payout_amount=original gross amount to preserve historical meaning. New demo requests require gross > 1 USDT and calculate net using integer 8-decimal base units.
-- Demo member confirmation and admin/member history show gross, fee and net. Completion remains simulated and states that no funds are transferred.
-- Demo environment still rejects production JWT secrets and payment/payout wallet addresses and requires DATABASE_URL to identify DEMO_PROJECT_REF. No real payout or real deposit integration is included in this port.
-- PR #201 branch head at checkpoint: `4e5041b1748956cfa0d7885d970ba8ac297ed854`; backend/frontend CI running. No migration has been applied to hosted demo DB and Render demo auto-deploy remains off.
+- Draft PR #201 targets only `demo/sandbox-environment`; it adds a demo-only simulated deposit-intent flow, idempotent confirmation and an append-only principal ledger. No transaction hash, RPC, signer, treasury or real funds are involved in demo deposits or withdrawals.
+- Member dashboard principal accounting is separate from earnings: total confirmed deposits, available/unused principal, amount used for package activations, deposit history (including pending status) and per-activation history (package, amount, date and status). The dashboard reconciliation is confirmed deposits = available principal + principal used.
+- Demo package activation atomically debits deposited principal, with account locking, insufficient-balance rejection, unique debit protection and rollback if settlement fails. Deposited principal is never counted as earnings or withdrawable funds. Package activation ledger entries are adjustments, not new deposits, preventing deposit-volume double counting.
+- Admin analytics now distinguishes deposit volume from platform revenue and shows demo-wide deposited, available and activation-used principal. Permission-gated member detail shows principal balances and movement history. Admin member withdrawal history and the member wallet view expose gross amount, fixed 1 USDT fee and net payout.
+- New demo migrations: `20261230230000_demo_withdrawal_fee_accounting.sql` and `20261230240000_demo_deposit_principal_ledger.sql`. Apply only to demo project `ctrnkxqobheuuuxuzsxl`; never apply these demo migrations to production.
+- Demo withdrawals reserve earnings only; new requests require gross greater than 1 USDT and store gross, 1 USDT fee and net payout using 8-decimal integer arithmetic. Historical demo withdrawals retain their original gross as net with zero fee. Completion is simulated.
+- Production counterpart remains separate in draft PR #200 targeting `main`; no production database migration, financial/member mutation or deployment is authorized by this demo work.
+- Current verification/deployment gate: backend and frontend CI must pass on the latest PR #201 head; then validate the two migrations and all member/admin workflows against demo only. Render demo API and admin services are configured for `demo/sandbox-environment` with auto-deploy disabled; no deployment is complete until the tested branch is deployed and the live deployment SHA and behavior are verified.
