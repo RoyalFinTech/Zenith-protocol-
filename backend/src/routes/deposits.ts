@@ -50,6 +50,7 @@ router.post('/intents',async(req,res,next)=>{try{
     returning id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,expires_at,created_at`,
     [req.auth!.userId,amount,env.chainId,token,getAddress(req.auth!.walletAddress),to]);
   const intent=r.rows[0];
+  if(!intent)throw new HttpError(500,'Unable to create deposit intent');
   await query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
     values($1,'deposit_intent_created','deposit_intent',$2,$3::jsonb)`,
     [req.auth!.userId,intent.id,JSON.stringify({amount,asset:'USDT',chainId:env.chainId})]);
@@ -108,8 +109,8 @@ router.post('/intents/:intentId/confirm',async(req,res,next)=>{
       log.address.toLowerCase()===token.toLowerCase()&&
       String(log.args.from).toLowerCase()===intent.sender_wallet_address.toLowerCase()&&
       String(log.args.to).toLowerCase()===intent.receiver_address.toLowerCase()&&log.args.value===expected);
-    if(matches.length!==1||matches[0].logIndex==null)throw new HttpError(400,'A single exact USDT transfer to the deposit receiver was not found');
     const matched=matches[0];
+    if(matches.length!==1||!matched||matched.logIndex==null)throw new HttpError(400,'A single exact USDT transfer to the deposit receiver was not found');
     client=await pool.connect();await client.query('begin');
     const fresh=(await client.query<{amount:string;status:string;tx_hash:string|null}>(
       `select amount,status,tx_hash from deposit_intents where id=$1 and user_id=$2 for update`,[id,req.auth!.userId])).rows[0];
