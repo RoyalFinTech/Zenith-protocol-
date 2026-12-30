@@ -361,12 +361,21 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
   if(Number(daily.count)+1>env.treasuryDailyPayoutCountLimit)throw new HttpError(409,'This payout would exceed the configured daily treasury transaction-count limit');
   const recipient=getAddress(withdrawal.destination_address);
   const calldata=encodeFunctionData({abi:erc20Abi,functionName:'transfer',args:[recipient,amountRaw]});
-  const [usdtBalance,bnbBalance,gasPrice,nonce]=await Promise.all([
+  const [usdtBalance,bnbBalance,gasPrice,chainNonce]=await Promise.all([
     publicClient.readContract({address:token,abi:erc20Abi,functionName:'balanceOf',args:[treasury]}),
     publicClient.getBalance({address:treasury}),
     publicClient.getGasPrice(),
     publicClient.getTransactionCount({address:treasury,blockTag:'pending'})
   ]);
+  // Chain pending nonce excludes application intents that are prepared but not broadcast.
+  // Reserve above every active intent so concurrent payouts cannot receive the same nonce.
+  const reserved=(await client.query<{next_nonce:string}>(
+    `select coalesce(max(nonce)+1,$1::bigint)::text as next_nonce
+       from withdrawal_payout_intents where sender_address=$2
+       and status in ('prepared','submitted')`,
+    [chainNonce,treasury]
+  )).rows[0]?.next_nonce;
+  const nonce=BigInt(reserved??String(chainNonce));
   if(usdtBalance<amountRaw)throw new HttpError(409,'Treasury USDT balance is insufficient for this net payout');
   const gasEstimate=await publicClient.estimateGas({account:treasury,to:token,data:calldata,value:0n});
   const gasReserve=gasEstimate*gasPrice*120n/100n;
