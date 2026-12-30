@@ -578,3 +578,27 @@ Next steps:
 - This is not yet merged or deployed. The branch aligns the migration filename with the version recorded in production. CI must pass before merge.
 - Remaining Phase 1 gates: independent RPC receipt/block-hash cross-check; canonicality/reorg detection; safe retry/replay for failed evidence writes; read-only reconciliation report; monitoring and alerting. Never let shadow evidence mutate ledger, balances, membership or withdrawals.
 - Browser-level verification of the three local wallet logos remains outstanding; outbound DNS was unavailable from this execution environment. Render `healthCheckPath` remains blank while repo says `/health`; investigate separately. No production financial/member data changed.
+
+
+## 2026-12-30 continuation checkpoint — financial upgrade
+
+### Current code branches
+- Production main remains 06e5255fca2f11ce126e43908aab5651a263b16c.
+- PR #197: feat/withdrawal-fee-accounting, head c6699c0f9a99d6714f944eb98d647c37ab4bba91. Fixed 1 USDT withdrawal fee, gross reservation, net payout and post-verification USDT fee / BNB gas ledger. CI passed. Draft only; do not merge until combined review.
+- PR #198: feat/deposit-activation-ledger, code head 956d7c17cdb0c57456b8a9bd2a84e2f4cf4ee588 (documentation updates may advance the branch). Adds deposit_intents, append-only deposit_ledger_entries, authenticated deposit intent/list/balance/submit/confirm API, BSC USDT exact-transfer verification, duplicate hash protection, app-user row locking for serialized credits, and test proving historic direct package payments are not reusable deposits. Backend and frontend CI passed at that code SHA, including CI migration and integration tests. Draft only; not deployable.
+
+### Safety and environment state
+- No production/demo Supabase migration or financial data was changed. CI's ephemeral PostgreSQL migration test is not a hosted DB migration.
+- Demo branch remains divergent and at last known 37128892aa1c89dea047e111ea61e16707e756cb. Port changes selectively and preserve demo simulated-only payments.
+- Production Render DATABASE_URL identity has not been verified against the candidate production Supabase project. Confirm exact project identity before any hosted schema write.
+- No Render settings or deployments changed. No payout signer is configured and no real payout action is enabled. Existing receiver wallet is selected for both future deposits and payouts, subject to connected-wallet authorization.
+
+### Next implementation sequence
+1. Extract current package settlement into one shared service without changing referral, matrix, earnings or platform allocation semantics.
+2. Add an atomic deposit-balance activation route: lock the member row, compute available deposit balance, reserve/debit it once, create the purchase with funding_source='deposit_balance', and execute the same shared settlement transaction. Add refund/reversal rules for failed/cancelled activations.
+3. Update dashboard, member transaction history and package history to show deposited principal, activation spend, remaining deposit balance, earnings and withdrawals separately. Never backfill old package payments as available deposits.
+4. Finish PR #197 withdrawal accounting review, then implement admin treasury monitoring and the connected-wallet-confirmed payout flow. Verify signer address equals the configured shared treasury wallet; check USDT/BNB balances, idempotency, recipient, limits, actual gas, receipt and audit trail.
+5. Port the approved UX and accounting to demo/sandbox-environment selectively, with simulated transactions and its independent database; prove no production treasury or signing credentials are reachable.
+6. Verify Render DATABASE_URL-to-Supabase project mapping, review PRs, then apply migrations and deploy production and demo independently. Confirm deployment SHAs and live member/admin behavior before marking complete.
+
+Do not merge or deploy either draft PR merely because CI passes. Do not enable real payouts or apply hosted migrations before the above gates are complete.

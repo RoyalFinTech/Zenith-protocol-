@@ -444,3 +444,13 @@ The initial source-based trust-boundary and payment-evidence inventory is mainta
 ## Phase 1 settlement evidence foundation — 2026-12-05
 
 The proposed additive database foundation for Phase 1 is documented in [`docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md`](docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md). It introduces a backend-only, RLS-protected evidence table for BNB Chain transaction, block and Transfer-log coordinates. This is schema groundwork only: the runtime settlement path remains unchanged, no historical evidence is backfilled, and no indexer or reorganisation watcher is active. Evidence ingestion must remain shadow-only until idempotency, independent RPC/canonical-block checks, reorg handling and reconciliation have passed review. No financial rules or production accounting are moved on chain by this phase.
+
+
+## Financial ledger separation — 2026-12-30 approved direction
+
+- Member USDT deposits are principal, not earnings. They are activation-only and must not be withdrawable.
+- Package activations may use either a direct wallet transfer or a previously verified deposit balance. Deposit-balance debits must be atomic and share the existing package settlement path so sponsor attribution, matrix placement, referral earnings and platform allocations remain unchanged.
+- Withdrawals are sourced only from eligible completed earnings. The approved fee model is a fixed 1 USDT service fee deducted from gross withdrawal; the member receives gross minus fee. Actual BNB network gas is a separate platform operating cost, not part of the member fee.
+- The user selected the existing PAYMENT_RECEIVER_ADDRESS wallet as both deposit receiver and future payout wallet for now. The future payout flow is wallet-confirmed: an authorized admin reviews the request and fee, initiates a transfer, approves it in the connected wallet, and the backend verifies the resulting BNB Smart Chain transaction. Never put a private key or recovery phrase in chat, frontend code, ordinary logs or an untrusted server setting.
+- Demo must use its own database and simulated deposits/activations/withdrawals only. It must never access production treasury or signing credentials.
+- Implementation status at this update: PR #197 has the withdrawal fee/accounting foundation; PR #198 has deposit intents, on-chain verification and verified-deposit ledger credits. Neither is merged or deployed. Atomic activation spending, dashboard separation, treasury operations, signer workflow, demo port and final operational limits remain future work.
