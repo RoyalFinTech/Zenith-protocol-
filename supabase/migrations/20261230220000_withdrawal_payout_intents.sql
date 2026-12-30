@@ -8,6 +8,7 @@ create table if not exists public.withdrawal_payout_intents (
   sender_address text not null check (sender_address ~* '^0x[0-9a-f]{40}$'),
   recipient_address text not null check (recipient_address ~* '^0x[0-9a-f]{40}$'),
   chain_id bigint not null check (chain_id = 56),
+  nonce bigint not null check (nonce >= 0),
   token_address text not null check (token_address ~* '^0x[0-9a-f]{40}$'),
   token_decimals smallint not null check (token_decimals between 6 and 18),
   amount numeric(20,8) not null check (amount > 0),
@@ -26,6 +27,9 @@ create table if not exists public.withdrawal_payout_intents (
 );
 create unique index if not exists uq_withdrawal_payout_intents_active_withdrawal
   on public.withdrawal_payout_intents(withdrawal_request_id)
+  where status in ('prepared','submitted','verified');
+create unique index if not exists uq_withdrawal_payout_intents_active_sender_nonce
+  on public.withdrawal_payout_intents(chain_id,lower(sender_address),nonce)
   where status in ('prepared','submitted','verified');
 create unique index if not exists uq_withdrawal_payout_intents_tx_hash
   on public.withdrawal_payout_intents(lower(tx_hash)) where tx_hash is not null;
