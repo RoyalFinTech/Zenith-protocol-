@@ -387,6 +387,13 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
      returning id,status,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text,nonce::text`,
     [withdrawalId,req.admin!.id,treasury,recipient,token,decimals,withdrawal.payout_amount,amountRaw.toString(),calldata,gasEstimate.toString(),gasPrice.toString(),nonce])).rows[0];
   if(!intent)throw new HttpError(500,'Unable to create the payout authorization intent');
+  await client.query(
+    `insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+     values($1,'withdrawal.payout_prepared',$2::jsonb)`,
+    [req.admin!.id,JSON.stringify({withdrawal_id:withdrawalId,payout_intent_id:intent.id,
+      sender_address:treasury,recipient_address:recipient,net_amount:withdrawal.payout_amount,
+      token_address:token,nonce:intent.nonce,chain_id:56})]
+  );
   await client.query('commit');
   res.status(201).json({intent,grossAmount:withdrawal.amount,serviceFee:withdrawal.service_fee,netPayout:withdrawal.payout_amount,
     transaction:{from:treasury,to:token,data:calldata,value:'0x0',chainId:56,
