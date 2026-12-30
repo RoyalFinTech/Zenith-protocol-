@@ -369,14 +369,34 @@ router.post('/purchases/:purchaseId/submit', async (req,res,next)=>{try{
   if(decoded.functionName!=='transfer'||!decoded.args||String(decoded.args[0]).toLowerCase()!==receiver.toLowerCase()||decoded.args[1]!==parseUnits(String(purchase.amount),decimals)){
     throw new HttpError(400,'Transaction does not match the exact USDT amount and configured payment receiver');
   }
-  const saved=await query(`update package_purchases set payment_tx_hash=$3
-    where id=$1 and user_id=$2 and status='pending' and payment_tx_hash is null
-    returning id,payment_tx_hash`,[id,req.auth!.userId,txHash]);
-  if(!saved.rowCount){
-    const current=(await query<{payment_tx_hash:string|null}>(`select payment_tx_hash from package_purchases where id=$1 and user_id=$2`,[id,req.auth!.userId])).rows[0];
-    if(current?.payment_tx_hash?.toLowerCase()===txHash.toLowerCase()) return res.json({status:'pending',paymentTxHash:current.payment_tx_hash});
-    throw new HttpError(409,'Another transaction is already registered for this activation');
-  }
+  const client=await pool.connect();
+  let saved;
+  try{
+    await client.query('begin');
+    const current=(await client.query<{status:string;payment_tx_hash:string|null}>(`select status,payment_tx_hash
+      from package_purchases where id=$1 and user_id=$2 for update`,[id,req.auth!.userId])).rows[0];
+    if(!current)throw new HttpError(404,'Purchase not found');
+    if(current.status!=='pending')throw new HttpError(409,'Purchase is no longer pending');
+    if(current.payment_tx_hash){
+      if(current.payment_tx_hash.toLowerCase()===txHash.toLowerCase()){
+        await client.query('commit');
+        return res.json({status:'pending',paymentTxHash:current.payment_tx_hash});
+      }
+      throw new HttpError(409,'Another transaction is already registered for this activation');
+    }
+    const claim=await client.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+      values($1,$2,'package_purchase',$3,$4) on conflict do nothing returning id`,[env.chainId,txHash,id,req.auth!.userId]);
+    if(!claim.rowCount)throw new HttpError(409,'This blockchain transaction has already been claimed by another deposit or package payment');
+    saved=await client.query(`update package_purchases set payment_tx_hash=$3
+      where id=$1 and user_id=$2 and status='pending' and payment_tx_hash is null
+      returning id,payment_tx_hash`,[id,req.auth!.userId,txHash]);
+    if(!saved.rowCount)throw new HttpError(409,'Another transaction is already registered for this activation');
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
+      values($1,'package_payment_submitted','package_purchase',$2,$3::jsonb)`,
+      [req.auth!.userId,id,JSON.stringify({txHash,chainId:env.chainId})]);
+    await client.query('commit');
+  }catch(error){await client.query('rollback').catch(()=>{});throw error;}
+  finally{client.release();}
   res.status(200).json({status:'pending',paymentTxHash:saved.rows[0]?.payment_tx_hash??txHash});
 }catch(e){
   if(isUniqueConstraintViolation(e,'uq_package_purchases_payment_tx_hash')||isUniqueConstraintViolation(e,'package_purchases_payment_tx_hash_key')) return next(new HttpError(409,'This transaction hash has already been used for another package purchase'));
