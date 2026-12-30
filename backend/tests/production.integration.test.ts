@@ -1134,4 +1134,75 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(policies.rows[0]?.count).toBe(0);
   });
 
+
+  it('creates activation-only deposit intents and an append-only balance ledger', async () => {
+    const intentColumns = await database.pool.query<{column_name:string}>(
+      `select column_name from information_schema.columns
+       where table_schema='public' and table_name='deposit_intents'`
+    );
+    const intentNames = new Set(intentColumns.rows.map(row => row.column_name));
+    for (const required of [
+      'user_id','amount','asset','chain_id','token_address','sender_wallet_address',
+      'receiver_address','status','tx_hash','transfer_log_index','block_number',
+      'confirmations','verified_at','expires_at'
+    ]) expect(intentNames.has(required)).toBe(true);
+
+    const ledgerColumns = await database.pool.query<{column_name:string}>(
+      `select column_name from information_schema.columns
+       where table_schema='public' and table_name='deposit_ledger_entries'`
+    );
+    const ledgerNames = new Set(ledgerColumns.rows.map(row => row.column_name));
+    for (const required of [
+      'user_id','deposit_intent_id','package_purchase_id','entry_type',
+      'direction','amount','asset','reference','metadata'
+    ]) expect(ledgerNames.has(required)).toBe(true);
+
+    const security = await database.pool.query<{
+      table_name:string; rls:boolean; anon_select:boolean; authenticated_select:boolean;
+      anon_insert:boolean; authenticated_insert:boolean;
+    }>(
+      `select c.relname as table_name,c.relrowsecurity as rls,
+              has_table_privilege('anon',format('public.%I',c.relname),'SELECT') as anon_select,
+              has_table_privilege('authenticated',format('public.%I',c.relname),'SELECT') as authenticated_select,
+              has_table_privilege('anon',format('public.%I',c.relname),'INSERT') as anon_insert,
+              has_table_privilege('authenticated',format('public.%I',c.relname),'INSERT') as authenticated_insert
+       from pg_class c
+       where c.oid in ('public.deposit_intents'::regclass,'public.deposit_ledger_entries'::regclass)
+       order by c.relname`
+    );
+    expect(security.rows).toHaveLength(2);
+    for (const row of security.rows) {
+      expect(row.rls).toBe(true);
+      expect(row.anon_select).toBe(false);
+      expect(row.authenticated_select).toBe(false);
+      expect(row.anon_insert).toBe(false);
+      expect(row.authenticated_insert).toBe(false);
+    }
+
+    const indexes = await database.pool.query<{indexname:string}>(
+      `select indexname from pg_indexes
+       where schemaname='public' and tablename in ('deposit_intents','deposit_ledger_entries')`
+    );
+    const indexNames = new Set(indexes.rows.map(row => row.indexname));
+    for (const required of [
+      'uq_deposit_intents_chain_transfer','uq_deposit_ledger_verified_deposit',
+      'uq_deposit_ledger_activation_debit','uq_deposit_ledger_activation_refund'
+    ]) expect(indexNames.has(required)).toBe(true);
+
+    const purchaseColumns = await database.pool.query<{column_name:string;column_default:string|null}>(
+      `select column_name,column_default from information_schema.columns
+       where table_schema='public' and table_name='package_purchases'
+         and column_name in ('funding_source','deposit_balance_debit_entry_id')`
+    );
+    expect(purchaseColumns.rows).toHaveLength(2);
+    expect(purchaseColumns.rows.find(row => row.column_name === 'funding_source')?.column_default).toContain('wallet_direct');
+
+    const trigger = await database.pool.query<{trigger_name:string}>(
+      `select trigger_name from information_schema.triggers
+       where event_object_schema='public' and event_object_table='deposit_ledger_entries'
+         and trigger_name='deposit_ledger_entries_immutable'`
+    );
+    expect(trigger.rows).toHaveLength(1);
+  });
+
 });
