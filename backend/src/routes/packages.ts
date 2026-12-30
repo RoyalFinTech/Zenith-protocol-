@@ -5,7 +5,7 @@ import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
 import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
-import { comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules, referralCodeForPackage } from '../utils/financial.js';
+import { comparePackageTiers, isUniqueConstraintViolation, referralCodeForPackage } from '../utils/financial.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
 import { recordShadowSettlementEvidence } from '../services/settlement-evidence.js';
 import { settlePackagePurchase } from '../services/package-settlement.js';
@@ -482,11 +482,11 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       observedConfirmations: confirmations
     });
 
-    if (notificationId) {
+    if (settled.notificationId) {
       void sendUserPushNotification(
         req.auth!.userId,
         'Package activated',
-        `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`,
+        `${purchase.package_code} activation was confirmed and your matrix position was activated at position #${settled.node.position}.`,
         settled.notificationId
       ).catch(error => console.warn('package activation push notification failed', error));
     }
