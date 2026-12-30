@@ -28,7 +28,8 @@ router.post('/withdrawals',async(req,res,next)=>{
     const amount=String(req.body?.amount??'').trim();
     const address=String(req.body?.address??'').trim();
     const pin=String(req.body?.pin??'');
-    if(!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0)throw new HttpError(400,'Valid positive amount required');
+    let withdrawalAmounts:{gross:string;serviceFee:string;payoutAmount:string};
+    try{withdrawalAmounts=calculateWithdrawalAmounts(amount);}catch(error){throw new HttpError(400,error instanceof Error?error.message:'Invalid withdrawal amount');}
     if(!/^0x[a-fA-F0-9]{40}$/.test(address))throw new HttpError(400,'Valid EVM destination address required');
     await client.query('begin');
     const account=(await client.query<{pin_hash:string|null;pin_failed_attempts:number;pin_locked_until:Date|null;account_status:string}>(`select pin_hash,pin_failed_attempts,pin_locked_until,account_status from app_users where id=$1 for update`,[req.auth!.userId])).rows[0];
