@@ -120,29 +120,36 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
     String(decoded.args[0]).toLowerCase()!==row.destination_address.toLowerCase()||
     decoded.args[1]!==BigInt(intent.amount_raw))
     throw new HttpError(400,'Payout transaction does not match the approved recipient and exact net amount');
-  let saved: {rowCount:number|null};
+  const client=await pool.connect();
   try{
-    saved=await pool.query(
+    await client.query('begin');
+    const current=(await client.query<{status:string;tx_hash:string|null}>(
+      `select status,tx_hash from withdrawal_payout_intents where id=$1 for update`,[intent.id])).rows[0];
+    if(current?.status==='submitted'&&current.tx_hash?.toLowerCase()===normalized.toLowerCase()){
+      await client.query('commit');
+      return {status:'submitted',txHash:current.tx_hash};
+    }
+    if(current?.status!=='prepared'||current.tx_hash){
+      throw new HttpError(409,'Payout intent changed while saving the transaction hash');
+    }
+    const saved=await client.query(
       `update withdrawal_payout_intents set status='submitted',tx_hash=$2,submitted_by_admin_id=$3,updated_at=now()
         where id=$1 and status='prepared' and tx_hash is null returning id`,[intent.id,normalized,actorAdminId]);
+    if(saved.rowCount!==1)throw new HttpError(409,'Payout intent changed while saving the transaction hash');
+    await client.query(
+      `insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+       values($1,'withdrawal.payout_submitted',$2::jsonb)`,
+      [actorAdminId,JSON.stringify({withdrawal_id:withdrawalId,payout_intent_id:intent.id,
+        tx_hash:normalized,sender_address:sender,recipient_address:row.destination_address,
+        net_amount:row.payout_amount})]
+    );
+    await client.query('commit');
+    return {status:'submitted',txHash:normalized};
   }catch(error){
+    await client.query('rollback').catch(()=>{});
     if(isUniqueConstraintViolation(error,'uq_withdrawal_payout_intents_tx_hash'))throw new HttpError(409,'This payout transaction hash has already been used for another withdrawal');
     throw error;
-  }
-  if(saved.rowCount!==1){
-    const current=(await pool.query<{status:string;tx_hash:string|null}>(
-      `select status,tx_hash from withdrawal_payout_intents where id=$1`,[intent.id])).rows[0];
-    if(current?.status==='submitted'&&current.tx_hash?.toLowerCase()===normalized.toLowerCase())return {status:'submitted',txHash:current.tx_hash};
-    throw new HttpError(409,'Payout intent changed while saving the transaction hash');
-  }
-  await pool.query(
-    `insert into admin_audit_logs(actor_admin_user_id,action,metadata)
-     values($1,'withdrawal.payout_submitted',$2::jsonb)`,
-    [actorAdminId,JSON.stringify({withdrawal_id:withdrawalId,payout_intent_id:intent.id,
-      tx_hash:normalized,sender_address:sender,recipient_address:row.destination_address,
-      net_amount:row.payout_amount})]
-  );
-  return {status:'submitted',txHash:normalized};
+  }finally{client.release();}
 }
 
 export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:string, txHash:string, actorUserId:string|null=null){
