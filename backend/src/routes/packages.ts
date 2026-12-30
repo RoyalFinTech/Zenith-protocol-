@@ -64,10 +64,11 @@ router.post('/purchases', async (req, res, next) => {
   try {
     const packageCode = String(req.body?.packageCode ?? '').trim();
     const requestedReferralCode = String(req.body?.referralCode ?? '').trim().toUpperCase() || null;
+    const fundingSource = req.body?.fundingSource === 'deposit_balance' ? 'deposit_balance' : 'wallet_direct';
     if (!packageCode) throw new HttpError(400, 'Package code is required');
 
-    const receiver = receiverAddress();
-    const tokenInfo = await tokenMetadata();
+    const receiver = fundingSource === 'wallet_direct' ? receiverAddress() : null;
+    const tokenInfo = fundingSource === 'wallet_direct' ? await tokenMetadata() : null;
 
     const packageRow = (await query<{
       id:string; code:string; name:string; tier:string; price:string|null; asset:string;
@@ -207,6 +208,12 @@ router.post('/purchases', async (req, res, next) => {
       );
     }
 
+    if (pending && fundingSource === 'deposit_balance') {
+      await query(`update package_purchases set funding_source='deposit_balance'
+        where id=$1 and user_id=$2 and status='pending' and payment_tx_hash is null`,
+        [pending.id,req.auth!.userId]);
+    }
+
     if (!pending) {
       if (packageRow.tier === 'starter') {
         const capacity = (await query<{available:boolean}>(`
@@ -234,7 +241,7 @@ router.post('/purchases', async (req, res, next) => {
     const purchase = pending ?? (await query(`
       insert into package_purchases(
         user_id,package_id,referral_code,referrer_user_id,amount,asset,status,
-        package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
+        package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules,funding_source
       )
       select $1,$2,$3,$4,pp.price,pp.asset,'pending',
              pp.tier,e.direct_percent,e.matrix_percent,e.admin_percent,
@@ -245,7 +252,7 @@ router.post('/purchases', async (req, res, next) => {
                )
                from matrix_distribution_rules r
                where r.package_id=pp.id
-             ),'[]'::jsonb)
+             ),'[]'::jsonb),$8
       from program_packages pp
       join package_economics e on e.package_id=pp.id
       where pp.id=$2
@@ -256,7 +263,7 @@ router.post('/purchases', async (req, res, next) => {
         and e.entry_amount=$5
       returning id,created_at,amount
     `, [
-      req.auth!.userId, packageRow.id, resolvedReferralCode, referrerId, packageRow.price, packageRow.asset, packageRow.tier
+      req.auth!.userId, packageRow.id, resolvedReferralCode, referrerId, packageRow.price, packageRow.asset, packageRow.tier, fundingSource
     ])).rows[0];
     if (!purchase && !pending) {
       throw new HttpError(409, 'Package pricing or settlement economics changed; refresh and retry');
@@ -297,7 +304,8 @@ router.post('/purchases', async (req, res, next) => {
         id: purchase.id, packageCode: packageRow.code, packageName: packageRow.name,
         programCode: packageRow.program_code, programName: packageRow.program_name,
         amount: purchase.amount, asset: packageRow.asset, chainId: env.chainId,
-        receiver, token: tokenInfo.token, decimals: tokenInfo.decimals,
+        fundingSource,
+        ...(fundingSource === 'wallet_direct' && receiver && tokenInfo ? {receiver,token:tokenInfo.token,decimals:tokenInfo.decimals} : {}),
         activationExpiresAt
       }
     });
@@ -508,6 +516,48 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
   } finally {
     client.release();
   }
+});
+
+router.post('/purchases/:purchaseId/activate-from-deposit',async(req,res,next)=>{
+  const client=await pool.connect();
+  const purchaseId=String(req.params.purchaseId);
+  try{
+    if(!/^[0-9a-f-]{36}$/i.test(purchaseId))throw new HttpError(400,'Invalid purchase ID');
+    await client.query('begin');
+    const purchase=(await client.query<{
+      id:string;user_id:string;package_id:string;amount:string;asset:string;status:string;payment_tx_hash:string|null;
+      referrer_user_id:string|null;package_code:string;program_code:string;program_id:string;funding_source:string;
+    }>(`select pp.id,pp.user_id,pp.package_id,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.referrer_user_id,
+        ppk.code as package_code,p.code as program_code,p.id as program_id,pp.funding_source
+      from package_purchases pp join program_packages ppk on ppk.id=pp.package_id
+      join programs p on p.id=ppk.program_id
+      where pp.id=$1 and pp.user_id=$2 for update of pp`,[purchaseId,req.auth!.userId])).rows[0];
+    if(!purchase)throw new HttpError(404,'Purchase not found');
+    if(purchase.status==='confirmed'){
+      await client.query('commit');
+      if(purchase.funding_source==='deposit_balance')return res.json({status:'confirmed',fundingSource:'deposit_balance',purchaseId});
+      throw new HttpError(409,'This package activation was already paid through the connected wallet');
+    }
+    if(purchase.status!=='pending')throw new HttpError(409,'Purchase is no longer pending');
+    if(purchase.payment_tx_hash)throw new HttpError(409,'A wallet transaction has already been submitted for this purchase');
+    const fresh=(await client.query<{
+      id:string;status:string;payment_tx_hash:string|null;package_tier:string|null;direct_percent:string|null;
+      matrix_percent:string|null;admin_percent:string|null;matrix_distribution_rules:unknown;
+    }>(`select id,status,payment_tx_hash,package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
+      from package_purchases where id=$1 and user_id=$2 for update`,[purchaseId,req.auth!.userId])).rows[0];
+    if(!fresh)throw new HttpError(404,'Purchase not found');
+    const settled=await settlePackagePurchase(client,purchase,fresh,req.auth!.userId,{kind:'deposit_balance'});
+    if(settled.notificationId){
+      void sendUserPushNotification(req.auth!.userId,'Package activated',
+        `${purchase.package_code} was activated using your deposited USDT balance at matrix position #${settled.node.position}.`,
+        settled.notificationId).catch(error=>console.warn('package activation push notification failed',error));
+    }
+    res.json({status:'confirmed',fundingSource:'deposit_balance',purchase:{id:purchaseId,packageCode:purchase.package_code,
+      programCode:purchase.program_code,position:settled.node.position,level:settled.node.level}});
+  }catch(e){
+    await client.query('rollback').catch(()=>{});
+    next(e);
+  }finally{client.release();}
 });
 
 export default router;
