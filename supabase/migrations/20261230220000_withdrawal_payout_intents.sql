@@ -21,9 +21,11 @@ create table if not exists public.withdrawal_payout_intents (
   actual_gas_cost_wei numeric(78,0),
   failure_reason text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique(withdrawal_request_id)
+  updated_at timestamptz not null default now()
 );
+create unique index if not exists uq_withdrawal_payout_intents_active_withdrawal
+  on public.withdrawal_payout_intents(withdrawal_request_id)
+  where status in ('prepared','submitted','verified');
 create unique index if not exists uq_withdrawal_payout_intents_tx_hash
   on public.withdrawal_payout_intents(lower(tx_hash)) where tx_hash is not null;
 alter table public.withdrawal_payout_intents enable row level security;
