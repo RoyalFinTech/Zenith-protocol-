@@ -1162,7 +1162,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       where table_schema='public' and table_name='withdrawal_payout_intents'
     `);
     const names=new Set(columns.rows.map(row=>row.column_name));
-    for(const required of ['withdrawal_request_id','admin_user_id','submitted_by_admin_id','sender_address','recipient_address','chain_id','token_address','token_decimals','amount','amount_raw','calldata','gas_estimate','gas_price_wei','status','tx_hash','gas_used','effective_gas_price_wei','actual_gas_cost_wei'])expect(names.has(required)).toBe(true);
+    for(const required of ['withdrawal_request_id','admin_user_id','submitted_by_admin_id','sender_address','recipient_address','chain_id','nonce','token_address','token_decimals','amount','amount_raw','calldata','gas_estimate','gas_price_wei','status','tx_hash','gas_used','effective_gas_price_wei','actual_gas_cost_wei'])expect(names.has(required)).toBe(true);
     const security=await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
       `select c.relrowsecurity as rls,
         has_table_privilege('anon','public.withdrawal_payout_intents','SELECT') as anon_select,
@@ -1175,6 +1175,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     `);
     const indexNames=new Set(indexes.rows.map(row=>row.indexname));
     expect(indexNames.has('uq_withdrawal_payout_intents_active_withdrawal')).toBe(true);
+    expect(indexNames.has('uq_withdrawal_payout_intents_active_sender_nonce')).toBe(true);
     expect(indexNames.has('uq_withdrawal_payout_intents_tx_hash')).toBe(true);
   });
 
