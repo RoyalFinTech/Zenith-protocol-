@@ -444,3 +444,12 @@ The initial source-based trust-boundary and payment-evidence inventory is mainta
 ## Phase 1 settlement evidence foundation — 2026-12-05
 
 The proposed additive database foundation for Phase 1 is documented in [`docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md`](docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md). It introduces a backend-only, RLS-protected evidence table for BNB Chain transaction, block and Transfer-log coordinates. This is schema groundwork only: the runtime settlement path remains unchanged, no historical evidence is backfilled, and no indexer or reorganisation watcher is active. Evidence ingestion must remain shadow-only until idempotency, independent RPC/canonical-block checks, reorg handling and reconciliation have passed review. No financial rules or production accounting are moved on chain by this phase.
+
+
+## 2026-12-30 demo withdrawal-fee port
+
+- Draft PR #201 selectively adds the fixed 1 USDT fee to simulated demo withdrawals. Gross earnings remain reserved; fee and net payout are stored and displayed separately.
+- Existing demo withdrawal rows are migrated with service_fee=0 and payout_amount=original gross amount to preserve historical meaning. New demo requests require gross > 1 USDT and calculate net using integer 8-decimal base units.
+- Demo member confirmation and admin/member history show gross, fee and net. Completion remains simulated and states that no funds are transferred.
+- Demo environment still rejects production JWT secrets and payment/payout wallet addresses and requires DATABASE_URL to identify DEMO_PROJECT_REF. No real payout or real deposit integration is included in this port.
+- PR #201 branch head at checkpoint: `4e5041b1748956cfa0d7885d970ba8ac297ed854`; backend/frontend CI running. No migration has been applied to hosted demo DB and Render demo auto-deploy remains off.
