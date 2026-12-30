@@ -71,6 +71,22 @@ describeProduction('production API against a real PostgreSQL test database', () 
     return fetch(`${baseUrl}${path}`, init);
   }
 
+  it('keeps historic direct package-payment ledger rows out of reusable deposit balance', async () => {
+    await database.pool.query(
+      `insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
+       values($1,'deposit',25,'USDT','completed',$2,'Historical direct package payment')`,
+      [userId,`ci:historic-package-payment:${userId}`]
+    );
+    const balanceResponse = await request('/api/deposits/balance', { headers: { Authorization: `Bearer ${token}` } });
+    expect(balanceResponse.status).toBe(200);
+    expect(await balanceResponse.json()).toMatchObject({
+      balance: { deposited: '0', spent: '0', refunded: '0', available: '0' }
+    });
+    const historyResponse = await request('/api/deposits/intents', { headers: { Authorization: `Bearer ${token}` } });
+    expect(historyResponse.status).toBe(200);
+    expect(await historyResponse.json()).toMatchObject({ deposits: [] });
+  });
+
   it('redirects referral links into the splash-first application route while preserving the code', async () => {
     const response = await request('/r/a1b2c3d4e5f6', { redirect: 'manual' });
     expect(response.status).toBe(302);
