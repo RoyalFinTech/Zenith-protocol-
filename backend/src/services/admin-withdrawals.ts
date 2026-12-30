@@ -152,19 +152,20 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
     const payoutIntent=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;amount_raw:string;token_decimals:number;nonce:string}>(
       `select id,status,tx_hash,sender_address,recipient_address,token_address,amount_raw::text,token_decimals,nonce::text
        from withdrawal_payout_intents where withdrawal_request_id=$1 for update`,[withdrawalId])).rows[0];
-    if(!payoutIntent||payoutIntent.status!=='submitted'||payoutIntent.tx_hash?.toLowerCase()!==normalizedTxHash.toLowerCase())
+    if(!payoutIntent) throw new HttpError(409,'Prepare and submit the matching wallet-broadcast transaction before verifying this payout');
+    if(payoutIntent.status!=='submitted'||payoutIntent.tx_hash?.toLowerCase()!==normalizedTxHash.toLowerCase())
       throw new HttpError(409,'Submit the matching wallet-broadcast transaction hash before verifying this payout');
-    if(payoutIntent.sender_address.toLowerCase()!==payoutSender.toLowerCase()||
-       payoutIntent.recipient_address.toLowerCase()!==row.destination_address.toLowerCase()||
-       payoutIntent.token_address.toLowerCase()!==token.toLowerCase()||
-       BigInt(payoutIntent.amount_raw)!==parseUnits(String(row.payout_amount),payoutIntent.token_decimals))
-    if(tx.nonce!==Number(payoutIntent.nonce))throw new HttpError(409,'Payout transaction nonce does not match the reserved treasury nonce');
-      throw new HttpError(409,'Saved payout intent no longer matches the approved withdrawal');
     const tx=await publicClient.getTransaction({hash:normalizedTxHash}).catch(()=>null);
     if(!tx) throw new HttpError(400,'Payout transaction was not found on BNB Smart Chain');
     if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId) throw new HttpError(400,'Payout transaction is on the wrong network');
     if(!tx.from||tx.from.toLowerCase()!==payoutSender.toLowerCase()) throw new HttpError(403,'Payout sender does not match the configured treasury address');
     if(!tx.to||tx.to.toLowerCase()!==token.toLowerCase()) throw new HttpError(400,'Payout transaction is not a USDT token transfer');
+    if(payoutIntent.sender_address.toLowerCase()!==payoutSender.toLowerCase()||
+       payoutIntent.recipient_address.toLowerCase()!==row.destination_address.toLowerCase()||
+       payoutIntent.token_address.toLowerCase()!==token.toLowerCase()||
+       BigInt(payoutIntent.amount_raw)!==parseUnits(String(row.payout_amount),payoutIntent.token_decimals))
+      throw new HttpError(409,'Saved payout intent no longer matches the approved withdrawal');
+    if(tx.nonce!==Number(payoutIntent.nonce)) throw new HttpError(409,'Payout transaction nonce does not match the reserved treasury nonce');
     const receipt=await publicClient.getTransactionReceipt({hash:normalizedTxHash});
     if(receipt.status!=='success'){
       await client.query(`update withdrawal_payout_intents set status='failed',failure_reason='On-chain transaction reverted',updated_at=now()
