@@ -2080,7 +2080,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     }
     async function createDemoDeposit(button){
       const amount=(document.getElementById('demoDepositAmount')?.value||'').trim();
-      if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)||Number(amount)<=0){toast('Invalid deposit','Enter a positive USDT amount with up to 8 decimal places.','warning');return;}
+      if(!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0){toast('Invalid deposit','Enter a positive USDT amount with up to 8 decimal places.','warning');return;}
       const token=localStorage.getItem('zenitToken');button.disabled=true;
       try{
         const response=await backendFetch('/api/packages/deposits',{method:'POST',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({amount})});
