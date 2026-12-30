@@ -1134,4 +1134,26 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(policies.rows[0]?.count).toBe(0);
   });
 
+  it('creates the separate withdrawal service-fee and network-gas ledger with backend-only access', async () => {
+    const columns = await database.pool.query<{column_name:string}>(`
+      select column_name from information_schema.columns
+      where table_schema='public' and table_name='platform_withdrawal_ledger'
+    `);
+    const names = new Set(columns.rows.map(row=>row.column_name));
+    for (const required of ['withdrawal_request_id','kind','amount','asset','tx_hash','metadata','created_at']) {
+      expect(names.has(required)).toBe(true);
+    }
+    const security = await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+      `select c.relrowsecurity as rls,
+              has_table_privilege('anon','public.platform_withdrawal_ledger','SELECT') as anon_select,
+              has_table_privilege('authenticated','public.platform_withdrawal_ledger','SELECT') as authenticated_select
+       from pg_class c where c.oid='public.platform_withdrawal_ledger'::regclass`
+    );
+    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+    const unique = await database.pool.query<{conname:string}>(
+      `select conname from pg_constraint where conrelid='public.platform_withdrawal_ledger'::regclass and contype='u'`
+    );
+    expect(unique.rows.some(row=>row.conname==='platform_withdrawal_ledger_withdrawal_request_id_kind_key')).toBe(true);
+  });
+
 });
