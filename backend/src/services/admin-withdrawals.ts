@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 import { HttpError } from '../utils/http.js';
 import { env } from '../config.js';
 import { canTransitionWithdrawal, isUniqueConstraintViolation } from '../utils/financial.js';
-import { createPublicClient, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
+import { createPublicClient, erc20Abi, formatEther, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { createUserNotification, sendUserPushNotification } from './notifications.js';
 
@@ -78,8 +78,8 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
   const client=await pool.connect();
   try{
     await client.query('begin');
-    const row=(await client.query<{id:string;user_id:string;amount:string;payout_amount:string;asset:string;destination_address:string;status:string}>(
-      'select id,user_id,amount,payout_amount,asset,destination_address,status from withdrawal_requests where id=$1 for update',[withdrawalId]
+    const row=(await client.query<{id:string;user_id:string;amount:string;service_fee:string;payout_amount:string;asset:string;destination_address:string;status:string}>(
+      'select id,user_id,amount,service_fee,payout_amount,asset,destination_address,status from withdrawal_requests where id=$1 for update',[withdrawalId]
     )).rows[0];
     if(!row) throw new HttpError(404,'Withdrawal not found');
     if(row.status==='completed') throw new HttpError(409,'Withdrawal is already completed');
@@ -111,6 +111,19 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
       [`withdrawal:${withdrawalId}`,txHash,'Withdrawal payout confirmed on-chain',JSON.stringify({txHash,confirmations,payoutSender})]
     );
     if(reservation.rowCount!==1) throw new HttpError(409,'Withdrawal reservation ledger entry is missing or already finalized');
+    const gasCostBnb = formatEther(receipt.gasUsed * receipt.effectiveGasPrice);
+    if (parseUnits(String(row.service_fee), tokenDecimals) > 0n) {
+      await client.query(
+        `insert into platform_withdrawal_ledger(withdrawal_request_id,kind,amount,asset,tx_hash,metadata)
+         values($1,'service_fee',$2,'USDT',$3,$4::jsonb)`,
+        [withdrawalId,row.service_fee,txHash,JSON.stringify({grossAmount:row.amount,payoutAmount:row.payout_amount,confirmations})]
+      );
+    }
+    await client.query(
+      `insert into platform_withdrawal_ledger(withdrawal_request_id,kind,amount,asset,tx_hash,metadata)
+       values($1,'network_gas',$2,'BNB',$3,$4::jsonb)`,
+      [withdrawalId,gasCostBnb,txHash,JSON.stringify({gasUsed:receipt.gasUsed.toString(),effectiveGasPrice:receipt.effectiveGasPrice.toString(),confirmations})]
+    );
     const updated=(await client.query(
       `update withdrawal_requests
        set status='completed',tx_hash=$2,rejection_reason=null,updated_at=now()
