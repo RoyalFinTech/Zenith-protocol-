@@ -1709,7 +1709,11 @@ async function loadBackendState(token){
         const totals=summary.earnings||{total:'0',pending:'0',withdrawn:'0'};
         appState.earnings={total:String(totals.total||'0'),pending:String(totals.pending||'0'),available:String(Math.max(0,Number(totals.total||0)-Number(totals.reserved||totals.withdrawn||0))),withdrawn:String(totals.withdrawn||'0'),reserved:String(totals.reserved||totals.withdrawn||'0')};
         applyDepositBalance(summary);
-        const normalLedger=Array.isArray(txs.transactions)?txs.transactions:[];
+        const normalLedger=(Array.isArray(txs.transactions)?txs.transactions:[]).map(x=>({
+          ...x,
+          type:x.type==='deposit'&&String(x.reference||'').startsWith('package:')?'package_payment':x.type,
+          amount:x.type==='withdrawal'?-Math.abs(Number(x.amount)):Number(x.amount)
+        }));
         const activationLedger=(depositLedger.entries||[]).map(x=>({...x,amount:Number(x.amount),status:'completed'}));
         appState.ledgerRows=[...normalLedger,...activationLedger].sort((a,b)=>new Date(b.occurred_at).getTime()-new Date(a.occurred_at).getTime()).slice(0,200);
         appState.transactions=appState.ledgerRows.map(x=>[new Date(x.occurred_at).toLocaleDateString(),String(x.type).replace(/_/g,' '),x.program_code?`Zenit ${x.program_code.replace('2x','2×')}`:'—',`${Number(x.amount)>0?'+':''}${x.amount}`,x.asset,x.status.charAt(0).toUpperCase()+x.status.slice(1),x.tx_hash||x.reference]);
