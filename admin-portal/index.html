@@ -50,10 +50,10 @@ async function connectTreasuryWallet(expectedAddress){
   return {provider,address};
 }
 async function verifyWithdrawalPayout(withdrawalId,knownHash=""){
-  const hash=knownHash||sessionStorage.getItem("zenitPendingPayout:"+withdrawalId)||"";
+  const hash=knownHash||localStorage.getItem("zenitPendingPayout:"+withdrawalId)||"";
   if(!hash)throw new Error("No saved payout transaction hash is available to verify.");
   await api("/withdrawals/"+encodeURIComponent(withdrawalId)+"/complete",{method:"POST",body:JSON.stringify({txHash:hash})});
-  sessionStorage.removeItem("zenitPendingPayout:"+withdrawalId);
+  localStorage.removeItem("zenitPendingPayout:"+withdrawalId);
   await load(current);
 }
 async function sendWithdrawalPayout(withdrawalId){
@@ -65,7 +65,7 @@ async function sendWithdrawalPayout(withdrawalId){
     await verifyWithdrawalPayout(withdrawalId,prepared.intent.tx_hash);return;
   }
   const storageKey="zenitPendingPayout:"+withdrawalId;
-  let hash=sessionStorage.getItem(storageKey)||"";
+  let hash=localStorage.getItem(storageKey)||"";
   if(!hash){
     const tx=prepared.transaction;
     if(!tx?.to||!tx?.data)throw new Error("Prepared payout does not contain a valid wallet transaction.");
@@ -73,7 +73,7 @@ async function sendWithdrawalPayout(withdrawalId){
     if(!confirm(confirmation))return;
     hash=String(await wallet.provider.request({method:"eth_sendTransaction",params:[{from:wallet.address,to:tx.to,data:tx.data,value:tx.value||"0x0",...(tx.gas?{gas:tx.gas}:{})}]}));
     if(!/^0x[0-9a-fA-F]{64}$/.test(hash))throw new Error("The wallet did not return a valid transaction hash.");
-    sessionStorage.setItem(storageKey,hash);
+    localStorage.setItem(storageKey,hash);
   }
   await api("/withdrawals/"+encodeURIComponent(withdrawalId)+"/submit-payout",{method:"POST",body:JSON.stringify({txHash:hash})});
   await verifyWithdrawalPayout(withdrawalId,hash);
