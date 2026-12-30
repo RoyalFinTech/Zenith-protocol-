@@ -452,13 +452,16 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
     if (confirmations < env.paymentConfirmations) throw new HttpError(409, `Transaction needs ${env.paymentConfirmations} confirmations; currently ${confirmations}`);
 
     const transfers = parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', logs: receipt.logs, strict: false });
-    const matched = transfers.find(log =>
+    const matchingTransfers = transfers.filter(log =>
       log.address.toLowerCase() === token.toLowerCase() &&
       String(log.args.from).toLowerCase() === req.auth!.walletAddress.toLowerCase() &&
       String(log.args.to).toLowerCase() === receiver.toLowerCase() &&
       log.args.value === expectedAmount
     );
-    if (!matched) throw new HttpError(400, 'No exact USDT transfer to the configured payment receiver was found in this transaction');
+    if (matchingTransfers.length !== 1) {
+      throw new HttpError(400, 'Exactly one matching USDT transfer to the configured payment receiver is required');
+    }
+    const matched = matchingTransfers[0]!;
     if (matched.logIndex == null) throw new HttpError(400, 'The matched USDT transfer does not include a log index');
     if (matched.args.value == null) throw new HttpError(400, 'The matched USDT transfer does not include a raw amount');
 
