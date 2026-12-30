@@ -1484,3 +1484,21 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - Super Admin has unrestricted admin-portal permissions; Admin and specialist staff roles remain permission-scoped. The public announcement/support features are live. Telegram notification delivery is not active yet.
 - Outstanding security gate: PR #91 is intentionally not merged because its audit still reports nine high-severity AppKit/Zod findings. Reassess only after upstream fixes or a separately validated dependency plan.
 - Do not claim full global BNB-chain indexing: current coverage is platform records, known transaction hashes and (after API-key configuration) indexed history for a specified wallet address. This is not a global all-chain archive.
+
+
+## 2026-12-30 financial upgrade deployment hold
+
+- Production main remains at 06e5255fca2f11ce126e43908aab5651a263b16c; demo branch remains demo/sandbox-environment at last known 37128892aa1c89dea047e111ea61e16707e756cb. The branches are divergent; do not merge wholesale.
+- PR #197 (withdrawal fee accounting) and PR #198 (deposit ledger/API foundation) are draft-only. PR #197 CI passed. PR #198 code commit 956d7c17cdb0c57456b8a9bd2a84e2f4cf4ee588 passed backend and frontend CI, including the new migration in the ephemeral CI PostgreSQL database.
+- No hosted production or demo Supabase migration has been applied for these changes. The production and demo Supabase projects are visible through separate account links, but the production Render DATABASE_URL host/ref has not been cross-checked against the candidate production project. Do not apply a hosted migration until project identity is confirmed.
+- No Render service settings, environment variables, deployments or payout signer configuration were changed. No real payout has been enabled. The existing payment receiver wallet is the user's chosen future shared deposit receiver/payout wallet, but a public address alone does not authorize signing.
+- Next deployment gates: complete the shared settlement and balance-reservation implementation; selectively port simulation-only behavior to the demo branch; verify production/demo database identities; review both PRs; then migrate and deploy each environment independently with live SHA and behavior checks.
+
+
+## 2026-12-30 financial upgrade status — deployment hold
+
+- Production main remains unchanged at `06e5255fca2f11ce126e43908aab5651a263b16c`. Demo branch remains separate and divergent; no bulk merge was performed.
+- PR #198 code head `761267458b586ac52ce63bfb14d06e4ecc2a82e0` passed backend/frontend CI, including the deposit and activation migrations, integration tests and frontend checks. It remains a draft.
+- PR #197 now includes a read-only treasury API and admin Treasury tab in addition to the fixed 1 USDT withdrawal fee accounting. Its new CI is running; do not treat the treasury changes as validated until all jobs complete. The view reads BNB/USDT balances and liability/fee/gas metrics but explicitly keeps real sending disabled.
+- No production or demo Supabase migration has been applied. The production Render DATABASE_URL host/ref still needs to be cross-checked against the candidate production Supabase project before any hosted write.
+- No Render settings or deployments changed. No payout signer or real payout action is enabled. The user's existing payment receiver wallet remains the selected shared deposit receiver/future payout wallet; connected-wallet signing is still to be implemented and tested.

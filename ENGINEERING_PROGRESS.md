@@ -2010,3 +2010,23 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - PR #91 wallet dependency upgrades remain blocked: its own audit reported nine high-severity findings still in Reown AppKit/Zod and explicitly said not to merge. Do not merge without a patched upstream release or separately tested compatibility remediation.
 - PRs #117 and #159 were closed as superseded by the current-main notification rebuild in PR #160. Earlier splash PRs #118/#119 are superseded by later merged wallet/splash fixes. Mandatory-PIN PRs #42/#45 conflict with the wallet-first direction.
 - No production member balances, ledger entries, purchases, withdrawals or wallet-auth security checks were changed by PRs #158–#161.
+
+
+## 2026-12-30 financial-system upgrade — deposit API foundation
+
+- PR #197 (feat/withdrawal-fee-accounting, head c6699c0f9a99d6714f944eb98d647c37ab4bba91) implements the fixed 1 USDT service-fee / net-payout split, reserves gross earnings, and records verified USDT service fees separately from actual BNB gas. Its backend and frontend CI checks pass. It remains a draft and is not merged or deployed.
+- PR #198 (feat/deposit-activation-ledger) adds the initial activation-only deposit schema and authenticated BNB Smart Chain USDT deposit API. The member API creates deposit intents, validates submitted transfer calldata against the authenticated wallet, token, exact amount and receiver, then confirms a successful receipt with the required confirmations and exactly one matching Transfer log before crediting the append-only deposit ledger.
+- Duplicate transaction hashes and duplicate deposit credits are protected by database unique indexes. Deposit credit transactions lock the member row so subsequent activation debits can serialize on the same lock. Historical direct package-payment rows are intentionally excluded from reusable deposit balance; an integration test verifies this.
+- CI for code commit 956d7c17cdb0c57456b8a9bd2a84e2f4cf4ee588 passed backend lint/build/unit/integration tests, migration application on the CI PostgreSQL database, and frontend build/UI tests. This is CI-only validation, not a hosted migration.
+- PR #198 remains draft/incomplete. Shared package settlement extraction, atomic activation debit/refund, dashboard/history separation, admin treasury and wallet-confirmed payout, demo simulation-only port, limits/failure handling and live E2E validation remain outstanding.
+- No production/demo Supabase migration or financial records were changed; no Render settings or deployments were changed; no real payout signer/action is enabled.
+
+
+## 2026-12-30 update — deposit activation implementation and verification
+
+- PR #198 branch `feat/deposit-activation-ledger` now includes authenticated arbitrary-amount BNB Smart Chain USDT deposits, exact transfer/receipt/confirmation verification, idempotent ledger credits, member balance/history APIs, and wallet-side recovery of submitted deposits after refresh or app switching.
+- A global `chain_transaction_claims` table claims BSC transaction hashes across both deposit intents and direct package purchases. Claims are inserted atomically with hash submission; migration backfill refuses to proceed if existing hashes overlap between flows.
+- Existing package settlement was extracted into a shared service. Wallet-direct and deposit-balance package activations now share the same referral, matrix, earnings and platform-revenue settlement path. Deposit-funded activation locks the member row, verifies available principal, writes one debit and settles the purchase in one transaction. Repeated requests are idempotent; insufficient balance is rejected.
+- Member dashboard separates deposit principal from earnings; member transaction history includes deposit credits and activation debits and renders withdrawals as debits. The package modal offers deposited-balance activation, while the separate Deposit action accepts an arbitrary amount and requests wallet approval.
+- Integration tests cover historical direct-payment exclusion, global transaction-claim uniqueness, deposit-funded activation, idempotent retry, insufficient-balance rejection, and dashboard/history accounting. PR #198 code head `761267458b586ac52ce63bfb14d06e4ecc2a82e0` passed backend and frontend CI, including migration application and integration tests.
+- PR #198 remains draft. No hosted database migration or financial data was changed; no Render deployment or environment change was made.
