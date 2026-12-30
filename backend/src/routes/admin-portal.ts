@@ -267,7 +267,7 @@ router.get('/treasury',async(req,res,next)=>{try{
   }
   res.json({
     treasuryAddress,payoutWalletAddress:treasuryAddress,
-    signerConfigured:false,walletConfirmationRequired:true,sendEnabled:false,
+    signerConfigured:false,walletConfirmationRequired:true,sendEnabled:Boolean(env.paymentReceiverAddress&&env.payoutSenderAddress&&Number(env.treasuryMaxPayoutUsdt)>0&&Number(env.treasuryDailyPayoutLimitUsdt)>0&&env.treasuryDailyPayoutCountLimit>0),
     chain, rpcError,
     pendingLiabilitiesUsdt:liabilities.rows[0]?.pending_liabilities??'0',
     approvedOrCompletedPayoutsUsdt:liabilities.rows[0]?.approved_or_completed_payouts??'0',
@@ -306,7 +306,7 @@ router.post('/withdrawals/:withdrawalId/complete',async(req,res,next)=>{try{
   res.json(result);
 }catch(e){next(e)}});
 
-router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{let client;try{
+router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{let client: Awaited<ReturnType<typeof pool.connect>> | undefined;try{
   if(!['super_admin','finance'].includes(req.admin!.role))throw new HttpError(403,'Only an authorized finance administrator can prepare treasury payouts');
   const withdrawalId=String(req.params.withdrawalId);
   if(!/^[0-9a-f-]{36}$/i.test(withdrawalId))throw new HttpError(400,'Invalid withdrawal request ID');
