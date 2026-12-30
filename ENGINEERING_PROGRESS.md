@@ -2030,3 +2030,14 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - Member dashboard separates deposit principal from earnings; member transaction history includes deposit credits and activation debits and renders withdrawals as debits. The package modal offers deposited-balance activation, while the separate Deposit action accepts an arbitrary amount and requests wallet approval.
 - Integration tests cover historical direct-payment exclusion, global transaction-claim uniqueness, deposit-funded activation, idempotent retry, insufficient-balance rejection, and dashboard/history accounting. PR #198 code head `761267458b586ac52ce63bfb14d06e4ecc2a82e0` passed backend and frontend CI, including migration application and integration tests.
 - PR #198 remains draft. No hosted database migration or financial data was changed; no Render deployment or environment change was made.
+
+
+## 2026-12-30 integrated financial-system checkpoint
+
+- Unified draft PR #200 is based on production main `06e5255fca2f11ce126e43908aab5651a263b16c`; integration branch head at this checkpoint is `e75f69a6c7a3d049cb1d5e8bf60633146a019c11`. It combines PR #198 deposit/activation ledger work and PR #197 withdrawal-fee/treasury work, including manually combined member UI and PostgreSQL integration tests.
+- Deposit principal remains separate from earnings and is activation-only. Verified deposits are credited to an append-only ledger; package activation debits are atomic with shared package settlement; historical direct package payments are not reusable deposits.
+- Withdrawals reserve gross eligible earnings, retain a fixed 1 USDT service fee after successful payout verification, and send the remaining net amount. Actual BNB gas is recorded separately.
+- Admin payout flow uses the existing configured shared treasury wallet and explicit wallet confirmation. The backend verifies chain, sender, token, recipient, exact net amount, reserved nonce, receipt status, confirmations and Transfer event. Per-payout/daily limits and USDT/BNB balance/gas checks are required. No backend private key is stored.
+- Safety review added unique nonce reservation across prepared/submitted intents, blocks premature manual failure/release after a payout has been broadcast, and records payout preparation/submission in the admin audit trail.
+- PR #197 latest safety-hardening head `edec507b69f3403be1e16f5206e8c7f3317f0dde` passed backend and frontend CI. PR #200 integrated branch CI is running; do not treat integration as validated until it passes.
+- PR #200 remains draft. No hosted Supabase migrations, financial record writes, Render setting changes or deployments have occurred. Production Render DATABASE_URL project identity remains unverified against the candidate production Supabase project. Demo remains separate and needs a selective simulation-only port.
