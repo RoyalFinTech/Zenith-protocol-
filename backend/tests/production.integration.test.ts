@@ -1135,4 +1135,95 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(policies.rows[0]?.count).toBe(0);
   });
 
+
+  it('exercises the demo deposit-to-activation principal flow and idempotent retries', async () => {
+    const { env } = await import('../src/config.js');
+    const previousDemoMode = env.demoMode;
+    env.demoMode = true;
+    let purchaseId = '';
+    let depositId = '';
+    try {
+      const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const purchaseResponse = await request('/api/packages/purchases', {
+        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x6-starter'})
+      });
+      expect(purchaseResponse.status).toBe(201);
+      const purchaseData = await purchaseResponse.json() as {purchase:{id:string;amount:string;simulation:boolean}};
+      purchaseId = purchaseData.purchase.id;
+      expect(purchaseData.purchase.simulation).toBe(true);
+
+      const insufficient = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(insufficient.status).toBe(409);
+      expect((await insufficient.json()).error).toMatch(/Insufficient deposited principal/);
+      const emptyBalance = await request('/api/packages/deposits/balance', {headers:authorization});
+      expect((await emptyBalance.json()).principalBalance).toBe('0');
+
+      const createdDeposit = await request('/api/packages/deposits', {
+        method:'POST', headers:authorization, body:JSON.stringify({amount:'30'})
+      });
+      expect(createdDeposit.status).toBe(201);
+      const depositData = await createdDeposit.json() as {deposit:{id:string}};
+      depositId = depositData.deposit.id;
+
+      const confirmedDeposit = await request(`/api/packages/deposits/${depositId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(confirmedDeposit.status).toBe(200);
+      expect((await confirmedDeposit.json()).principalBalance).toBe('30.00000000');
+
+      const repeatedDeposit = await request(`/api/packages/deposits/${depositId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(repeatedDeposit.status).toBe(200);
+      expect((await repeatedDeposit.json()).idempotent).toBe(true);
+      const creditCount = await database.pool.query<{count:number}>(
+        `select count(*)::int as count from demo_deposit_ledger_entries where deposit_intent_id=$1 and entry_type='deposit_credit'`,
+        [depositId]
+      );
+      expect(creditCount.rows[0]?.count).toBe(1);
+
+      const activation = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(activation.status).toBe(200);
+      expect((await activation.json()).status).toBe('confirmed');
+
+      const repeatedActivation = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(repeatedActivation.status).toBe(200);
+      expect((await repeatedActivation.json()).status).toBe('confirmed');
+      const debitCount = await database.pool.query<{count:number}>(
+        `select count(*)::int as count from demo_deposit_ledger_entries where package_purchase_id=$1 and entry_type='activation_debit'`,
+        [purchaseId]
+      );
+      expect(debitCount.rows[0]?.count).toBe(1);
+      const finalBalance = await request('/api/packages/deposits/balance', {headers:authorization});
+      expect((await finalBalance.json()).principalBalance).toBe('0.00000000');
+      const noRealPayment = await request(`/api/packages/purchases/${purchaseId}/submit`, {
+        method:'POST', headers:authorization, body:JSON.stringify({txHash:`0x${'a'.repeat(64)}`})
+      });
+      expect(noRealPayment.status).toBe(410);
+    } finally {
+      env.demoMode = previousDemoMode;
+    }
+  });
+
+  it('hides simulated deposit endpoints when demo mode is disabled', async () => {
+    const { env } = await import('../src/config.js');
+    const previousDemoMode = env.demoMode;
+    env.demoMode = false;
+    try {
+      const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const response = await request('/api/packages/deposits', {
+        method:'POST', headers:authorization, body:JSON.stringify({amount:'10'})
+      });
+      expect(response.status).toBe(404);
+    } finally {
+      env.demoMode = previousDemoMode;
+    }
+  });
+
 });
