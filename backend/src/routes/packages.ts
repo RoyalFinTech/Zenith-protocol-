@@ -95,12 +95,30 @@ router.post('/deposits/:depositId/confirm',async(req,res,next)=>{const client=aw
 
 router.get('/deposits/balance',async(req,res,next)=>{try{
   if(!env.demoMode) throw new HttpError(404,'Not found');
-  const r=await query<{available:string;totalDeposited:string;totalActivated:string}>(`select
-    coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text as "totalDeposited",
-    coalesce(sum(amount) filter(where entry_type='activation_debit'),0)::text as "totalActivated",
-    coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available
-    from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId]);
-  res.json({principalBalance:r.rows[0]?.available??'0',totalDeposited:r.rows[0]?.totalDeposited??'0',totalActivated:r.rows[0]?.totalActivated??'0',asset:env.primaryAsset,simulated:true});
+  const [totals,deposits,uses]=await Promise.all([
+    query<{available:string;totalDeposited:string;totalActivated:string}>(`select
+      coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text as "totalDeposited",
+      coalesce(sum(amount) filter(where entry_type='activation_debit'),0)::text as "totalActivated",
+      coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount end),0)::text as available
+      from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId]),
+    query(`select i.id,i.amount,i.status,i.created_at,i.confirmed_at,
+      case when e.id is null then 'pending' else 'confirmed' end as ledger_status
+      from demo_deposit_intents i left join demo_deposit_ledger_entries e
+        on e.deposit_intent_id=i.id and e.entry_type='deposit_credit'
+      where i.user_id=$1 order by i.created_at desc limit 100`,[req.auth!.userId]),
+    query(`select e.id,e.amount,e.created_at,e.package_purchase_id,
+      pp.status as activation_status,pp.confirmed_at,ppk.code as package_code,ppk.name as package_name,
+      pg.code as program_code
+      from demo_deposit_ledger_entries e
+      join package_purchases pp on pp.id=e.package_purchase_id
+      join program_packages ppk on ppk.id=pp.package_id
+      join programs pg on pg.id=ppk.program_id
+      where e.user_id=$1 and e.entry_type='activation_debit'
+      order by e.created_at desc limit 100`,[req.auth!.userId])
+  ]);
+  res.json({principalBalance:totals.rows[0]?.available??'0',totalDeposited:totals.rows[0]?.totalDeposited??'0',
+    totalActivated:totals.rows[0]?.totalActivated??'0',depositHistory:deposits.rows,
+    activationHistory:uses.rows,asset:env.primaryAsset,simulated:true});
 }catch(e){next(e)}});
 
 router.post('/purchases', async (req, res, next) => {
