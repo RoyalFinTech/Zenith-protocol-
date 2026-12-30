@@ -162,7 +162,7 @@ router.get('/users/:userId',async(req,res,next)=>{try{
   canFinancial?query(`select icon,title,description,status,occurred_at from activity_events
     where user_id=$1 order by occurred_at desc limit 25`,[userId]):query(`select icon,title,status,occurred_at from activity_events
     where user_id=$1 order by occurred_at desc limit 25`,[userId]),
-  canFinancial?query(`select id,created_at,amount,asset,status,destination_address,tx_hash,rejection_reason
+  canFinancial?query(`select id,created_at,amount,service_fee,payout_amount,asset,status,destination_address,tx_hash,rejection_reason
     from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId]):Promise.resolve(null),
   canFinancial&&env.demoMode?query(`select
     coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text as total_deposited,
