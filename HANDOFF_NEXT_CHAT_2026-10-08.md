@@ -578,3 +578,12 @@ Next steps:
 - This is not yet merged or deployed. The branch aligns the migration filename with the version recorded in production. CI must pass before merge.
 - Remaining Phase 1 gates: independent RPC receipt/block-hash cross-check; canonicality/reorg detection; safe retry/replay for failed evidence writes; read-only reconciliation report; monitoring and alerting. Never let shadow evidence mutate ledger, balances, membership or withdrawals.
 - Browser-level verification of the three local wallet logos remains outstanding; outbound DNS was unavailable from this execution environment. Render `healthCheckPath` remains blank while repo says `/health`; investigate separately. No production financial/member data changed.
+
+
+## 2026-12-30 demo withdrawal-fee port
+
+- Draft PR #201 selectively adds the fixed 1 USDT fee to simulated demo withdrawals. Gross earnings remain reserved; fee and net payout are stored and displayed separately.
+- Existing demo withdrawal rows are migrated with service_fee=0 and payout_amount=original gross amount to preserve historical meaning. New demo requests require gross > 1 USDT and calculate net using integer 8-decimal base units.
+- Demo member confirmation and admin/member history show gross, fee and net. Completion remains simulated and states that no funds are transferred.
+- Demo environment still rejects production JWT secrets and payment/payout wallet addresses and requires DATABASE_URL to identify DEMO_PROJECT_REF. No real payout or real deposit integration is included in this port.
+- PR #201 branch head at checkpoint: `4e5041b1748956cfa0d7885d970ba8ac297ed854`; backend/frontend CI running. No migration has been applied to hosted demo DB and Render demo auto-deploy remains off.
