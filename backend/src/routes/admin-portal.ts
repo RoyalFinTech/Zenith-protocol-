@@ -140,7 +140,7 @@ router.get('/users/:userId',async(req,res,next)=>{try{
  const member=(await query(`select id,username,display_name,email,wallet_address,account_status,suspended_at,suspension_reason,created_at
    from app_users where id=$1`,[userId])).rows[0];
  if(!member) throw new HttpError(404,'Member account not found');
- const [summary,ledger,purchases,matrix,activity,withdrawals]=await Promise.all([
+ const [summary,ledger,purchases,matrix,activity,withdrawals,principalSummary,principalHistory]=await Promise.all([
   canFinancial?query(`select
     coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned_completed,
     coalesce(sum(amount) filter(where type='withdrawal' and status='completed'),0)::text as withdrawals_completed,
@@ -163,11 +163,26 @@ router.get('/users/:userId',async(req,res,next)=>{try{
     where user_id=$1 order by occurred_at desc limit 25`,[userId]):query(`select icon,title,status,occurred_at from activity_events
     where user_id=$1 order by occurred_at desc limit 25`,[userId]),
   canFinancial?query(`select id,created_at,amount,asset,status,destination_address,tx_hash,rejection_reason
-    from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId]):Promise.resolve(null)
+    from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId]):Promise.resolve(null),
+  canFinancial&&env.demoMode?query(`select
+    coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text as total_deposited,
+    coalesce(sum(amount) filter(where entry_type='activation_debit'),0)::text as principal_used,
+    coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount end),0)::text as principal_available
+    from demo_deposit_ledger_entries where user_id=$1`,[userId]):Promise.resolve(null),
+  canFinancial&&env.demoMode?query(`select e.id,e.entry_type,e.amount,e.created_at,
+    i.status as deposit_status,pp.status as activation_status,ppk.name as package_name,pg.code as program_code
+    from demo_deposit_ledger_entries e
+    left join demo_deposit_intents i on i.id=e.deposit_intent_id
+    left join package_purchases pp on pp.id=e.package_purchase_id
+    left join program_packages ppk on ppk.id=pp.package_id
+    left join programs pg on pg.id=ppk.program_id
+    where e.user_id=$1 order by e.created_at desc limit 100`,[userId]):Promise.resolve(null)
  ]);
  res.json({member,...(summary?{summary:summary.rows[0]}:{}),...(ledger?{ledger:ledger.rows}:{}),
    ...(purchases?{purchases:purchases.rows}:{}),...(matrix?{matrix:matrix.rows}:{}),
-   activity:activity.rows,...(withdrawals?{withdrawals:withdrawals.rows}:{})});
+   activity:activity.rows,...(withdrawals?{withdrawals:withdrawals.rows}:{}),
+   ...(principalSummary?{principal:principalSummary.rows[0]}:{}),
+   ...(principalHistory?{principalHistory:principalHistory.rows}:{})});
 }catch(e){next(e)}});
 
 router.patch('/users/:userId/access',async(req,res,next)=>{const client=await pool.connect();let suspensionNotificationId:string|undefined;let suspensionNotificationMessage='';try{
