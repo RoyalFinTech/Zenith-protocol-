@@ -488,7 +488,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const noPinWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress})
+        body:JSON.stringify({amount:'1.5',address:testAddress})
       });
       expect(noPinWithdrawal.status).toBe(428);
       expect(await noPinWithdrawal.json()).toMatchObject({code:'PIN_SETUP_REQUIRED'});
@@ -501,15 +501,16 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const rejectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'0000'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'0000'})
       });
       expect(rejectedWithdrawal.status).toBe(401);
       const protectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'4826'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'4826'})
       });
       expect(protectedWithdrawal.status).toBe(201);
+      expect(await protectedWithdrawal.json()).toMatchObject({withdrawal:{amount:'1.5',service_fee:'1',payout_amount:'0.5'},simulated:true});
       const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
       expect(after.rows[0]?.count).toBe((before.rows[0]?.count ?? 0) + 1);
       const pendingChallenges = await database.pool.query('select id from pin_challenges where user_id=$1 and used_at is null', [userId]);
