@@ -113,9 +113,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
         tx_hash,transfer_log_index,block_number,confirmations,verified_at
       ) values($1,$2,$3,'USDT',56,$4,$5,$6,'confirmed',$7,0,123456,2,now())`,
       [intentId,userId,growth!.price,'0x'+'2'.repeat(40),testAddress,'0x'+'3'.repeat(40),txHash]);
-      await database.pool.query(`insert into deposit_ledger_entries(user_id,deposit_intent_id,entry_type,direction,amount,asset,reference)
-        values($1,$2,'verified_deposit','credit',$3,'USDT',$4)`,
-        [userId,intentId,growth!.price,`ci:deposit-credit:${intentId}`]);
+      await database.pool.query(`insert into deposit_ledger_entries(user_id,deposit_intent_id,entry_type,direction,amount,asset,reference,metadata)
+        values($1,$2,'verified_deposit','credit',$3,'USDT',$4,$5::jsonb)`,
+        [userId,intentId,growth!.price,`ci:deposit-credit:${intentId}`,JSON.stringify({txHash})]);
 
       const createPending=async(packageId:string)=>{
         const result=await database.pool.query<{id:string}>(`insert into package_purchases(
