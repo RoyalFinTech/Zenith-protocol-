@@ -1256,6 +1256,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
       });
       expect(noRealPayment.status).toBe(410);
     } finally {
+      if (purchaseId) {
+        await database.pool.query('delete from demo_deposit_ledger_entries where user_id=$1', [userId]);
+        await database.pool.query('delete from package_purchases where id=$1', [purchaseId]);
+      }
+      if (depositId) {
+        await database.pool.query('delete from demo_deposit_intents where id=$1', [depositId]);
+      }
       env.demoMode = previousDemoMode;
     }
   });
