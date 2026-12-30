@@ -79,7 +79,11 @@ router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
   await query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
     values($1,'deposit_transaction_submitted','deposit_intent',$2,$3::jsonb)`,[req.auth!.userId,id,JSON.stringify({txHash:hash})]);
   res.json({deposit:updated.rows[0]});
-}catch(e){next(e)}});
+}catch(e){
+  const pgCode=typeof e==='object'&&e!==null&&'code' in e?String((e as {code?:unknown}).code??''):'';
+  if(pgCode==='23505')return next(new HttpError(409,'This transaction hash has already been used for another deposit'));
+  next(e);
+}});
 
 router.post('/intents/:intentId/confirm',async(req,res,next)=>{
   let client;
