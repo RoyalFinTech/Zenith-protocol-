@@ -137,11 +137,15 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
   const client=await pool.connect();
   try{
     await client.query('begin');
-    const row=(await client.query<{id:string;user_id:string;amount:string;service_fee:string;payout_amount:string;asset:string;destination_address:string;status:string}>(
-      'select id,user_id,amount,service_fee,payout_amount,asset,destination_address,status from withdrawal_requests where id=$1 for update',[withdrawalId]
+    const row=(await client.query<{id:string;user_id:string;amount:string;service_fee:string;payout_amount:string;asset:string;destination_address:string;status:string;tx_hash:string|null}>(
+      'select id,user_id,amount,service_fee,payout_amount,asset,destination_address,status,tx_hash from withdrawal_requests where id=$1 for update',[withdrawalId]
     )).rows[0];
     if(!row) throw new HttpError(404,'Withdrawal not found');
-    if(row.status==='completed') throw new HttpError(409,'Withdrawal is already completed');
+    if(row.status==='completed'){
+      await client.query('commit');
+      if(row.tx_hash?.toLowerCase()===normalizedTxHash.toLowerCase())return {status:'completed',txHash:row.tx_hash};
+      throw new HttpError(409,'Withdrawal is already completed with another transaction hash');
+    }
     if(row.status!=='processing') throw new HttpError(409,'Only processing withdrawals can be completed');
     if(row.asset!==env.primaryAsset) throw new HttpError(409,'Withdrawal asset is not supported for on-chain verification');
     const payoutIntent=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;amount_raw:string;token_decimals:number}>(
