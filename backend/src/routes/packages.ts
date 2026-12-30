@@ -84,6 +84,9 @@ router.post('/deposits/:depositId/confirm',async(req,res,next)=>{const client=aw
   if(intent.status!=='pending') throw new HttpError(409,'Deposit is not pending');
   await client.query(`insert into demo_deposit_ledger_entries(user_id,deposit_intent_id,entry_type,amount)
     values($1,$2,'deposit_credit',$3) on conflict (deposit_intent_id) where entry_type='deposit_credit' do nothing`,[req.auth!.userId,id,intent.amount]);
+  await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata)
+    values($1,'deposit',$2,$3,'completed',$4,$5,$6::jsonb) on conflict (reference) do nothing`,
+    [req.auth!.userId,intent.amount,env.primaryAsset,`demo-deposit:${id}`,'Simulated demo deposit — no funds transferred',JSON.stringify({simulated:true,depositIntentId:id,ledger:'demo_deposit_ledger_entries'})]);
   await client.query(`update demo_deposit_intents set status='confirmed',confirmed_at=now() where id=$1`,[id]);
   const balance=(await client.query<{available:string}>(`select coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId])).rows[0]?.available??'0';
   await client.query('commit');
@@ -92,8 +95,12 @@ router.post('/deposits/:depositId/confirm',async(req,res,next)=>{const client=aw
 
 router.get('/deposits/balance',async(req,res,next)=>{try{
   if(!env.demoMode) throw new HttpError(404,'Not found');
-  const r=await query<{available:string}>(`select coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId]);
-  res.json({principalBalance:r.rows[0]?.available??'0',asset:env.primaryAsset,simulated:true});
+  const r=await query<{available:string;totalDeposited:string;totalActivated:string}>(`select
+    coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text as "totalDeposited",
+    coalesce(sum(amount) filter(where entry_type='activation_debit'),0)::text as "totalActivated",
+    coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available
+    from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId]);
+  res.json({principalBalance:r.rows[0]?.available??'0',totalDeposited:r.rows[0]?.totalDeposited??'0',totalActivated:r.rows[0]?.totalActivated??'0',asset:env.primaryAsset,simulated:true});
 }catch(e){next(e)}});
 
 router.post('/purchases', async (req, res, next) => {
