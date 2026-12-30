@@ -87,6 +87,90 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(await historyResponse.json()).toMatchObject({ deposits: [] });
   });
 
+
+  it('activates a package atomically from verified deposits and prevents a second spend', async () => {
+    const program=(await database.pool.query<{id:string}>(
+      `select id from programs where code='2x4' limit 1`
+    )).rows[0];
+    const packages=(await database.pool.query<{id:string;program_id:string;tier:string;price:string}>(
+      `select id,program_id,tier,price from program_packages where program_id=$1 and tier in ('starter','growth','elite') and active=true order by case tier when 'starter' then 1 when 'growth' then 2 else 3 end`,
+      [program!.id]
+    )).rows;
+    const starter=packages.find(x=>x.tier==='starter'),growth=packages.find(x=>x.tier==='growth'),elite=packages.find(x=>x.tier==='elite');
+    expect(starter?.id).toBeTruthy();expect(growth?.id).toBeTruthy();expect(elite?.id).toBeTruthy();
+    const oldMembership=(await database.pool.query<{package_id:string|null;package_tier:string|null;status:string}>(
+      `select package_id,package_tier,status from matrix_memberships where user_id=$1 and program_id=$2 limit 1`,[userId,program!.id]
+    )).rows[0];
+    expect(oldMembership).toBeTruthy();
+    const intentId=randomUUID(),purchaseIds:string[]=[];
+    const txHash=`0x${randomBytes(32).toString('hex')}`;
+    const authorization={authorization:`Bearer ${token}`,'content-type':'application/json'};
+    try{
+      await database.pool.query(`update matrix_memberships set package_id=$3,package_tier='starter',status='active'
+        where user_id=$1 and program_id=$2`,[userId,program!.id,starter!.id]);
+      await database.pool.query(`insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,
+        tx_hash,transfer_log_index,block_number,confirmations,verified_at
+      ) values($1,$2,$3,'USDT',56,$4,$5,$6,'confirmed',$7,0,123456,2,now())`,
+      [intentId,userId,growth!.price,'0x'+'2'.repeat(40),testAddress,'0x'+'3'.repeat(40),txHash]);
+      await database.pool.query(`insert into deposit_ledger_entries(user_id,deposit_intent_id,entry_type,direction,amount,asset,reference)
+        values($1,$2,'verified_deposit','credit',$3,'USDT',$4)`,
+        [userId,intentId,growth!.price,`ci:deposit-credit:${intentId}`]);
+
+      const createPending=async(packageId:string)=>{
+        const result=await database.pool.query<{id:string}>(`insert into package_purchases(
+          user_id,package_id,amount,asset,status,package_tier,direct_percent,matrix_percent,admin_percent,
+          matrix_distribution_rules,funding_source
+        )
+        select $1,pp.id,pp.price,pp.asset,'pending',pp.tier,e.direct_percent,e.matrix_percent,e.admin_percent,
+          coalesce((select jsonb_agg(jsonb_build_object('level',r.level,'percentOfMatrixPool',r.percent_of_matrix_pool) order by r.level)
+            from matrix_distribution_rules r where r.package_id=pp.id),'[]'::jsonb),'deposit_balance'
+        from program_packages pp join package_economics e on e.package_id=pp.id where pp.id=$2 returning id`,
+        [userId,packageId]);
+        purchaseIds.push(result.rows[0]!.id);return result.rows[0]!.id;
+      };
+      const growthPurchase=await createPending(growth!.id);
+      const activated=await request(`/api/packages/purchases/${growthPurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
+      expect(activated.status).toBe(200);
+      expect(await activated.json()).toMatchObject({status:'confirmed',fundingSource:'deposit_balance'});
+      const settled=(await database.pool.query<{status:string;funding_source:string;deposit_balance_debit_entry_id:string|null}>(
+        `select status,funding_source,deposit_balance_debit_entry_id from package_purchases where id=$1`,[growthPurchase]
+      )).rows[0];
+      expect(settled).toMatchObject({status:'confirmed',funding_source:'deposit_balance'});
+      expect(settled?.deposit_balance_debit_entry_id).toBeTruthy();
+
+      const retry=await request(`/api/packages/purchases/${growthPurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
+      expect(retry.status).toBe(200);
+      const counts=await database.pool.query<{debits:string;available:string}>(
+        `select count(*) filter(where entry_type='package_activation')::text as debits,
+          coalesce(sum(case when direction='credit' then amount else -amount end),0)::text as available
+         from deposit_ledger_entries where user_id=$1`,[userId]
+      );
+      expect(counts.rows[0]).toMatchObject({debits:'1',available:'0'});
+
+      const elitePurchase=await createPending(elite!.id);
+      const insufficient=await request(`/api/packages/purchases/${elitePurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
+      expect(insufficient.status).toBe(409);
+      const eliteState=await database.pool.query<{status:string;debit_count:string}>(
+        `select pp.status,(select count(*)::text from deposit_ledger_entries d where d.package_purchase_id=pp.id and d.entry_type='package_activation') debit_count
+         from package_purchases pp where pp.id=$1`,[elitePurchase]
+      );
+      expect(eliteState.rows[0]).toMatchObject({status:'pending',debit_count:'0'});
+    }finally{
+      await database.pool.query(`update matrix_memberships set package_id=$3,package_tier=$4,status=$5
+        where user_id=$1 and program_id=$2`,[userId,program!.id,oldMembership?.package_id??null,oldMembership?.package_tier??null,oldMembership?.status??'active']);
+      if(purchaseIds.length){
+        await database.pool.query(`update package_purchases set deposit_balance_debit_entry_id=null where id=any($1::uuid[])`,[purchaseIds]);
+        await database.pool.query(`delete from platform_revenue_ledger where package_purchase_id=any($1::uuid[])`,[purchaseIds]);
+      }
+      await database.pool.query('alter table deposit_ledger_entries disable trigger deposit_ledger_entries_immutable');
+      await database.pool.query(`delete from deposit_ledger_entries where user_id=$1 and (deposit_intent_id=$2 or package_purchase_id=any($3::uuid[]))`,[userId,intentId,purchaseIds]);
+      await database.pool.query('alter table deposit_ledger_entries enable trigger deposit_ledger_entries_immutable');
+      await database.pool.query(`delete from deposit_intents where id=$1`,[intentId]);
+      if(purchaseIds.length)await database.pool.query(`delete from package_purchases where id=any($1::uuid[])`,[purchaseIds]);
+    }
+  });
+
   it('redirects referral links into the splash-first application route while preserving the code', async () => {
     const response = await request('/r/a1b2c3d4e5f6', { redirect: 'manual' });
     expect(response.status).toBe(302);
