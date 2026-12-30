@@ -258,7 +258,7 @@ export async function settlePackagePurchase(
         await client.query(`
           insert into platform_revenue_ledger(package_purchase_id,kind,amount,asset,metadata)
           values($1,'unallocated_matrix',$2,$3,$4::jsonb) on conflict (package_purchase_id,kind) do nothing
-        `,[purchaseId,unallocatedMatrix,purchase.asset,JSON.stringify({reason:'No eligible matrix ancestor at one or more levels',purchaseAmount:purchase.amount,matrixPool:matrixAmount,allocatedMatrix})]);
+        `,[purchaseId,unallocatedMatrix.amount,purchase.asset,JSON.stringify({reason:'No eligible matrix ancestor at one or more levels',purchaseAmount:purchase.amount,matrixPool:matrixAmount,allocatedMatrix})]);
       }
 
       await client.query(`
@@ -272,7 +272,8 @@ export async function settlePackagePurchase(
       insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
       values($1,'package_purchase_confirmed','package_purchase',$2,$3::jsonb)
     `, [userId,purchaseId,JSON.stringify({
-      txHash,packageCode:purchase.package_code,programCode:purchase.program_code,
+      fundingSource:payment.kind,txHash:payment.kind==='wallet_direct'?txHash:null,
+      packageCode:purchase.package_code,programCode:purchase.program_code,
       position:node.position,level:node.level,membershipId:membershipRow?.id
     })]);
 
