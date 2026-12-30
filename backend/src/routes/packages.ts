@@ -658,11 +658,11 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
 
     await client.query(`
       insert into ledger_transactions(user_id,type,program_code,amount,asset,status,reference,tx_hash,description,metadata)
-      values($1,'deposit',$2,$3,$4,'completed',$5,$6,$7,$8::jsonb) on conflict (reference) do nothing
+      values($1,$2,$3,$4,$5,'completed',$6,$7,$8,$9::jsonb) on conflict (reference) do nothing
     `, [
-      req.auth!.userId,purchase.program_code,purchase.amount,purchase.asset,
-      `package:${purchaseId}:payment`,env.demoMode ? null : txHash,env.demoMode ? 'Simulated package activation — no blockchain payment' : 'Package payment verified on-chain',
-      JSON.stringify({purchaseId,packageCode:purchase.package_code,receiver,token,confirmations,simulated:env.demoMode})
+      req.auth!.userId,env.demoMode ? 'adjustment' : 'deposit',purchase.program_code,purchase.amount,purchase.asset,
+      `package:${purchaseId}:payment`,env.demoMode ? null : txHash,env.demoMode ? 'Simulated package activation funded from deposited principal' : 'Package payment verified on-chain',
+      JSON.stringify({purchaseId,packageCode:purchase.package_code,receiver,token,confirmations,simulated:env.demoMode,ledgerMovement:env.demoMode?'principal_activation':'verified_package_payment'})
     ]);
 
     const economics = packageInfo;
