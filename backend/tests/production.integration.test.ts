@@ -1183,10 +1183,10 @@ describeProduction('production API against a real PostgreSQL test database', () 
               has_table_privilege('anon',format('public.%I',c.relname),'INSERT') as anon_insert,
               has_table_privilege('authenticated',format('public.%I',c.relname),'INSERT') as authenticated_insert
        from pg_class c
-       where c.oid in ('public.deposit_intents'::regclass,'public.deposit_ledger_entries'::regclass)
+       where c.oid in ('public.deposit_intents'::regclass,'public.deposit_ledger_entries'::regclass,'public.chain_transaction_claims'::regclass)
        order by c.relname`
     );
-    expect(security.rows).toHaveLength(2);
+    expect(security.rows).toHaveLength(3);
     for (const row of security.rows) {
       expect(row.rls).toBe(true);
       expect(row.anon_select).toBe(false);
@@ -1197,14 +1197,26 @@ describeProduction('production API against a real PostgreSQL test database', () 
 
     const indexes = await database.pool.query<{indexname:string}>(
       `select indexname from pg_indexes
-       where schemaname='public' and tablename in ('deposit_intents','deposit_ledger_entries')`
+       where schemaname='public' and tablename in ('deposit_intents','deposit_ledger_entries','chain_transaction_claims')`
     );
     const indexNames = new Set(indexes.rows.map(row => row.indexname));
     for (const required of [
       'uq_deposit_intents_chain_transfer','uq_deposit_intents_chain_tx_hash',
       'uq_deposit_ledger_verified_deposit','uq_deposit_ledger_activation_debit',
-      'uq_deposit_ledger_activation_refund'
+      'uq_deposit_ledger_activation_refund','uq_chain_transaction_claims_chain_hash',
+      'uq_chain_transaction_claims_owner'
     ]) expect(indexNames.has(required)).toBe(true);
+
+    const claimClient=await database.pool.connect();
+    try{
+      await claimClient.query('begin');
+      const hash=`0x${'a'.repeat(64)}`;
+      await claimClient.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+        values(56,$1,'deposit_intent',$2,$3)`,[hash,randomUUID(),userId]);
+      await expect(claimClient.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+        values(56,$1,'package_purchase',$2,$3)`,[hash,randomUUID(),userId])).rejects.toThrow();
+      await claimClient.query('rollback');
+    }finally{claimClient.release();}
 
     const purchaseColumns = await database.pool.query<{column_name:string;column_default:string|null}>(
       `select column_name,column_default from information_schema.columns
