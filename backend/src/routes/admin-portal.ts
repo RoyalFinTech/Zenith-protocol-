@@ -4,7 +4,7 @@ import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession
 import {requireAdminPortal,hasAdminPermission} from '../middleware/admin-auth.js';
 import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
-import { createPublicClient, erc20Abi, formatUnits, getAddress, http } from 'viem';
+import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { env } from '../config.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
@@ -298,6 +298,78 @@ router.post('/withdrawals/:withdrawalId/complete',async(req,res,next)=>{try{
   const result=await completeAdminWithdrawal(String(req.params.withdrawalId),req.admin!.id,txHash);
   res.json(result);
 }catch(e){next(e)}});
+
+router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{let client;try{
+  if(!['super_admin','finance'].includes(req.admin!.role))throw new HttpError(403,'Only an authorized finance administrator can prepare treasury payouts');
+  const withdrawalId=String(req.params.withdrawalId);
+  if(!/^[0-9a-f-]{36}$/i.test(withdrawalId))throw new HttpError(400,'Invalid withdrawal request ID');
+  if(!env.paymentReceiverAddress||!env.payoutSenderAddress)throw new HttpError(503,'Treasury wallet is not configured');
+  if(env.paymentReceiverAddress.toLowerCase()!==env.payoutSenderAddress.toLowerCase())throw new HttpError(503,'Payout signer must match the selected shared treasury wallet');
+  if(!env.usdtContractAddress)throw new HttpError(503,'USDT contract is not configured');
+  const maxPerPayout=String(env.treasuryMaxPayoutUsdt||'0'),dailyLimit=String(env.treasuryDailyPayoutLimitUsdt||'0');
+  if(!/^\d+(?:\.\d{1,8})?$/.test(maxPerPayout)||Number(maxPerPayout)<=0||
+     !/^\d+(?:\.\d{1,8})?$/.test(dailyLimit)||Number(dailyLimit)<=0||
+     !Number.isInteger(env.treasuryDailyPayoutCountLimit)||env.treasuryDailyPayoutCountLimit<=0)
+    throw new HttpError(503,'Treasury payout limits are not configured; real sending remains disabled');
+  const treasury=getAddress(env.payoutSenderAddress),token=getAddress(env.usdtContractAddress);
+  client=await pool.connect();await client.query('begin');
+  const withdrawal=(await client.query<{id:string;amount:string;service_fee:string;payout_amount:string;destination_address:string;status:string;tx_hash:string|null}>(
+    `select id,amount::text,service_fee::text,payout_amount::text,destination_address,status,tx_hash
+     from withdrawal_requests where id=$1 for update`,[withdrawalId])).rows[0];
+  if(!withdrawal)throw new HttpError(404,'Withdrawal request not found');
+  if(withdrawal.status==='completed')throw new HttpError(409,'This withdrawal is already completed');
+  if(!['approved','processing'].includes(withdrawal.status))throw new HttpError(409,'Approve the withdrawal before preparing its payout');
+  const existing=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string}>(
+    `select id,status,tx_hash,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text
+     from withdrawal_payout_intents where withdrawal_request_id=$1 and status in ('prepared','submitted','verified')
+     order by created_at desc limit 1 for update`,[withdrawalId])).rows[0];
+  if(existing){
+    await client.query('commit');
+    return res.json({intent:existing,transaction:existing.status==='prepared'?{from:existing.sender_address,to:existing.token_address,data:existing.calldata,value:'0x0',chainId:56}:null,
+      expectedGasCostBnb:formatUnits(BigInt(existing.gas_estimate)*BigInt(existing.gas_price_wei)*120n/100n,18)});
+  }
+  if(withdrawal.status==='approved')await client.query(`update withdrawal_requests set status='processing',updated_at=now() where id=$1`,[withdrawalId]);
+  const publicClient=createPublicClient({chain:bsc,transport:http(env.bscRpcUrl)});
+  const [chainId,decimals,symbol]=await Promise.all([
+    publicClient.getChainId(),
+    publicClient.readContract({address:token,abi:erc20Abi,functionName:'decimals'}),
+    publicClient.readContract({address:token,abi:erc20Abi,functionName:'symbol'})
+  ]);
+  if(chainId!==env.chainId||chainId!==56)throw new HttpError(503,'Configured RPC is not connected to BNB Smart Chain');
+  if(symbol!==env.primaryAsset||decimals<8)throw new HttpError(503,'Configured token contract is not the expected USDT asset');
+  const amountRaw=parseUnits(withdrawal.payout_amount,decimals);
+  const maxRaw=parseUnits(maxPerPayout,decimals),dailyRaw=parseUnits(dailyLimit,decimals);
+  if(amountRaw<=0n||amountRaw>maxRaw)throw new HttpError(409,'Net payout exceeds the configured per-transaction treasury limit');
+  const daily=(await client.query<{amount:string;count:string}>(
+    `select coalesce(sum(payout_amount),0)::text amount,count(*)::text count
+      from withdrawal_requests where status in ('approved','processing','completed')
+      and created_at>=date_trunc('day',now()) and id<>$1`,[withdrawalId])).rows[0]!;
+  const dailyRawUsed=parseUnits(daily.amount,decimals);
+  if(dailyRawUsed+amountRaw>dailyRaw)throw new HttpError(409,'This payout would exceed the configured daily treasury amount limit');
+  if(Number(daily.count)+1>env.treasuryDailyPayoutCountLimit)throw new HttpError(409,'This payout would exceed the configured daily treasury transaction-count limit');
+  const recipient=getAddress(withdrawal.destination_address);
+  const calldata=encodeFunctionData({abi:erc20Abi,functionName:'transfer',args:[recipient,amountRaw]});
+  const [usdtBalance,bnbBalance,gasPrice]=await Promise.all([
+    publicClient.readContract({address:token,abi:erc20Abi,functionName:'balanceOf',args:[treasury]}),
+    publicClient.getBalance({address:treasury}),
+    publicClient.getGasPrice()
+  ]);
+  if(usdtBalance<amountRaw)throw new HttpError(409,'Treasury USDT balance is insufficient for this net payout');
+  const gasEstimate=await publicClient.estimateGas({account:treasury,to:token,data:calldata,value:0n});
+  const gasReserve=gasEstimate*gasPrice*120n/100n;
+  if(bnbBalance<gasReserve)throw new HttpError(409,'Treasury BNB balance is insufficient for the estimated network gas plus safety margin');
+  const intent=(await client.query<{id:string;status:string;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string}>(
+    `insert into withdrawal_payout_intents(withdrawal_request_id,admin_user_id,sender_address,recipient_address,chain_id,
+      token_address,token_decimals,amount,amount_raw,calldata,gas_estimate,gas_price_wei,status)
+     values($1,$2,$3,$4,56,$5,$6,$7,$8,$9,$10,$11,'prepared')
+     returning id,status,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text`,
+    [withdrawalId,req.admin!.id,treasury,recipient,token,decimals,withdrawal.payout_amount,amountRaw.toString(),calldata,gasEstimate.toString(),gasPrice.toString()])).rows[0];
+  if(!intent)throw new HttpError(500,'Unable to create the payout authorization intent');
+  await client.query('commit');
+  res.status(201).json({intent,transaction:{from:treasury,to:token,data:calldata,value:'0x0',chainId:56,
+    gas:'0x'+(gasEstimate*120n/100n).toString(16)},expectedGasCostBnb:formatUnits(gasReserve,18)});
+}catch(e){if(client)await client.query('rollback').catch(()=>{});next(e)}finally{client?.release()}});
+
 router.get('/withdrawals',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
  const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.service_fee,w.payout_amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email from withdrawal_requests w join app_users u on u.id=w.user_id order by w.created_at desc limit $1`,[limit]);
