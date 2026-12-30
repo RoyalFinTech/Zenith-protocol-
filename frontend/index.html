@@ -2085,7 +2085,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
       if(typeof window.zenitDepositUSDT!=="function"){toast("Wallet transfer unavailable","The secure deposit transfer module is still loading. Please retry in a moment.","warning");return;}
       const button=document.querySelector('[data-action="deposit-submit"]');if(button){button.disabled=true;button.textContent="OPENING WALLET…";}
       try{await window.zenitDepositUSDT(amount);closeModal();await loadBackendState(localStorage.getItem("zenitToken")||"");}
-      catch(error){if(button){button.disabled=false;button.textContent="CONTINUE TO WALLET →";}toast("Deposit failed",error?.message||String(error),"error");}
+      catch(error){const message=error?.message||String(error);if(button){if(message.includes("Do not send another payment")){button.disabled=true;button.textContent="TRANSACTION SENT — DO NOT RESEND";}else{button.disabled=false;button.textContent="CONTINUE TO WALLET →";}}toast("Deposit status",message,"error");}
     }
 
     function purchaseModal(programKey = appState.selectedProgram) {
