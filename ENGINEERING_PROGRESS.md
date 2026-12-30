@@ -2010,3 +2010,12 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - PR #91 wallet dependency upgrades remain blocked: its own audit reported nine high-severity findings still in Reown AppKit/Zod and explicitly said not to merge. Do not merge without a patched upstream release or separately tested compatibility remediation.
 - PRs #117 and #159 were closed as superseded by the current-main notification rebuild in PR #160. Earlier splash PRs #118/#119 are superseded by later merged wallet/splash fixes. Mandatory-PIN PRs #42/#45 conflict with the wallet-first direction.
 - No production member balances, ledger entries, purchases, withdrawals or wallet-auth security checks were changed by PRs #158–#161.
+
+
+## 2026-12-30 demo withdrawal-fee port
+
+- Draft PR #201 selectively adds the fixed 1 USDT fee to simulated demo withdrawals. Gross earnings remain reserved; fee and net payout are stored and displayed separately.
+- Existing demo withdrawal rows are migrated with service_fee=0 and payout_amount=original gross amount to preserve historical meaning. New demo requests require gross > 1 USDT and calculate net using integer 8-decimal base units.
+- Demo member confirmation and admin/member history show gross, fee and net. Completion remains simulated and states that no funds are transferred.
+- Demo environment still rejects production JWT secrets and payment/payout wallet addresses and requires DATABASE_URL to identify DEMO_PROJECT_REF. No real payout or real deposit integration is included in this port.
+- PR #201 branch head at checkpoint: `4e5041b1748956cfa0d7885d970ba8ac297ed854`; backend/frontend CI running. No migration has been applied to hosted demo DB and Render demo auto-deploy remains off.
