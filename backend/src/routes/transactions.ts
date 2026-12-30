@@ -5,6 +5,7 @@ import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
+import { calculateWithdrawalAmounts } from '../utils/financial.js';
 
 const router=Router();
 router.use(requireAuth);
@@ -27,7 +28,8 @@ router.post('/withdrawals',async(req,res,next)=>{
     const amount=String(req.body?.amount??'').trim();
     const address=String(req.body?.address??'').trim();
     const pin=String(req.body?.pin??'');
-    if(!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0)throw new HttpError(400,'Valid positive amount required');
+    let amounts:{gross:string;serviceFee:string;payoutAmount:string};
+    try{amounts=calculateWithdrawalAmounts(amount);}catch(error){throw new HttpError(400,error instanceof Error?error.message:'Invalid withdrawal amount');}
     if(!/^0x[a-fA-F0-9]{40}$/.test(address))throw new HttpError(400,'Valid EVM destination address required');
     await client.query('begin');
     const account=(await client.query<{pin_hash:string|null;pin_failed_attempts:number;pin_locked_until:Date|null;account_status:string}>(`select pin_hash,pin_failed_attempts,pin_locked_until,account_status from app_users where id=$1 for update`,[req.auth!.userId])).rows[0];
@@ -38,7 +40,7 @@ router.post('/withdrawals',async(req,res,next)=>{
     const asset=env.primaryAsset;
     const balance=await client.query<{available:string}>(`select (coalesce(sum(case when type='earned' and status='completed' then amount else 0 end),0)-coalesce(sum(case when type='withdrawal' and status in ('pending','approved','processing','completed') then amount else 0 end),0))::text as available from ledger_transactions where user_id=$1 and asset=$2`,[req.auth!.userId,asset]);
     const available=balance.rows[0]?.available??'0';
-    const sufficient=(await client.query<{ok:boolean}>(`select $1::numeric >= $2::numeric as ok`,[available,amount])).rows[0]?.ok;
+    const sufficient=(await client.query<{ok:boolean}>(`select $1::numeric >= $2::numeric as ok`,[available,amounts.gross])).rows[0]?.ok;
     if(!sufficient)throw new HttpError(409,'Insufficient available balance');
     if(!account.pin_hash){
       await client.query('rollback');
@@ -58,11 +60,11 @@ router.post('/withdrawals',async(req,res,next)=>{
       return;
     }
     await client.query(`update app_users set pin_failed_attempts=0,pin_locked_until=null where id=$1`,[req.auth!.userId]);
-    const r=await client.query(`insert into withdrawal_requests(user_id,amount,asset,destination_address,status) values($1,$2,$3,$4,'pending') returning id,amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amount,asset,address]);
-    await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,env.demoMode ? 'Simulated withdrawal amount reserved — demo data only' : 'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address,simulated:env.demoMode})]);
-    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset,simulated:env.demoMode})]);
+    const r=await client.query(`insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status) values($1,$2,$3,$4,$5,$6,'pending') returning id,amount,service_fee,payout_amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amounts.gross,amounts.serviceFee,amounts.payoutAmount,asset,address]);
+    await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,env.demoMode ? 'Simulated withdrawal amount reserved — demo data only' : 'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address,serviceFee:amounts.serviceFee,payoutAmount:amounts.payoutAmount,simulated:env.demoMode})]);
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({grossAmount:amounts.gross,serviceFee:amounts.serviceFee,payoutAmount:amounts.payoutAmount,asset,simulated:env.demoMode})]);
     const notificationTitle=env.demoMode?'Demo withdrawal submitted':'Withdrawal submitted';
-    const notificationMessage=env.demoMode?`Your simulated ${amount} USDT withdrawal request was submitted for review. No funds will be transferred.`:`Your ${amount} USDT withdrawal request was submitted for review.`;
+    const notificationMessage=env.demoMode?`Your simulated withdrawal request was submitted: ${amounts.gross} USDT gross, 1 USDT service fee, ${amounts.payoutAmount} USDT net. No funds will be transferred.`:`Your ${amounts.gross} USDT withdrawal request was submitted for review. The 1 USDT service fee leaves ${amounts.payoutAmount} USDT net.`;
     const notificationId=await createUserNotification(client,req.auth!.userId,notificationTitle,notificationMessage);
     await client.query('commit');
     if(notificationId){void sendUserPushNotification(req.auth!.userId,notificationTitle,notificationMessage,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
