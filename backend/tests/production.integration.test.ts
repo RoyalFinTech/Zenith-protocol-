@@ -71,6 +71,16 @@ describeProduction('production API against a real PostgreSQL test database', () 
     return fetch(`${baseUrl}${path}`, init);
   }
 
+  async function freshMemberAuthorization() {
+    const sessionId = randomUUID();
+    await database.pool.query(
+      `insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`,
+      [sessionId,userId,testAccount().address]
+    );
+    const freshToken = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId});
+    return { authorization: `Bearer ${freshToken}`, 'content-type': 'application/json' };
+  }
+
   it('redirects referral links into the splash-first application route while preserving the code', async () => {
     const response = await request('/r/a1b2c3d4e5f6', { redirect: 'manual' });
     expect(response.status).toBe(302);
@@ -1143,7 +1153,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     let purchaseId = '';
     let depositId = '';
     try {
-      const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const authorization = await freshMemberAuthorization();
       const purchaseResponse = await request('/api/packages/purchases', {
         method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x6-starter'})
       });
@@ -1171,7 +1181,15 @@ describeProduction('production API against a real PostgreSQL test database', () 
         method:'POST', headers:authorization, body:'{}'
       });
       expect(confirmedDeposit.status).toBe(200);
-      expect((await confirmedDeposit.json()).principalBalance).toBe('30.00000000');
+      const confirmedDepositData = await confirmedDeposit.json();
+      expect(confirmedDepositData.principalBalance).toBe('30.00000000');
+      expect(confirmedDepositData.simulated).toBe(true);
+      const principalCannotBeWithdrawn = await request('/api/transactions/withdrawals', {
+        method:'POST', headers:authorization,
+        body:JSON.stringify({amount:'6',address:testAccount().address,pin:'4826'})
+      });
+      expect(principalCannotBeWithdrawn.status).toBe(409);
+      expect((await principalCannotBeWithdrawn.json()).error).toMatch(/Insufficient available balance/);
 
       const repeatedDeposit = await request(`/api/packages/deposits/${depositId}/confirm`, {
         method:'POST', headers:authorization, body:'{}'
@@ -1242,7 +1260,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const previousDemoMode = env.demoMode;
     env.demoMode = false;
     try {
-      const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const authorization = await freshMemberAuthorization();
       const response = await request('/api/packages/deposits', {
         method:'POST', headers:authorization, body:JSON.stringify({amount:'10'})
       });
