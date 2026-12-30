@@ -1040,13 +1040,20 @@ async function depositUSDT(amountInput: string) {
 
     startDepositRecovery();
     (window as any).zenitToast?.('Deposit submitted','Your transaction reference is saved. Waiting for BNB Smart Chain confirmations.','info');
-    await waitForTransactionReceipt(adapter.wagmiConfig,{hash,chainId:BSC_CHAIN_ID,confirmations:intent.requiredConfirmations});
+    try{
+      await waitForTransactionReceipt(adapter.wagmiConfig,{hash,chainId:BSC_CHAIN_ID,confirmations:intent.requiredConfirmations});
+    }catch(error){console.warn('Wallet-side deposit receipt wait ended before confirmation; server recovery will continue',error);}
     const confirmR=await fetch(`${base}/api/deposits/intents/${intent.id}/confirm`,{
       method:'POST',headers:{'content-type':'application/json',accept:'application/json',Authorization:`Bearer ${authToken}`},
       body:JSON.stringify({txHash:hash})
     });
     const confirmed=await confirmR.json().catch(()=>({})) as {status?:string;error?:string};
-    if(!confirmR.ok||confirmed.status!=='confirmed')throw new Error(confirmed.error||'The deposit has not yet passed the on-chain verification checks');
+    if(!confirmR.ok){
+      if(confirmR.status===400)throw new Error(confirmed.error||'The deposit transaction failed on-chain verification');
+      (window as any).zenitToast?.('Deposit submitted','Your transaction hash is saved. Confirmation is still pending; do not send the deposit again. Zenith will retry verification automatically.','info');
+      return {status:'pending',depositId:intent.id,txHash:hash};
+    }
+    if(confirmed.status!=='confirmed')throw new Error(confirmed.error||'The deposit has not yet passed the on-chain verification checks');
     await (window as any).zenitLoadBackend?.(authToken);
     (window as any).zenitToast?.('Deposit verified',`${amount} USDT was added to your activation-only deposit balance.`,'success');
     return confirmed;
