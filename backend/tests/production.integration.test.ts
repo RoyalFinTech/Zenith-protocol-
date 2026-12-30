@@ -1244,6 +1244,11 @@ describeProduction('production API against a real PostgreSQL test database', () 
         [purchaseId]
       );
       expect(debitCount.rows[0]?.count).toBe(1);
+      const principalHistory = await database.pool.query<{type:string;reference:string}>(`select type,reference from ledger_transactions where reference in ($1,$2) order by reference`,[`demo-deposit:${depositId}`,`package:${purchaseId}:payment`]);
+      expect(principalHistory.rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({type:'deposit',reference:`demo-deposit:${depositId}`}),
+        expect.objectContaining({type:'adjustment',reference:`package:${purchaseId}:payment`})
+      ]));
       const finalBalance = await request('/api/packages/deposits/balance', {headers:authorization});
       expect((await finalBalance.json()).principalBalance).toBe('0.00000000');
       const noRealPayment = await request(`/api/packages/purchases/${purchaseId}/submit`, {
