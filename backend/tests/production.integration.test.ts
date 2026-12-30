@@ -149,6 +149,18 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(counts.rows[0]?.debits).toBe('1');
       expect(Number(counts.rows[0]?.available)).toBe(0);
 
+      const historyResponse=await request('/api/deposits/ledger',{headers:authorization});
+      expect(historyResponse.status).toBe(200);
+      const history=(await historyResponse.json()).entries as Array<{type:string;amount:string;tx_hash:string|null}>;
+      expect(history.some(row=>row.type==='verified_deposit'&&row.tx_hash===txHash)).toBe(true);
+      expect(history.some(row=>row.type==='package_activation'&&Number(row.amount)<0)).toBe(true);
+      const dashboardResponse=await request('/api/dashboard/summary',{headers:authorization});
+      expect(dashboardResponse.status).toBe(200);
+      const dashboard=await dashboardResponse.json();
+      expect(Number(dashboard.depositBalance.available)).toBe(0);
+      expect(Number(dashboard.depositBalance.deposited)).toBe(Number(growth!.price));
+      expect(Number(dashboard.depositBalance.activation_spent)).toBe(Number(growth!.price));
+
       const elitePurchase=await createPending(elite!.id);
       const insufficient=await request(`/api/packages/purchases/${elitePurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
       expect(insufficient.status).toBe(409);
