@@ -241,7 +241,7 @@ router.post('/withdrawals/:withdrawalId/complete',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 router.get('/withdrawals',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email from withdrawal_requests w join app_users u on u.id=w.user_id order by w.created_at desc limit $1`,[limit]);
+ const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.service_fee,w.payout_amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email from withdrawal_requests w join app_users u on u.id=w.user_id order by w.created_at desc limit $1`,[limit]);
  res.json({withdrawals:r.rows});
 }catch(e){next(e)}});
 
