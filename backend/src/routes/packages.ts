@@ -59,6 +59,43 @@ router.get('/catalog', async (_req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// Demo-only simulated deposits. No transaction hash, RPC, signer or treasury is involved.
+router.post('/deposits', async (req,res,next)=>{try{
+  if(!env.demoMode) throw new HttpError(404,'Not found');
+  const amount=String(req.body?.amount??'').trim();
+  if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)) throw new HttpError(400,'Deposit amount must be a positive USDT amount with up to 8 decimal places');
+  const valid=(await query<{ok:boolean}>(`select $1::numeric > 0 as ok`,[amount])).rows[0]?.ok;
+  if(!valid) throw new HttpError(400,'Deposit amount must be greater than zero');
+  const r=await query(`insert into demo_deposit_intents(user_id,amount,status)
+    values($1,$2,'pending') returning id,amount,status,created_at`,[req.auth!.userId,amount]);
+  res.status(201).json({deposit:r.rows[0],simulated:true,message:'Demo deposit created. Confirm it to credit simulated deposited principal; no funds are transferred.'});
+}catch(e){next(e)}});
+router.post('/deposits/:depositId/confirm',async(req,res,next)=>{const client=await pool.connect();try{
+  if(!env.demoMode) throw new HttpError(404,'Not found');
+  const id=String(req.params.depositId);
+  if(!/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400,'Invalid deposit ID');
+  await client.query('begin');
+  const intent=(await client.query<{id:string;user_id:string;amount:string;status:string}>(`select id,user_id,amount,status from demo_deposit_intents where id=$1 and user_id=$2 for update`,[id,req.auth!.userId])).rows[0];
+  if(!intent) throw new HttpError(404,'Deposit not found');
+  if(intent.status==='confirmed'){
+    const balance=(await client.query<{available:string}>(`select coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId])).rows[0]?.available??'0';
+    await client.query('commit'); return res.json({deposit:{id,amount:intent.amount,status:'confirmed'},principalBalance:balance,simulated:true,idempotent:true});
+  }
+  if(intent.status!=='pending') throw new HttpError(409,'Deposit is not pending');
+  await client.query(`insert into demo_deposit_ledger_entries(user_id,deposit_intent_id,entry_type,amount)
+    values($1,$2,'deposit_credit',$3) on conflict (deposit_intent_id) where entry_type='deposit_credit' do nothing`,[req.auth!.userId,id,intent.amount]);
+  await client.query(`update demo_deposit_intents set status='confirmed',confirmed_at=now() where id=$1`,[id]);
+  const balance=(await client.query<{available:string}>(`select coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId])).rows[0]?.available??'0';
+  await client.query('commit');
+  res.json({deposit:{id,amount:intent.amount,status:'confirmed'},principalBalance:balance,simulated:true});
+}catch(e){await client.query('rollback').catch(()=>{});next(e)}finally{client.release()}});
+
+router.get('/deposits/balance',async(req,res,next)=>{try{
+  if(!env.demoMode) throw new HttpError(404,'Not found');
+  const r=await query<{available:string}>(`select coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available from demo_deposit_ledger_entries where user_id=$1`,[req.auth!.userId]);
+  res.json({principalBalance:r.rows[0]?.available??'0',asset:env.primaryAsset,simulated:true});
+}catch(e){next(e)}});
+
 router.post('/purchases', async (req, res, next) => {
   try {
     const packageCode = String(req.body?.packageCode ?? '').trim();
@@ -463,6 +500,21 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       throw new HttpError(409, 'Purchase is already confirmed with a different transaction');
     }
     if (fresh.status !== 'pending') throw new HttpError(409, 'Purchase is no longer pending');
+    if (env.demoMode) {
+      // Serialize all principal movements for this member and debit only once per purchase.
+      await client.query(`select id from app_users where id=$1 for update`,[req.auth!.userId]);
+      const existingDebit=(await client.query(`select id from demo_deposit_ledger_entries where package_purchase_id=$1 and entry_type='activation_debit' limit 1`,[purchaseId])).rows[0];
+      if (!existingDebit) {
+        const balance=(await client.query<{available:string;enough:boolean}>(`
+          select coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text as available,
+                 coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0) >= $2::numeric as enough
+          from demo_deposit_ledger_entries where user_id=$1
+        `,[req.auth!.userId,purchase.amount])).rows[0];
+        if (!balance?.enough) throw new HttpError(409,'Insufficient deposited principal. Make a simulated deposit before activating this package.');
+        await client.query(`insert into demo_deposit_ledger_entries(user_id,package_purchase_id,entry_type,amount)
+          values($1,$2,'activation_debit',$3)`,[req.auth!.userId,purchaseId,purchase.amount]);
+      }
+    }
 
     const packageInfo = {
       tier: fresh.package_tier,
