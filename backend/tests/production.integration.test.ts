@@ -1156,4 +1156,26 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(unique.rows.some(row=>row.conname==='platform_withdrawal_ledger_withdrawal_request_id_kind_key')).toBe(true);
   });
 
+  it('creates backend-only wallet-confirmed payout intents with duplicate protection', async () => {
+    const columns=await database.pool.query<{column_name:string}>(`
+      select column_name from information_schema.columns
+      where table_schema='public' and table_name='withdrawal_payout_intents'
+    `);
+    const names=new Set(columns.rows.map(row=>row.column_name));
+    for(const required of ['withdrawal_request_id','admin_user_id','submitted_by_admin_id','sender_address','recipient_address','chain_id','token_address','token_decimals','amount','amount_raw','calldata','gas_estimate','gas_price_wei','status','tx_hash','gas_used','effective_gas_price_wei','actual_gas_cost_wei'])expect(names.has(required)).toBe(true);
+    const security=await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+      `select c.relrowsecurity as rls,
+        has_table_privilege('anon','public.withdrawal_payout_intents','SELECT') as anon_select,
+        has_table_privilege('authenticated','public.withdrawal_payout_intents','SELECT') as authenticated_select
+       from pg_class c where c.oid='public.withdrawal_payout_intents'::regclass`
+    );
+    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+    const indexes=await database.pool.query<{indexname:string}>(`
+      select indexname from pg_indexes where schemaname='public' and tablename='withdrawal_payout_intents'
+    `);
+    const indexNames=new Set(indexes.rows.map(row=>row.indexname));
+    expect(indexNames.has('uq_withdrawal_payout_intents_active_withdrawal')).toBe(true);
+    expect(indexNames.has('uq_withdrawal_payout_intents_tx_hash')).toBe(true);
+  });
+
 });
