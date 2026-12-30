@@ -77,10 +77,14 @@ router.post('/intents',async(req,res,next)=>{try{
 router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
   const id=idParam(String(req.params.intentId)),hash=String(req.body?.txHash??'').trim() as `0x${string}`;
   if(!/^0x[a-fA-F0-9]{64}$/.test(hash))throw new HttpError(400,'Valid transaction hash required');
-  const intent=(await query<{id:string;amount:string;status:string;tx_hash:string|null;token_address:string;receiver_address:string;sender_wallet_address:string;chain_id:number}>(
-    `select id,amount,status,tx_hash,token_address,receiver_address,sender_wallet_address,chain_id from deposit_intents where id=$1 and user_id=$2`,[id,req.auth!.userId])).rows[0];
+  const intent=(await query<{id:string;amount:string;status:string;tx_hash:string|null;token_address:string;receiver_address:string;sender_wallet_address:string;chain_id:number;expires_at:Date|string}>(
+    `select id,amount,status,tx_hash,token_address,receiver_address,sender_wallet_address,chain_id,expires_at from deposit_intents where id=$1 and user_id=$2`,[id,req.auth!.userId])).rows[0];
   if(!intent)throw new HttpError(404,'Deposit intent not found');
   if(intent.status!=='pending')throw new HttpError(409,'Deposit intent is no longer pending');
+  if(!intent.tx_hash&&new Date(intent.expires_at).getTime()<=Date.now()){
+    await query(`update deposit_intents set status='expired',updated_at=now() where id=$1 and user_id=$2 and status='pending' and tx_hash is null`,[id,req.auth!.userId]);
+    throw new HttpError(409,'Deposit intent has expired. Create a new deposit request before sending USDT.');
+  }
   if(intent.tx_hash){if(intent.tx_hash.toLowerCase()===hash.toLowerCase())return res.json({status:'pending',txHash:intent.tx_hash});throw new HttpError(409,'A different transaction is already registered');}
   const tx=await chainClient.getTransaction({hash}).catch(()=>null);
   if(!tx)throw new HttpError(409,'Transaction is not yet visible on BNB Smart Chain; retry with the same hash');
