@@ -1204,14 +1204,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
 
       await database.pool.query(`
         create or replace function public.ci_fail_demo_activation_audit() returns trigger
-        language plpgsql as $
+        language plpgsql as $ci$
         begin
           if new.actor_user_id = '${userId}'::uuid and new.action = 'package_purchase_confirmed' then
             raise exception 'CI injected activation failure';
           end if;
           return new;
         end;
-        $`);
+        $ci$`);
       await database.pool.query(`
         create trigger ci_fail_demo_activation_audit
         before insert on public.audit_logs
