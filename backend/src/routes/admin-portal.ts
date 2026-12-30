@@ -248,7 +248,7 @@ router.get('/treasury',async(req,res,next)=>{try{
       order by wr.created_at desc limit 25`)
   ]);
   const treasuryAddress=env.paymentReceiverAddress?getAddress(env.paymentReceiverAddress):null;
-  let chain={status:'not_configured',chainId:env.chainId,usdtBalance:null,bnbBalance:null,tokenAddress:env.usdtContractAddress||null,tokenSymbol:env.primaryAsset};
+  let chain:{status:string;chainId:number;usdtBalance:string|null;bnbBalance:string|null;tokenAddress:string|null;tokenSymbol:string|null}={status:'not_configured',chainId:env.chainId,usdtBalance:null,bnbBalance:null,tokenAddress:env.usdtContractAddress||null,tokenSymbol:env.primaryAsset};
   let rpcError:string|null=null;
   if(treasuryAddress&&env.usdtContractAddress){
     try{
