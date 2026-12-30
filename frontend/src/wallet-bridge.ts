@@ -949,7 +949,7 @@ async function buyPackage(packageCode: string, referralCode = '') {
 async function depositUSDT(amountInput: string) {
   if (depositInFlight) throw new Error('A deposit is already in progress');
   const amount=String(amountInput||'').trim();
-  if(!/^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,8})?$/.test(amount)||Number(amount)<=0) {
+  if(!/^(?:0|[1-9]\d{0,11})(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0) {
     throw new Error('Enter a positive USDT deposit amount with up to 8 decimal places');
   }
   depositInFlight=true;
