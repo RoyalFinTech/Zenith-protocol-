@@ -90,12 +90,22 @@ router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
   let decoded;try{decoded=decodeFunctionData({abi:erc20Abi,data:tx.input});}catch{throw new HttpError(400,'Invalid USDT transfer calldata');}
   const {decimals}=await tokenInfo();
   if(decoded.functionName!=='transfer'||!decoded.args||String(decoded.args[0]).toLowerCase()!==intent.receiver_address.toLowerCase()||decoded.args[1]!==parseUnits(intent.amount,decimals))throw new HttpError(400,'Transaction does not match the exact deposit amount and receiver');
-  const updated=await query(`update deposit_intents set tx_hash=$3,updated_at=now()
-    where id=$1 and user_id=$2 and status='pending' and tx_hash is null
-    returning id,status,tx_hash,amount,expires_at`,[id,req.auth!.userId,hash]);
-  if(!updated.rowCount)throw new HttpError(409,'Deposit intent expired or was updated; refresh your deposit history');
-  await query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
-    values($1,'deposit_transaction_submitted','deposit_intent',$2,$3::jsonb)`,[req.auth!.userId,id,JSON.stringify({txHash:hash})]);
+  const client=await pool.connect();
+  let updated;
+  try{
+    await client.query('begin');
+    const claim=await client.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+      values($1,$2,'deposit_intent',$3,$4) on conflict do nothing returning id`,[intent.chain_id,hash,id,req.auth!.userId]);
+    if(!claim.rowCount)throw new HttpError(409,'This blockchain transaction has already been claimed by another deposit or package payment');
+    updated=await client.query(`update deposit_intents set tx_hash=$3,updated_at=now()
+      where id=$1 and user_id=$2 and status='pending' and tx_hash is null
+      returning id,status,tx_hash,amount,expires_at`,[id,req.auth!.userId,hash]);
+    if(!updated.rowCount)throw new HttpError(409,'Deposit intent expired or was updated; refresh your deposit history');
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
+      values($1,'deposit_transaction_submitted','deposit_intent',$2,$3::jsonb)`,[req.auth!.userId,id,JSON.stringify({txHash:hash})]);
+    await client.query('commit');
+  }catch(error){await client.query('rollback').catch(()=>{});throw error;}
+  finally{client.release();}
   res.json({deposit:updated.rows[0]});
 }catch(e){
   const pgCode=typeof e==='object'&&e!==null&&'code' in e?String((e as {code?:unknown}).code??''):'';
