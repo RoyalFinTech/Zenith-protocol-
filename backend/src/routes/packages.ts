@@ -63,7 +63,7 @@ router.get('/catalog', async (_req, res, next) => {
 router.post('/deposits', async (req,res,next)=>{try{
   if(!env.demoMode) throw new HttpError(404,'Not found');
   const amount=String(req.body?.amount??'').trim();
-  if(!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(amount)) throw new HttpError(400,'Deposit amount must be a positive USDT amount with up to 8 decimal places');
+  if(!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(amount)) throw new HttpError(400,'Deposit amount must be a positive USDT amount with up to 8 decimal places');
   const valid=(await query<{ok:boolean}>(`select $1::numeric > 0 as ok`,[amount])).rows[0]?.ok;
   if(!valid) throw new HttpError(400,'Deposit amount must be greater than zero');
   const r=await query(`insert into demo_deposit_intents(user_id,amount,status)
