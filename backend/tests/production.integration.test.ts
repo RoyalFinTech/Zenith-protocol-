@@ -146,7 +146,8 @@ describeProduction('production API against a real PostgreSQL test database', () 
           coalesce(sum(case when direction='credit' then amount else -amount end),0)::text as available
          from deposit_ledger_entries where user_id=$1`,[userId]
       );
-      expect(counts.rows[0]).toMatchObject({debits:'1',available:'0'});
+      expect(counts.rows[0]?.debits).toBe('1');
+      expect(Number(counts.rows[0]?.available)).toBe(0);
 
       const elitePurchase=await createPending(elite!.id);
       const insufficient=await request(`/api/packages/purchases/${elitePurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
