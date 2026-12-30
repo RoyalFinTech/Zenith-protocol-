@@ -1250,7 +1250,15 @@ describeProduction('production API against a real PostgreSQL test database', () 
         expect.objectContaining({type:'adjustment',reference:`package:${purchaseId}:payment`})
       ]));
       const finalBalance = await request('/api/packages/deposits/balance', {headers:authorization});
-      expect((await finalBalance.json()).principalBalance).toBe('0.00000000');
+      const finalPrincipal = await finalBalance.json();
+      expect(finalPrincipal).toMatchObject({
+        principalBalance:'0.00000000',totalDeposited:'30.00000000',totalActivated:'30.00000000',
+        simulated:true
+      });
+      expect(finalPrincipal.depositHistory).toHaveLength(1);
+      expect(finalPrincipal.depositHistory[0]).toMatchObject({amount:'30.00000000',status:'confirmed',ledger_status:'confirmed'});
+      expect(finalPrincipal.activationHistory).toHaveLength(1);
+      expect(finalPrincipal.activationHistory[0]).toMatchObject({amount:'30.00000000',activation_status:'confirmed',package_code:'2x6-starter'});
       const noRealPayment = await request(`/api/packages/purchases/${purchaseId}/submit`, {
         method:'POST', headers:authorization, body:JSON.stringify({txHash:`0x${'a'.repeat(64)}`})
       });
