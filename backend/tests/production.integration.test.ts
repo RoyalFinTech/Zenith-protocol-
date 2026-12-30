@@ -733,12 +733,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminId = admin.rows[0]!.id;
     try {
       const withdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,1.25,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,1.25,0,1.25,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       const reservedWithdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,0.75,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,0.75,0,0.75,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       await database.pool.query(`
         insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
