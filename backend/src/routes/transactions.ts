@@ -5,6 +5,7 @@ import { HttpError, parseLimit } from '../utils/http.js';
 import { env } from '../config.js';
 import { createUserNotification, sendUserPushNotification } from '../services/notifications.js';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
+import { calculateWithdrawalAmounts } from '../utils/financial.js';
 
 const router=Router();
 router.use(requireAuth);
@@ -58,12 +59,12 @@ router.post('/withdrawals',async(req,res,next)=>{
       return;
     }
     await client.query(`update app_users set pin_failed_attempts=0,pin_locked_until=null where id=$1`,[req.auth!.userId]);
-    const r=await client.query(`insert into withdrawal_requests(user_id,amount,asset,destination_address,status) values($1,$2,$3,$4,'pending') returning id,amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amount,asset,address]);
+    const r=await client.query(`insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status) values($1,$2,$3,$4,$5,$6,'pending') returning id,amount,service_fee,payout_amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,withdrawalAmounts.gross,withdrawalAmounts.serviceFee,withdrawalAmounts.payoutAmount,asset,address]);
     await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address})]);
-    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset})]);
-    const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`);
+    await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({grossAmount:withdrawalAmounts.gross,serviceFee:withdrawalAmounts.serviceFee,payoutAmount:withdrawalAmounts.payoutAmount,asset})]);
+    const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`Your ${withdrawalAmounts.gross} USDT withdrawal was submitted. Service fee: ${withdrawalAmounts.serviceFee} USDT; payout: ${withdrawalAmounts.payoutAmount} USDT.`);
     await client.query('commit');
-    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
+    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${withdrawalAmounts.gross} USDT withdrawal was submitted. Service fee: ${withdrawalAmounts.serviceFee} USDT; payout: ${withdrawalAmounts.payoutAmount} USDT.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
     res.status(201).json({withdrawal:r.rows[0]});
   }catch(e){await client.query('rollback').catch(()=>{});next(e);}
   finally{client.release();}
