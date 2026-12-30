@@ -4,7 +4,8 @@ import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession
 import {requireAdminPortal,hasAdminPermission} from '../middleware/admin-auth.js';
 import {pool,query} from '../db.js';
 import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
-import { createPublicClient, http } from 'viem';
+import { createPublicClient, erc20Abi, formatUnits, getAddress, http } from 'viem';
+import { bsc } from 'viem/chains';
 import { env } from '../config.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 import { sendUserPushNotification } from '../services/notifications.js';
@@ -219,6 +220,65 @@ router.get('/purchases',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
  const r=await query(`select pp.id,pp.created_at,pp.confirmed_at,pp.amount,pp.asset,pp.status,pp.payment_tx_hash,pp.direct_amount,pp.matrix_amount,pp.admin_amount,pp.unallocated_matrix_amount,u.username,u.email,pg.code as program_code,pg.name as program_name,p.tier,p.name as package_name from package_purchases pp join app_users u on u.id=pp.user_id join program_packages p on p.id=pp.package_id join programs pg on pg.id=p.program_id order by pp.created_at desc limit $1`,[limit]);
  res.json({purchases:r.rows});
+}catch(e){next(e)}});
+
+
+router.get('/treasury',async(req,res,next)=>{try{
+  if(!hasAdminPermission(req.admin!.role,'revenue.read')||!hasAdminPermission(req.admin!.role,'withdrawals.read'))throw new HttpError(403,'Treasury access requires revenue and withdrawal permissions');
+  const [liabilities,ledger,duplicates,recent]=await Promise.all([
+    query(`select
+      coalesce(sum(payout_amount) filter(where status in ('pending','approved','processing')),0)::text pending_liabilities,
+      coalesce(sum(payout_amount) filter(where status in ('approved','processing','completed')),0)::text approved_or_completed_payouts,
+      coalesce(sum(payout_amount) filter(where status='completed'),0)::text completed_payouts,
+      count(*) filter(where status='failed')::int failed_payout_count,
+      count(*) filter(where status='rejected')::int rejected_payout_count
+      from withdrawal_requests`),
+    query(`select
+      coalesce(sum(amount) filter(where kind='service_fee' and asset='USDT'),0)::text service_fees_collected,
+      coalesce(sum(amount) filter(where kind='network_gas' and asset='BNB'),0)::text network_gas_costs_bnb
+      from platform_withdrawal_ledger`),
+    query(`select count(*)::int duplicate_payout_hash_groups from (
+      select lower(tx_hash) from withdrawal_requests where tx_hash is not null
+      group by lower(tx_hash) having count(*)>1
+    ) duplicates`),
+    query(`select wr.id,wr.created_at,u.username,wr.amount::text gross_amount,
+      wr.service_fee::text service_fee,wr.payout_amount::text net_payout,
+      wr.destination_address,wr.status,wr.tx_hash
+      from withdrawal_requests wr join app_users u on u.id=wr.user_id
+      order by wr.created_at desc limit 25`)
+  ]);
+  const treasuryAddress=env.paymentReceiverAddress?getAddress(env.paymentReceiverAddress):null;
+  let chain={status:'not_configured',chainId:env.chainId,usdtBalance:null,bnbBalance:null,tokenAddress:env.usdtContractAddress||null,tokenSymbol:env.primaryAsset};
+  let rpcError:string|null=null;
+  if(treasuryAddress&&env.usdtContractAddress){
+    try{
+      const publicClient=createPublicClient({chain:bsc,transport:http(env.bscRpcUrl)});
+      const [observedChainId,nativeBalance,decimals,symbol,tokenBalance]=await Promise.all([
+        publicClient.getChainId(),
+        publicClient.getBalance({address:treasuryAddress}),
+        publicClient.readContract({address:getAddress(env.usdtContractAddress),abi:erc20Abi,functionName:'decimals'}),
+        publicClient.readContract({address:getAddress(env.usdtContractAddress),abi:erc20Abi,functionName:'symbol'}),
+        publicClient.readContract({address:getAddress(env.usdtContractAddress),abi:erc20Abi,functionName:'balanceOf',args:[treasuryAddress]})
+      ]);
+      chain={status:observedChainId===env.chainId?'available':'chain_mismatch',chainId:observedChainId,
+        usdtBalance:formatUnits(tokenBalance,decimals),bnbBalance:formatUnits(nativeBalance,18),
+        tokenAddress:getAddress(env.usdtContractAddress),tokenSymbol:symbol};
+    }catch(error){chain={...chain,status:'unavailable'};rpcError=error instanceof Error?error.message:'Unable to read treasury wallet balances';}
+  }
+  res.json({
+    treasuryAddress,payoutWalletAddress:treasuryAddress,
+    signerConfigured:false,walletConfirmationRequired:true,sendEnabled:false,
+    chain, rpcError,
+    pendingLiabilitiesUsdt:liabilities.rows[0]?.pending_liabilities??'0',
+    approvedOrCompletedPayoutsUsdt:liabilities.rows[0]?.approved_or_completed_payouts??'0',
+    completedPayoutsUsdt:liabilities.rows[0]?.completed_payouts??'0',
+    failedPayoutCount:liabilities.rows[0]?.failed_payout_count??0,
+    rejectedPayoutCount:liabilities.rows[0]?.rejected_payout_count??0,
+    duplicatePayoutHashGroups:duplicates.rows[0]?.duplicate_payout_hash_groups??0,
+    serviceFeesCollectedUsdt:ledger.rows[0]?.service_fees_collected??'0',
+    networkGasCostsBnb:ledger.rows[0]?.network_gas_costs_bnb??'0',
+    recentWithdrawals:recent.rows
+  });
 }catch(e){next(e)}});
 
 router.get('/revenue',async(req,res,next)=>{try{
