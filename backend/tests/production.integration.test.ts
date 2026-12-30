@@ -1197,12 +1197,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(purchaseColumns.rows).toHaveLength(2);
     expect(purchaseColumns.rows.find(row => row.column_name === 'funding_source')?.column_default).toContain('wallet_direct');
 
-    const trigger = await database.pool.query<{trigger_name:string}>(
-      `select trigger_name from information_schema.triggers
+    const trigger = await database.pool.query<{trigger_name:string;event_manipulation:string}>(
+      `select trigger_name,event_manipulation from information_schema.triggers
        where event_object_schema='public' and event_object_table='deposit_ledger_entries'
          and trigger_name='deposit_ledger_entries_immutable'`
     );
-    expect(trigger.rows).toHaveLength(1);
+    expect(trigger.rows).toHaveLength(2);
+    expect(new Set(trigger.rows.map(row => row.event_manipulation))).toEqual(new Set(['UPDATE','DELETE']));
   });
 
 });
