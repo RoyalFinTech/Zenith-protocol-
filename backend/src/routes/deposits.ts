@@ -116,6 +116,9 @@ router.post('/intents/:intentId/confirm',async(req,res,next)=>{
     if(!fresh)throw new HttpError(404,'Deposit intent not found');
     if(fresh.status==='confirmed'){await client.query('commit');if(fresh.tx_hash?.toLowerCase()===hash.toLowerCase())return res.json({status:'confirmed',depositId:id});throw new HttpError(409,'Deposit was confirmed with another transaction');}
     if(fresh.status!=='pending'||fresh.tx_hash?.toLowerCase()!==hash.toLowerCase())throw new HttpError(409,'Deposit intent changed while confirmation was running');
+    // Serialize all balance mutations for this member. Package activation debits must
+    // acquire the same app_users row lock before reading and changing the ledger balance.
+    await client.query('select id from app_users where id=$1 for update',[req.auth!.userId]);
     await client.query(`update deposit_intents set status='confirmed',transfer_log_index=$2,block_number=$3,confirmations=$4,verified_at=now(),updated_at=now() where id=$1`,
       [id,matched.logIndex,receipt.blockNumber.toString(),confirmations]);
     await client.query(`insert into deposit_ledger_entries(user_id,deposit_intent_id,entry_type,direction,amount,asset,reference,metadata)
