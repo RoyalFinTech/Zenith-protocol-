@@ -43,6 +43,11 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
     )).rows[0];
     if(['rejected','failed'].includes(nextStatus)){
       await client.query(
+        `update withdrawal_payout_intents set status=$1,failure_reason=$2,updated_at=now()
+         where withdrawal_request_id=$3 and status in ('prepared','submitted')`,
+        [nextStatus==='rejected'?'cancelled':'failed',reason,withdrawalId]
+      );
+      await client.query(
         "update ledger_transactions set status=$1,description=$2 where reference=$3 and type='withdrawal' and status='pending'",
         [nextStatus==='rejected'?'cancelled':'failed',
          nextStatus==='rejected'?'Withdrawal reservation released after rejection':'Withdrawal reservation released after payout failure',
@@ -132,6 +137,16 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
     if(row.status==='completed') throw new HttpError(409,'Withdrawal is already completed');
     if(row.status!=='processing') throw new HttpError(409,'Only processing withdrawals can be completed');
     if(row.asset!==env.primaryAsset) throw new HttpError(409,'Withdrawal asset is not supported for on-chain verification');
+    const payoutIntent=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;amount_raw:string;token_decimals:number}>(
+      `select id,status,tx_hash,sender_address,recipient_address,token_address,amount_raw::text,token_decimals
+       from withdrawal_payout_intents where withdrawal_request_id=$1 for update`,[withdrawalId])).rows[0];
+    if(!payoutIntent||payoutIntent.status!=='submitted'||payoutIntent.tx_hash?.toLowerCase()!==normalizedTxHash.toLowerCase())
+      throw new HttpError(409,'Submit the matching wallet-broadcast transaction hash before verifying this payout');
+    if(payoutIntent.sender_address.toLowerCase()!==payoutSender.toLowerCase()||
+       payoutIntent.recipient_address.toLowerCase()!==row.destination_address.toLowerCase()||
+       payoutIntent.token_address.toLowerCase()!==token.toLowerCase()||
+       BigInt(payoutIntent.amount_raw)!==parseUnits(String(row.payout_amount),payoutIntent.token_decimals))
+      throw new HttpError(409,'Saved payout intent no longer matches the approved withdrawal');
     const tx=await publicClient.getTransaction({hash:normalizedTxHash}).catch(()=>null);
     if(!tx) throw new HttpError(400,'Payout transaction was not found on BNB Smart Chain');
     if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId) throw new HttpError(400,'Payout transaction is on the wrong network');
@@ -158,7 +173,15 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
       [`withdrawal:${withdrawalId}`,txHash,'Withdrawal payout confirmed on-chain',JSON.stringify({txHash,confirmations,payoutSender})]
     );
     if(reservation.rowCount!==1) throw new HttpError(409,'Withdrawal reservation ledger entry is missing or already finalized');
-    const gasCostBnb = formatEther(receipt.gasUsed * receipt.effectiveGasPrice);
+    const actualGasCostWei=receipt.gasUsed*receipt.effectiveGasPrice;
+    const gasCostBnb = formatEther(actualGasCostWei);
+    const payoutIntentUpdated=await client.query(
+      `update withdrawal_payout_intents set status='verified',gas_used=$2,effective_gas_price_wei=$3,
+        actual_gas_cost_wei=$4,updated_at=now()
+       where id=$1 and status='submitted' and tx_hash=$5 returning id`,
+      [payoutIntent.id,receipt.gasUsed.toString(),receipt.effectiveGasPrice.toString(),actualGasCostWei.toString(),normalizedTxHash]
+    );
+    if(payoutIntentUpdated.rowCount!==1)throw new HttpError(409,'Payout intent was already finalized or changed');
     if (parseUnits(String(row.service_fee), tokenDecimals) > 0n) {
       await client.query(
         `insert into platform_withdrawal_ledger(withdrawal_request_id,kind,amount,asset,tx_hash,metadata)
