@@ -22,6 +22,16 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
     if(!canTransitionWithdrawal(current.status,nextStatus)){
       throw new HttpError(409,`Invalid withdrawal transition ${current.status} -> ${nextStatus}`);
     }
+    if(nextStatus==='failed' && current.status==='processing'){
+      const submittedPayout=await client.query(
+        `select id from withdrawal_payout_intents
+         where withdrawal_request_id=$1 and status='submitted' limit 1`,
+        [withdrawalId]
+      );
+      if(submittedPayout.rowCount){
+        throw new HttpError(409,'A payout transaction has already been broadcast. Verify its on-chain receipt first; do not release the member reservation while it may still succeed.');
+      }
+    }
     if(['rejected','failed'].includes(nextStatus) && !reason){
       throw new HttpError(400,'A rejection/failure reason is required');
     }
