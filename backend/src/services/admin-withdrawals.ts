@@ -109,7 +109,7 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
     String(decoded.args[0]).toLowerCase()!==row.destination_address.toLowerCase()||
     decoded.args[1]!==BigInt(intent.amount_raw))
     throw new HttpError(400,'Payout transaction does not match the approved recipient and exact net amount');
-  let saved;
+  let saved: {rowCount:number|null};
   try{
     saved=await pool.query(
       `update withdrawal_payout_intents set status='submitted',tx_hash=$2,submitted_by_admin_id=$3,updated_at=now()
