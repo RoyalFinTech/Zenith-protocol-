@@ -1,4 +1,5 @@
 import {Router} from 'express';
+import type {PoolClient} from 'pg';
 import {HttpError,parseLimit,getBearer} from '../utils/http.js';
 import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession} from '../services/admin-auth.js';
 import {requireAdminPortal,hasAdminPermission} from '../middleware/admin-auth.js';
@@ -307,7 +308,7 @@ router.post('/withdrawals/:withdrawalId/complete',async(req,res,next)=>{try{
   res.json(result);
 }catch(e){next(e)}});
 
-router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{let client: Awaited<ReturnType<typeof pool.connect>> | undefined;try{
+router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{let client: PoolClient | undefined;try{
   if(!['super_admin','finance'].includes(req.admin!.role))throw new HttpError(403,'Only an authorized finance administrator can prepare treasury payouts');
   const withdrawalId=String(req.params.withdrawalId);
   if(!/^[0-9a-f-]{36}$/i.test(withdrawalId))throw new HttpError(400,'Invalid withdrawal request ID');
