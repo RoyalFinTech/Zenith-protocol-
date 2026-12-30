@@ -73,7 +73,7 @@ router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
   const {decimals}=await tokenInfo();
   if(decoded.functionName!=='transfer'||!decoded.args||String(decoded.args[0]).toLowerCase()!==intent.receiver_address.toLowerCase()||decoded.args[1]!==parseUnits(intent.amount,decimals))throw new HttpError(400,'Transaction does not match the exact deposit amount and receiver');
   const updated=await query(`update deposit_intents set tx_hash=$3,updated_at=now()
-    where id=$1 and user_id=$2 and status='pending' and tx_hash is null and expires_at>now()
+    where id=$1 and user_id=$2 and status='pending' and tx_hash is null
     returning id,status,tx_hash,amount,expires_at`,[id,req.auth!.userId,hash]);
   if(!updated.rowCount)throw new HttpError(409,'Deposit intent expired or was updated; refresh your deposit history');
   await query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
