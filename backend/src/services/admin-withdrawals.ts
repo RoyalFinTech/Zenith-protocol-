@@ -135,6 +135,13 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
     if(current?.status==='submitted'&&current.tx_hash?.toLowerCase()===normalized.toLowerCase())return {status:'submitted',txHash:current.tx_hash};
     throw new HttpError(409,'Payout intent changed while saving the transaction hash');
   }
+  await pool.query(
+    `insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+     values($1,'withdrawal.payout_submitted',$2::jsonb)`,
+    [actorAdminId,JSON.stringify({withdrawal_id:withdrawalId,payout_intent_id:intent.id,
+      tx_hash:normalized,sender_address:sender,recipient_address:row.destination_address,
+      net_amount:row.payout_amount})]
+  );
   return {status:'submitted',txHash:normalized};
 }
 
