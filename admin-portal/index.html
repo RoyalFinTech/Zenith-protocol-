@@ -71,7 +71,7 @@ async function sendWithdrawalPayout(withdrawalId){
     if(!tx?.to||!tx?.data)throw new Error("Prepared payout does not contain a valid wallet transaction.");
     const confirmation="Send "+prepared.netPayout+" USDT to "+prepared.intent.recipient_address+"?\n\nGross withdrawal: "+prepared.grossAmount+" USDT\nPlatform service fee: "+prepared.serviceFee+" USDT\nMember net payout: "+prepared.netPayout+" USDT\nEstimated network gas: "+prepared.expectedGasCostBnb+" BNB\n\nThe connected treasury wallet will request your approval on BNB Smart Chain.";
     if(!confirm(confirmation))return;
-    hash=String(await wallet.provider.request({method:"eth_sendTransaction",params:[{from:wallet.address,to:tx.to,data:tx.data,value:tx.value||"0x0",...(tx.gas?{gas:tx.gas}:{})}]}));
+    hash=String(await wallet.provider.request({method:"eth_sendTransaction",params:[{from:wallet.address,to:tx.to,data:tx.data,value:tx.value||"0x0",...(tx.nonce?{nonce:tx.nonce}:{}),...(tx.gas?{gas:tx.gas}:{})}]}));
     if(!/^0x[0-9a-fA-F]{64}$/.test(hash))throw new Error("The wallet did not return a valid transaction hash.");
     localStorage.setItem(storageKey,hash);
   }
