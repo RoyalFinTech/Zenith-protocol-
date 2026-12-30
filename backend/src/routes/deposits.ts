@@ -41,7 +41,7 @@ router.get('/ledger',async(req,res,next)=>{try{
   const r=await query(`select dle.id,dle.created_at as occurred_at,dle.entry_type as type,
       coalesce(p.code,'') as program_code,
       case when dle.direction='debit' then -dle.amount else dle.amount end as amount,
-      dle.asset,'completed'::text as status,dle.reference,null::text as tx_hash,
+      dle.asset,'completed'::text as status,dle.reference,dle.metadata->>'txHash' as tx_hash,
       case dle.entry_type
         when 'verified_deposit' then 'USDT deposit verified on BNB Smart Chain'
         when 'package_activation' then 'Deposited USDT used for package activation'
