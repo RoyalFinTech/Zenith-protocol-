@@ -78,8 +78,8 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
   const client=await pool.connect();
   try{
     await client.query('begin');
-    const row=(await client.query<{id:string;user_id:string;amount:string;asset:string;destination_address:string;status:string}>(
-      'select id,user_id,amount,asset,destination_address,status from withdrawal_requests where id=$1 for update',[withdrawalId]
+    const row=(await client.query<{id:string;user_id:string;amount:string;payout_amount:string;asset:string;destination_address:string;status:string}>(
+      'select id,user_id,amount,payout_amount,asset,destination_address,status from withdrawal_requests where id=$1 for update',[withdrawalId]
     )).rows[0];
     if(!row) throw new HttpError(404,'Withdrawal not found');
     if(row.status==='completed') throw new HttpError(409,'Withdrawal is already completed');
@@ -100,9 +100,9 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
       log.address.toLowerCase()===token.toLowerCase() &&
       String(log.args.from).toLowerCase()===payoutSender.toLowerCase() &&
       String(log.args.to).toLowerCase()===String(row.destination_address).toLowerCase() &&
-      log.args.value===parseUnits(String(row.amount),tokenDecimals)
+      log.args.value===parseUnits(String(row.payout_amount),tokenDecimals)
     );
-    if(!matched) throw new HttpError(400,'No exact USDT payout to the withdrawal destination was found in this transaction');
+    if(!matched) throw new HttpError(400,'No exact USDT payout of the recorded net amount to the withdrawal destination was found in this transaction');
     const reservation=await client.query(
       `update ledger_transactions
        set status='completed',tx_hash=$2,description=$3,metadata=metadata||$4::jsonb
