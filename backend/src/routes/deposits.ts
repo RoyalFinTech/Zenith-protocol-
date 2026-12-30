@@ -91,7 +91,7 @@ router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
   const {decimals}=await tokenInfo();
   if(decoded.functionName!=='transfer'||!decoded.args||String(decoded.args[0]).toLowerCase()!==intent.receiver_address.toLowerCase()||decoded.args[1]!==parseUnits(intent.amount,decimals))throw new HttpError(400,'Transaction does not match the exact deposit amount and receiver');
   const client=await pool.connect();
-  let updated;
+  let updated: {rows:Array<{id:string;status:string;tx_hash:string;amount:string;expires_at:Date|string}>;rowCount:number|null};
   try{
     await client.query('begin');
     const claim=await client.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)

@@ -370,7 +370,7 @@ router.post('/purchases/:purchaseId/submit', async (req,res,next)=>{try{
     throw new HttpError(400,'Transaction does not match the exact USDT amount and configured payment receiver');
   }
   const client=await pool.connect();
-  let saved;
+  let saved: {rows:Array<{id:string;payment_tx_hash:string}>;rowCount:number|null};
   try{
     await client.query('begin');
     const current=(await client.query<{status:string;payment_tx_hash:string|null}>(`select status,payment_tx_hash
