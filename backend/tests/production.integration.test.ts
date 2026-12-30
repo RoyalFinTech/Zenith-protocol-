@@ -1184,17 +1184,43 @@ describeProduction('production API against a real PostgreSQL test database', () 
       );
       expect(creditCount.rows[0]?.count).toBe(1);
 
-      const activation = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
-        method:'POST', headers:authorization, body:'{}'
-      });
-      expect(activation.status).toBe(200);
-      expect((await activation.json()).status).toBe('confirmed');
+      await database.pool.query(`
+        create or replace function public.ci_fail_demo_activation_audit() returns trigger
+        language plpgsql as $
+        begin
+          if new.actor_user_id = '${userId}'::uuid and new.action = 'package_purchase_confirmed' then
+            raise exception 'CI injected activation failure';
+          end if;
+          return new;
+        end;
+        $`);
+      await database.pool.query(`
+        create trigger ci_fail_demo_activation_audit
+        before insert on public.audit_logs
+        for each row execute function public.ci_fail_demo_activation_audit()
+      `);
+      try {
+        const failedActivation = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
+          method:'POST', headers:authorization, body:'{}'
+        });
+        expect(failedActivation.status).toBe(500);
+        const rolledBackBalance = await request('/api/packages/deposits/balance', {headers:authorization});
+        expect((await rolledBackBalance.json()).principalBalance).toBe('30.00000000');
+        const pendingPurchase = await database.pool.query<{status:string}>(
+          `select status from package_purchases where id=$1`, [purchaseId]
+        );
+        expect(pendingPurchase.rows[0]?.status).toBe('pending');
+      } finally {
+        await database.pool.query('drop trigger if exists ci_fail_demo_activation_audit on public.audit_logs');
+        await database.pool.query('drop function if exists public.ci_fail_demo_activation_audit()');
+      }
 
-      const repeatedActivation = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
-        method:'POST', headers:authorization, body:'{}'
-      });
-      expect(repeatedActivation.status).toBe(200);
-      expect((await repeatedActivation.json()).status).toBe('confirmed');
+      const activationResponses = await Promise.all([
+        request(`/api/packages/purchases/${purchaseId}/confirm`, {method:'POST',headers:authorization,body:'{}'}),
+        request(`/api/packages/purchases/${purchaseId}/confirm`, {method:'POST',headers:authorization,body:'{}'})
+      ]);
+      expect(activationResponses.map(response=>response.status)).toEqual([200,200]);
+      for (const response of activationResponses) expect((await response.json()).status).toBe('confirmed');
       const debitCount = await database.pool.query<{count:number}>(
         `select count(*)::int as count from demo_deposit_ledger_entries where package_purchase_id=$1 and entry_type='activation_debit'`,
         [purchaseId]
