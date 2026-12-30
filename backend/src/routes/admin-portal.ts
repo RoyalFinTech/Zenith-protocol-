@@ -334,7 +334,8 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
      order by created_at desc limit 1 for update`,[withdrawalId])).rows[0];
   if(existing){
     await client.query('commit');
-    return res.json({intent:existing,transaction:existing.status==='prepared'?{from:existing.sender_address,to:existing.token_address,data:existing.calldata,value:'0x0',chainId:56}:null,
+    return res.json({intent:existing,grossAmount:withdrawal.amount,serviceFee:withdrawal.service_fee,netPayout:withdrawal.payout_amount,
+      transaction:existing.status==='prepared'?{from:existing.sender_address,to:existing.token_address,data:existing.calldata,value:'0x0',chainId:56}:null,
       expectedGasCostBnb:formatUnits(BigInt(existing.gas_estimate)*BigInt(existing.gas_price_wei)*120n/100n,18)});
   }
   if(withdrawal.status==='approved')await client.query(`update withdrawal_requests set status='processing',updated_at=now() where id=$1`,[withdrawalId]);
@@ -375,7 +376,8 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
     [withdrawalId,req.admin!.id,treasury,recipient,token,decimals,withdrawal.payout_amount,amountRaw.toString(),calldata,gasEstimate.toString(),gasPrice.toString()])).rows[0];
   if(!intent)throw new HttpError(500,'Unable to create the payout authorization intent');
   await client.query('commit');
-  res.status(201).json({intent,transaction:{from:treasury,to:token,data:calldata,value:'0x0',chainId:56,
+  res.status(201).json({intent,grossAmount:withdrawal.amount,serviceFee:withdrawal.service_fee,netPayout:withdrawal.payout_amount,
+    transaction:{from:treasury,to:token,data:calldata,value:'0x0',chainId:56,
     gas:'0x'+(gasEstimate*120n/100n).toString(16)},expectedGasCostBnb:formatUnits(gasReserve,18)});
 }catch(e){if(client)await client.query('rollback').catch(()=>{});next(e)}finally{client?.release()}});
 
