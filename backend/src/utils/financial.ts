@@ -7,7 +7,7 @@ export function comparePackageTiers(current: string, next: string): number {
 }
 
 export function calculateWithdrawalAmounts(grossAmount: string): { gross: string; serviceFee: string; payoutAmount: string } {
-  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(grossAmount)) {
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(grossAmount)) {
     throw new Error('Withdrawal amount must be a positive decimal with up to 8 places');
   }
   const [whole = '0', fraction = ''] = grossAmount.split('.');
