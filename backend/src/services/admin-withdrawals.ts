@@ -2,7 +2,7 @@ import { pool } from '../db.js';
 import { HttpError } from '../utils/http.js';
 import { env } from '../config.js';
 import { canTransitionWithdrawal, isUniqueConstraintViolation } from '../utils/financial.js';
-import { createPublicClient, erc20Abi, formatEther, getAddress, http, parseEventLogs, parseUnits } from 'viem';
+import { createPublicClient, decodeFunctionData, erc20Abi, formatEther, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { createUserNotification, sendUserPushNotification } from './notifications.js';
 
@@ -66,6 +66,53 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
     return updated;
   }catch(e){ await client.query('rollback').catch(()=>{}); throw e; }
   finally{ client.release(); }
+}
+
+
+export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdminId:string, txHash:string){
+  if(!/^0x[a-fA-F0-9]{64}$/.test(txHash))throw new HttpError(400,'Valid payout transaction hash required');
+  const normalized=txHash as `0x${string}`;
+  if(!env.payoutSenderAddress)throw new HttpError(503,'Payout sender is not configured');
+  const sender=getAddress(env.payoutSenderAddress),token=getAddress(env.usdtContractAddress);
+  const row=(await pool.query<{status:string;destination_address:string;payout_amount:string;asset:string}>(
+    `select status,destination_address,payout_amount::text,asset from withdrawal_requests where id=$1`,[withdrawalId])).rows[0];
+  if(!row)throw new HttpError(404,'Withdrawal not found');
+  if(row.status!=='processing')throw new HttpError(409,'Only processing withdrawals can submit a payout transaction');
+  if(row.asset!==env.primaryAsset)throw new HttpError(409,'Withdrawal asset is not supported');
+  const intent=(await pool.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;amount_raw:string;token_decimals:number}>(
+    `select id,status,tx_hash,sender_address,recipient_address,token_address,amount_raw::text,token_decimals
+      from withdrawal_payout_intents where withdrawal_request_id=$1 and status in ('prepared','submitted')`,[withdrawalId])).rows[0];
+  if(!intent)throw new HttpError(409,'Prepare the treasury payout before submitting its transaction');
+  if(intent.status==='submitted'){
+    if(intent.tx_hash?.toLowerCase()===normalized.toLowerCase())return {status:'submitted',txHash:intent.tx_hash};
+    throw new HttpError(409,'A different payout transaction hash is already saved for this withdrawal');
+  }
+  if(intent.sender_address.toLowerCase()!==sender.toLowerCase()||
+     intent.recipient_address.toLowerCase()!==row.destination_address.toLowerCase()||
+     intent.token_address.toLowerCase()!==token.toLowerCase()||
+     parseUnits(row.payout_amount,intent.token_decimals)!==BigInt(intent.amount_raw))
+    throw new HttpError(409,'The prepared payout intent no longer matches the withdrawal request or treasury configuration');
+  const tx=await publicClient.getTransaction({hash:normalized}).catch(()=>null);
+  if(!tx)throw new HttpError(409,'The wallet transaction is not visible on BNB Smart Chain yet; retry saving this same hash');
+  if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId)throw new HttpError(400,'Payout transaction is on the wrong network');
+  if(!tx.from||tx.from.toLowerCase()!==sender.toLowerCase())throw new HttpError(403,'Payout sender does not match the treasury wallet');
+  if(!tx.to||tx.to.toLowerCase()!==token.toLowerCase())throw new HttpError(400,'Payout transaction does not call the configured USDT contract');
+  let decoded;
+  try{decoded=decodeFunctionData({abi:erc20Abi,data:tx.input});}catch{throw new HttpError(400,'Payout transaction calldata is not a valid USDT transfer');}
+  if(decoded.functionName!=='transfer'||!decoded.args||
+    String(decoded.args[0]).toLowerCase()!==row.destination_address.toLowerCase()||
+    decoded.args[1]!==BigInt(intent.amount_raw))
+    throw new HttpError(400,'Payout transaction does not match the approved recipient and exact net amount');
+  const saved=await pool.query(
+    `update withdrawal_payout_intents set status='submitted',tx_hash=$2,updated_at=now()
+      where id=$1 and status='prepared' and tx_hash is null returning id`,[intent.id,normalized]);
+  if(saved.rowCount!==1){
+    const current=(await pool.query<{status:string;tx_hash:string|null}>(
+      `select status,tx_hash from withdrawal_payout_intents where id=$1`,[intent.id])).rows[0];
+    if(current?.status==='submitted'&&current.tx_hash?.toLowerCase()===normalized.toLowerCase())return {status:'submitted',txHash:current.tx_hash};
+    throw new HttpError(409,'Payout intent changed while saving the transaction hash');
+  }
+  return {status:'submitted',txHash:normalized};
 }
 
 export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:string, txHash:string, actorUserId:string|null=null){
