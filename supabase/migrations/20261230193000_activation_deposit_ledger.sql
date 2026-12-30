@@ -46,6 +46,9 @@ create table if not exists public.deposit_intents (
 create unique index if not exists uq_deposit_intents_chain_transfer
   on public.deposit_intents(chain_id, lower(tx_hash), transfer_log_index)
   where tx_hash is not null;
+create unique index if not exists uq_deposit_intents_chain_tx_hash
+  on public.deposit_intents(chain_id, lower(tx_hash))
+  where tx_hash is not null;
 create index if not exists idx_deposit_intents_user_created
   on public.deposit_intents(user_id, created_at desc);
 
