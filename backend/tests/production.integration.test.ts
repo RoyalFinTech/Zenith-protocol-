@@ -488,7 +488,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const noPinWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress})
+        body:JSON.stringify({amount:'1.5',address:testAddress})
       });
       expect(noPinWithdrawal.status).toBe(428);
       expect(await noPinWithdrawal.json()).toMatchObject({code:'PIN_SETUP_REQUIRED'});
@@ -501,13 +501,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const rejectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'0000'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'0000'})
       });
       expect(rejectedWithdrawal.status).toBe(401);
       const protectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'4826'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'4826'})
       });
       expect(protectedWithdrawal.status).toBe(201);
       const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
@@ -732,12 +732,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminId = admin.rows[0]!.id;
     try {
       const withdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,1.25,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,1.25,1,0.25,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       const reservedWithdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,0.75,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,0.75,0,0.75,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       await database.pool.query(`
         insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
@@ -1047,7 +1047,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(summaryAfterWithdrawal.status).toBe(200);
     expect((await summaryAfterWithdrawal.json()).earnings.pending).toBe('0');
     await database.pool.query(`update matrix_memberships set status='completed' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
-    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '0.5', address: testAccount().address, pin: '4826' }) });
+    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) });
     expect(inactiveWithdrawal.status).toBe(409);
     await database.pool.query(`update matrix_memberships set status='active' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
     const overdraw = await request('/api/transactions/withdrawals', {
@@ -1132,6 +1132,51 @@ describeProduction('production API against a real PostgreSQL test database', () 
        where schemaname='public' and tablename='chain_settlement_evidence'`
     );
     expect(policies.rows[0]?.count).toBe(0);
+  });
+
+  it('creates the separate withdrawal service-fee and network-gas ledger with backend-only access', async () => {
+    const columns = await database.pool.query<{column_name:string}>(`
+      select column_name from information_schema.columns
+      where table_schema='public' and table_name='platform_withdrawal_ledger'
+    `);
+    const names = new Set(columns.rows.map(row=>row.column_name));
+    for (const required of ['withdrawal_request_id','kind','amount','asset','tx_hash','metadata','created_at']) {
+      expect(names.has(required)).toBe(true);
+    }
+    const security = await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+      `select c.relrowsecurity as rls,
+              has_table_privilege('anon','public.platform_withdrawal_ledger','SELECT') as anon_select,
+              has_table_privilege('authenticated','public.platform_withdrawal_ledger','SELECT') as authenticated_select
+       from pg_class c where c.oid='public.platform_withdrawal_ledger'::regclass`
+    );
+    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+    const unique = await database.pool.query<{conname:string}>(
+      `select conname from pg_constraint where conrelid='public.platform_withdrawal_ledger'::regclass and contype='u'`
+    );
+    expect(unique.rows.some(row=>row.conname==='platform_withdrawal_ledger_withdrawal_request_id_kind_key')).toBe(true);
+  });
+
+  it('creates backend-only wallet-confirmed payout intents with duplicate protection', async () => {
+    const columns=await database.pool.query<{column_name:string}>(`
+      select column_name from information_schema.columns
+      where table_schema='public' and table_name='withdrawal_payout_intents'
+    `);
+    const names=new Set(columns.rows.map(row=>row.column_name));
+    for(const required of ['withdrawal_request_id','admin_user_id','submitted_by_admin_id','sender_address','recipient_address','chain_id','nonce','token_address','token_decimals','amount','amount_raw','calldata','gas_estimate','gas_price_wei','status','tx_hash','gas_used','effective_gas_price_wei','actual_gas_cost_wei'])expect(names.has(required)).toBe(true);
+    const security=await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+      `select c.relrowsecurity as rls,
+        has_table_privilege('anon','public.withdrawal_payout_intents','SELECT') as anon_select,
+        has_table_privilege('authenticated','public.withdrawal_payout_intents','SELECT') as authenticated_select
+       from pg_class c where c.oid='public.withdrawal_payout_intents'::regclass`
+    );
+    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+    const indexes=await database.pool.query<{indexname:string}>(`
+      select indexname from pg_indexes where schemaname='public' and tablename='withdrawal_payout_intents'
+    `);
+    const indexNames=new Set(indexes.rows.map(row=>row.indexname));
+    expect(indexNames.has('uq_withdrawal_payout_intents_active_withdrawal')).toBe(true);
+    expect(indexNames.has('uq_withdrawal_payout_intents_active_sender_nonce')).toBe(true);
+    expect(indexNames.has('uq_withdrawal_payout_intents_tx_hash')).toBe(true);
   });
 
 });

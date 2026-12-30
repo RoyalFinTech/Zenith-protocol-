@@ -70,3 +70,20 @@ export function referralCodeForPackage(tier: string, suppliedCode: string | null
   const normalized = String(suppliedCode ?? '').trim().toUpperCase();
   return normalized || null;
 }
+
+/** Split a gross USDT withdrawal into the fixed platform fee and member net payout. */
+export function calculateWithdrawalAmounts(grossAmount: string): { gross: string; serviceFee: string; payoutAmount: string } {
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(grossAmount)) {
+    throw new Error('Withdrawal amount must be a positive decimal with up to 8 places');
+  }
+  const [whole = '0', fraction = ''] = grossAmount.split('.');
+  const grossUnits = BigInt(whole) * 100000000n + BigInt((fraction + '00000000').slice(0, 8));
+  const feeUnits = 100000000n;
+  if (grossUnits <= feeUnits) throw new Error('Withdrawal must be greater than the 1 USDT service fee');
+  const format = (units: bigint) => {
+    const major = units / 100000000n;
+    const minor = String(units % 100000000n).padStart(8, '0');
+    return minor === '00000000' ? String(major) : String(major) + '.' + minor.replace(/0+$/, '');
+  };
+  return { gross: format(grossUnits), serviceFee: '1', payoutAmount: format(grossUnits - feeUnits) };
+}

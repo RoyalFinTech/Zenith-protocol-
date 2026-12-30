@@ -1,10 +1,12 @@
 import {Router} from 'express';
+import type {PoolClient} from 'pg';
 import {HttpError,parseLimit,getBearer} from '../utils/http.js';
 import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession} from '../services/admin-auth.js';
 import {requireAdminPortal,hasAdminPermission} from '../middleware/admin-auth.js';
 import {pool,query} from '../db.js';
-import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
-import { createPublicClient, http } from 'viem';
+import { transitionAdminWithdrawal, completeAdminWithdrawal, submitAdminWithdrawalPayout } from '../services/admin-withdrawals.js';
+import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, parseUnits } from 'viem';
+import { bsc } from 'viem/chains';
 import { env } from '../config.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 import { sendUserPushNotification } from '../services/notifications.js';
@@ -90,7 +92,7 @@ router.get('/overview',async(req,res,next)=>{try{
   const [users,purchases,revenue,liabilities,withdrawals,programs,activity]=await Promise.all([
     canMembers?query(`select count(*)::int as total,count(*) filter(where role='Member')::int as members,count(*) filter(where created_at>=now()-interval '30 days')::int as new_30d from app_users`):Promise.resolve(null),
     query(`select count(*)::int as total,count(*) filter(where status='confirmed')::int as confirmed,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases`),
-    canRevenue?query(`select coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct from platform_revenue_ledger`):Promise.resolve(null),
+    canRevenue?query(`select coalesce((select sum(amount) from platform_revenue_ledger where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,coalesce((select sum(amount) from platform_revenue_ledger where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,coalesce((select sum(amount) from platform_revenue_ledger where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct,coalesce((select sum(amount) from platform_withdrawal_ledger where kind='service_fee'),0)::text as withdrawal_service_fees,coalesce((select sum(amount) from platform_withdrawal_ledger where kind='network_gas'),0)::text as withdrawal_network_gas_bnb`):Promise.resolve(null),
     canRevenue?query(`select coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned,coalesce(sum(amount) filter(where type='withdrawal' and status in ('pending','approved','processing','completed')),0)::text as withdrawals from ledger_transactions`):Promise.resolve(null),
     canWithdrawals?query(`select count(*) filter(where status in ('pending','approved','processing'))::int as pending,count(*) filter(where status='completed')::int as completed,coalesce(sum(amount) filter(where status in ('pending','approved','processing')),0)::text as pending_amount from withdrawal_requests`):Promise.resolve(null),
     canMatrix?query(`select p.code,p.name,p.levels,p.capacity,count(n.id) filter(where n.status='active')::int as active,count(n.id) filter(where n.status='available')::int as available from programs p left join matrix_nodes n on n.program_id=p.id group by p.id order by p.sort_order`):Promise.resolve(null),
@@ -221,9 +223,69 @@ router.get('/purchases',async(req,res,next)=>{try{
  res.json({purchases:r.rows});
 }catch(e){next(e)}});
 
+
+router.get('/treasury',async(req,res,next)=>{try{
+  if(!hasAdminPermission(req.admin!.role,'revenue.read')||!hasAdminPermission(req.admin!.role,'withdrawals.read'))throw new HttpError(403,'Treasury access requires revenue and withdrawal permissions');
+  const [liabilities,ledger,duplicates,recent]=await Promise.all([
+    query(`select
+      coalesce(sum(payout_amount) filter(where status in ('pending','approved','processing')),0)::text pending_liabilities,
+      coalesce(sum(payout_amount) filter(where status in ('approved','processing','completed')),0)::text approved_or_completed_payouts,
+      coalesce(sum(payout_amount) filter(where status='completed'),0)::text completed_payouts,
+      count(*) filter(where status='failed')::int failed_payout_count,
+      count(*) filter(where status='rejected')::int rejected_payout_count
+      from withdrawal_requests`),
+    query(`select
+      coalesce(sum(amount) filter(where kind='service_fee' and asset='USDT'),0)::text service_fees_collected,
+      coalesce(sum(amount) filter(where kind='network_gas' and asset='BNB'),0)::text network_gas_costs_bnb
+      from platform_withdrawal_ledger`),
+    query(`select count(*)::int duplicate_payout_hash_groups from (
+      select lower(tx_hash) from withdrawal_requests where tx_hash is not null
+      group by lower(tx_hash) having count(*)>1
+    ) duplicates`),
+    query(`select wr.id,wr.created_at,u.username,wr.amount::text gross_amount,
+      wr.service_fee::text service_fee,wr.payout_amount::text net_payout,
+      wr.destination_address,wr.status,wr.tx_hash
+      from withdrawal_requests wr join app_users u on u.id=wr.user_id
+      order by wr.created_at desc limit 25`)
+  ]);
+  const treasuryAddress=env.paymentReceiverAddress?getAddress(env.paymentReceiverAddress):null;
+  let chain:{status:string;chainId:number;usdtBalance:string|null;bnbBalance:string|null;tokenAddress:string|null;tokenSymbol:string|null}={status:'not_configured',chainId:env.chainId,usdtBalance:null,bnbBalance:null,tokenAddress:env.usdtContractAddress||null,tokenSymbol:env.primaryAsset};
+  let rpcError:string|null=null;
+  if(treasuryAddress&&env.usdtContractAddress){
+    try{
+      const publicClient=createPublicClient({chain:bsc,transport:http(env.bscRpcUrl)});
+      const [observedChainId,nativeBalance,decimals,symbol,tokenBalance]=await Promise.all([
+        publicClient.getChainId(),
+        publicClient.getBalance({address:treasuryAddress}),
+        publicClient.readContract({address:getAddress(env.usdtContractAddress),abi:erc20Abi,functionName:'decimals'}),
+        publicClient.readContract({address:getAddress(env.usdtContractAddress),abi:erc20Abi,functionName:'symbol'}),
+        publicClient.readContract({address:getAddress(env.usdtContractAddress),abi:erc20Abi,functionName:'balanceOf',args:[treasuryAddress]})
+      ]);
+      chain={status:observedChainId===env.chainId?'available':'chain_mismatch',chainId:observedChainId,
+        usdtBalance:formatUnits(tokenBalance,decimals),bnbBalance:formatUnits(nativeBalance,18),
+        tokenAddress:getAddress(env.usdtContractAddress),tokenSymbol:symbol};
+    }catch(error){chain={...chain,status:'unavailable'};rpcError=error instanceof Error?error.message:'Unable to read treasury wallet balances';}
+  }
+  res.json({
+    treasuryAddress,payoutWalletAddress:treasuryAddress,
+    signerConfigured:false,walletConfirmationRequired:true,sendEnabled:Boolean(env.paymentReceiverAddress&&env.payoutSenderAddress&&Number(env.treasuryMaxPayoutUsdt)>0&&Number(env.treasuryDailyPayoutLimitUsdt)>0&&env.treasuryDailyPayoutCountLimit>0),
+    payoutLimits:{maxPerPayoutUsdt:env.treasuryMaxPayoutUsdt,dailyPayoutLimitUsdt:env.treasuryDailyPayoutLimitUsdt,dailyPayoutCountLimit:env.treasuryDailyPayoutCountLimit},
+    chain, rpcError,
+    pendingLiabilitiesUsdt:liabilities.rows[0]?.pending_liabilities??'0',
+    approvedOrCompletedPayoutsUsdt:liabilities.rows[0]?.approved_or_completed_payouts??'0',
+    completedPayoutsUsdt:liabilities.rows[0]?.completed_payouts??'0',
+    failedPayoutCount:liabilities.rows[0]?.failed_payout_count??0,
+    rejectedPayoutCount:liabilities.rows[0]?.rejected_payout_count??0,
+    duplicatePayoutHashGroups:duplicates.rows[0]?.duplicate_payout_hash_groups??0,
+    serviceFeesCollectedUsdt:ledger.rows[0]?.service_fees_collected??'0',
+    networkGasCostsBnb:ledger.rows[0]?.network_gas_costs_bnb??'0',
+    recentWithdrawals:recent.rows
+  });
+}catch(e){next(e)}});
+
 router.get('/revenue',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select r.id,r.created_at,r.kind,r.amount,r.asset,r.status,r.package_purchase_id,pp.amount as purchase_amount,u.username,p.code as program_code,p.tier as package_tier from platform_revenue_ledger r join package_purchases pp on pp.id=r.package_purchase_id join app_users u on u.id=pp.user_id join program_packages p on p.id=pp.package_id order by r.created_at desc limit $1`,[limit]);
+ const r=await query(`select id,created_at,kind,amount,asset,status,package_purchase_id,purchase_amount,username,program_code,package_tier from (select r.id,r.created_at,r.kind,r.amount,r.asset,r.status,r.package_purchase_id,pp.amount as purchase_amount,u.username,p.code as program_code,p.tier as package_tier from platform_revenue_ledger r join package_purchases pp on pp.id=r.package_purchase_id join app_users u on u.id=pp.user_id join program_packages p on p.id=pp.package_id union all select w.id,w.created_at,w.kind,w.amount,w.asset,'accrued'::text as status,null::uuid as package_purchase_id,null::numeric as purchase_amount,u.username,null::text as program_code,null::text as package_tier from platform_withdrawal_ledger w join withdrawal_requests wr on wr.id=w.withdrawal_request_id join app_users u on u.id=wr.user_id) revenue_rows order by created_at desc limit $1`,[limit]);
  res.json({revenue:r.rows});
 }catch(e){next(e)}});
 
@@ -233,14 +295,118 @@ router.patch('/withdrawals/:withdrawalId/status',async(req,res,next)=>{try{
   const withdrawal=await transitionAdminWithdrawal(String(req.params.withdrawalId),req.admin!.id,status,reason);
   res.json({withdrawal});
 }catch(e){next(e)}});
+
+router.post('/withdrawals/:withdrawalId/submit-payout',async(req,res,next)=>{try{
+  if(!['super_admin','finance'].includes(req.admin!.role))throw new HttpError(403,'Only an authorized finance administrator can submit treasury payouts');
+  const result=await submitAdminWithdrawalPayout(String(req.params.withdrawalId),req.admin!.id,String(req.body?.txHash??''));
+  res.json(result);
+}catch(e){next(e)}});
+
 router.post('/withdrawals/:withdrawalId/complete',async(req,res,next)=>{try{
   const txHash=String(req.body?.txHash??'').trim();
   const result=await completeAdminWithdrawal(String(req.params.withdrawalId),req.admin!.id,txHash);
   res.json(result);
 }catch(e){next(e)}});
+
+router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{let client: PoolClient | undefined;try{
+  if(!['super_admin','finance'].includes(req.admin!.role))throw new HttpError(403,'Only an authorized finance administrator can prepare treasury payouts');
+  const withdrawalId=String(req.params.withdrawalId);
+  if(!/^[0-9a-f-]{36}$/i.test(withdrawalId))throw new HttpError(400,'Invalid withdrawal request ID');
+  if(!env.paymentReceiverAddress||!env.payoutSenderAddress)throw new HttpError(503,'Treasury wallet is not configured');
+  if(env.paymentReceiverAddress.toLowerCase()!==env.payoutSenderAddress.toLowerCase())throw new HttpError(503,'Payout signer must match the selected shared treasury wallet');
+  if(!env.usdtContractAddress)throw new HttpError(503,'USDT contract is not configured');
+  const maxPerPayout=String(env.treasuryMaxPayoutUsdt||'0'),dailyLimit=String(env.treasuryDailyPayoutLimitUsdt||'0');
+  if(!/^\d+(?:\.\d{1,8})?$/.test(maxPerPayout)||Number(maxPerPayout)<=0||
+     !/^\d+(?:\.\d{1,8})?$/.test(dailyLimit)||Number(dailyLimit)<=0||
+     !Number.isInteger(env.treasuryDailyPayoutCountLimit)||env.treasuryDailyPayoutCountLimit<=0)
+    throw new HttpError(503,'Treasury payout limits are not configured; real sending remains disabled');
+  const treasury=getAddress(env.payoutSenderAddress),token=getAddress(env.usdtContractAddress);
+  client=await pool.connect();await client.query('begin');
+  await client.query('select pg_advisory_xact_lock(56,20261230)');
+  const withdrawal=(await client.query<{id:string;amount:string;service_fee:string;payout_amount:string;destination_address:string;status:string;tx_hash:string|null}>(
+    `select id,amount::text,service_fee::text,payout_amount::text,destination_address,status,tx_hash
+     from withdrawal_requests where id=$1 for update`,[withdrawalId])).rows[0];
+  if(!withdrawal)throw new HttpError(404,'Withdrawal request not found');
+  if(withdrawal.status==='completed')throw new HttpError(409,'This withdrawal is already completed');
+  if(withdrawal.tx_hash)throw new HttpError(409,'A transaction hash is already recorded for this withdrawal; verify it instead of preparing another payout');
+  if(!['approved','processing'].includes(withdrawal.status))throw new HttpError(409,'Approve the withdrawal before preparing its payout');
+  const existing=(await client.query<{id:string;status:string;tx_hash:string|null;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string;nonce:string}>(
+    `select id,status,tx_hash,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text,nonce::text
+     from withdrawal_payout_intents where withdrawal_request_id=$1 and status in ('prepared','submitted','verified')
+     order by created_at desc limit 1 for update`,[withdrawalId])).rows[0];
+  if(existing){
+    await client.query('commit');
+    return res.json({intent:existing,grossAmount:withdrawal.amount,serviceFee:withdrawal.service_fee,netPayout:withdrawal.payout_amount,
+      transaction:existing.status==='prepared'?{from:existing.sender_address,to:existing.token_address,data:existing.calldata,value:'0x0',chainId:56,nonce:'0x'+BigInt(existing.nonce).toString(16),gas:'0x'+(BigInt(existing.gas_estimate)*120n/100n).toString(16)}:null,
+      expectedGasCostBnb:formatUnits(BigInt(existing.gas_estimate)*BigInt(existing.gas_price_wei)*120n/100n,18)});
+  }
+  if(withdrawal.status==='approved')await client.query(`update withdrawal_requests set status='processing',updated_at=now() where id=$1`,[withdrawalId]);
+  const publicClient=createPublicClient({chain:bsc,transport:http(env.bscRpcUrl)});
+  const [chainId,decimals,symbol]=await Promise.all([
+    publicClient.getChainId(),
+    publicClient.readContract({address:token,abi:erc20Abi,functionName:'decimals'}),
+    publicClient.readContract({address:token,abi:erc20Abi,functionName:'symbol'})
+  ]);
+  if(chainId!==env.chainId||chainId!==56)throw new HttpError(503,'Configured RPC is not connected to BNB Smart Chain');
+  if(symbol!==env.primaryAsset||decimals<8)throw new HttpError(503,'Configured token contract is not the expected USDT asset');
+  const amountRaw=parseUnits(withdrawal.payout_amount,decimals);
+  const maxRaw=parseUnits(maxPerPayout,decimals),dailyRaw=parseUnits(dailyLimit,decimals);
+  if(amountRaw<=0n||amountRaw>maxRaw)throw new HttpError(409,'Net payout exceeds the configured per-transaction treasury limit');
+  const daily=(await client.query<{amount:string;count:string}>(
+    `select coalesce(sum(payout_amount),0)::text amount,count(*)::text count
+      from withdrawal_requests where status in ('approved','processing','completed')
+      and updated_at>=date_trunc('day',now()) and id<>$1`,[withdrawalId])).rows[0]!;
+  const dailyRawUsed=parseUnits(daily.amount,decimals);
+  if(dailyRawUsed+amountRaw>dailyRaw)throw new HttpError(409,'This payout would exceed the configured daily treasury amount limit');
+  if(Number(daily.count)+1>env.treasuryDailyPayoutCountLimit)throw new HttpError(409,'This payout would exceed the configured daily treasury transaction-count limit');
+  const recipient=getAddress(withdrawal.destination_address);
+  const calldata=encodeFunctionData({abi:erc20Abi,functionName:'transfer',args:[recipient,amountRaw]});
+  const [usdtBalance,bnbBalance,gasPrice,chainNonce]=await Promise.all([
+    publicClient.readContract({address:token,abi:erc20Abi,functionName:'balanceOf',args:[treasury]}),
+    publicClient.getBalance({address:treasury}),
+    publicClient.getGasPrice(),
+    publicClient.getTransactionCount({address:treasury,blockTag:'pending'})
+  ]);
+  // Chain pending nonce excludes application intents that are prepared but not broadcast.
+  // Reserve above every active intent so concurrent payouts cannot receive the same nonce.
+  const reserved=(await client.query<{next_nonce:string}>(
+    `select coalesce(max(nonce)+1,$1::bigint)::text as next_nonce
+       from withdrawal_payout_intents where sender_address=$2
+       and status in ('prepared','submitted')`,
+    [chainNonce,treasury]
+  )).rows[0]?.next_nonce;
+  const nonce=BigInt(reserved??String(chainNonce));
+  if(usdtBalance<amountRaw)throw new HttpError(409,'Treasury USDT balance is insufficient for this net payout');
+  const gasEstimate=await publicClient.estimateGas({account:treasury,to:token,data:calldata,value:0n});
+  const gasReserve=gasEstimate*gasPrice*120n/100n;
+  if(bnbBalance<gasReserve)throw new HttpError(409,'Treasury BNB balance is insufficient for the estimated network gas plus safety margin');
+  const intent=(await client.query<{id:string;status:string;sender_address:string;recipient_address:string;token_address:string;token_decimals:number;amount:string;amount_raw:string;calldata:string;gas_estimate:string;gas_price_wei:string;nonce:string}>(
+    `insert into withdrawal_payout_intents(withdrawal_request_id,admin_user_id,sender_address,recipient_address,chain_id,
+      token_address,token_decimals,amount,amount_raw,calldata,gas_estimate,gas_price_wei,nonce,status)
+     values($1,$2,$3,$4,56,$5,$6,$7,$8,$9,$10,$11,$12,'prepared')
+     returning id,status,sender_address,recipient_address,token_address,token_decimals,amount::text,amount_raw::text,calldata,gas_estimate::text,gas_price_wei::text,nonce::text`,
+    [withdrawalId,req.admin!.id,treasury,recipient,token,decimals,withdrawal.payout_amount,amountRaw.toString(),calldata,gasEstimate.toString(),gasPrice.toString(),nonce])).rows[0];
+  if(!intent)throw new HttpError(500,'Unable to create the payout authorization intent');
+  await client.query(
+    `insert into admin_audit_logs(actor_admin_user_id,action,metadata)
+     values($1,'withdrawal.payout_prepared',$2::jsonb)`,
+    [req.admin!.id,JSON.stringify({withdrawal_id:withdrawalId,payout_intent_id:intent.id,
+      sender_address:treasury,recipient_address:recipient,net_amount:withdrawal.payout_amount,
+      token_address:token,nonce:intent.nonce,chain_id:56})]
+  );
+  await client.query('commit');
+  res.status(201).json({intent,grossAmount:withdrawal.amount,serviceFee:withdrawal.service_fee,netPayout:withdrawal.payout_amount,
+    transaction:{from:treasury,to:token,data:calldata,value:'0x0',chainId:56,
+    nonce:'0x'+nonce.toString(16),gas:'0x'+(gasEstimate*120n/100n).toString(16)},expectedGasCostBnb:formatUnits(gasReserve,18)});
+}catch(e){if(client)await client.query('rollback').catch(()=>{});next(e)}finally{client?.release()}});
+
 router.get('/withdrawals',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email from withdrawal_requests w join app_users u on u.id=w.user_id order by w.created_at desc limit $1`,[limit]);
+ const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.service_fee,w.payout_amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email,
+   pi.status as payout_intent_status,pi.tx_hash as payout_tx_hash
+   from withdrawal_requests w join app_users u on u.id=w.user_id
+   left join lateral (select status,tx_hash from withdrawal_payout_intents where withdrawal_request_id=w.id order by created_at desc limit 1) pi on true
+   order by w.created_at desc limit $1`,[limit]);
  res.json({withdrawals:r.rows});
 }catch(e){next(e)}});
 

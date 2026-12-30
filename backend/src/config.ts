@@ -84,7 +84,10 @@ export const env = {
   bscScanApiKey: process.env.BSC_SCAN_API_KEY?.trim() ?? '',
   usdtContractAddress: process.env.USDT_CONTRACT_ADDRESS ?? '0x55d398326f99059ff775485246999027b3197955',
   paymentReceiverAddress: process.env.PAYMENT_RECEIVER_ADDRESS ?? '',
-  payoutSenderAddress: process.env.PAYOUT_SENDER_ADDRESS ?? '',
+  payoutSenderAddress: process.env.PAYOUT_SENDER_ADDRESS ?? process.env.PAYMENT_RECEIVER_ADDRESS ?? '',
+  treasuryMaxPayoutUsdt: process.env.TREASURY_MAX_PAYOUT_USDT ?? '0',
+  treasuryDailyPayoutLimitUsdt: process.env.TREASURY_DAILY_PAYOUT_LIMIT_USDT ?? '0',
+  treasuryDailyPayoutCountLimit: Number(process.env.TREASURY_DAILY_PAYOUT_COUNT_LIMIT ?? '0'),
   paymentConfirmations,
   sessionTtlMinutes,
   nonceTtlMinutes,
@@ -114,3 +117,9 @@ export const env = {
   mailersendWhatsAppUpdateTemplateId,
   whatsappEnabled: Boolean((process.env.MAILERSEND_API_KEY ?? '') && mailersendWhatsAppFrom && mailersendWhatsAppPinResetTemplateId)
 };
+
+if (env.paymentReceiverAddress && env.payoutSenderAddress &&
+    env.paymentReceiverAddress.toLowerCase() !== env.payoutSenderAddress.toLowerCase()) {
+  throw new Error('PAYOUT_SENDER_ADDRESS must match PAYMENT_RECEIVER_ADDRESS while the shared treasury wallet is in use.');
+}
+
