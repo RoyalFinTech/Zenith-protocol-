@@ -454,3 +454,12 @@ The proposed additive database foundation for Phase 1 is documented in [`docs/PH
 - The user selected the existing PAYMENT_RECEIVER_ADDRESS wallet as both deposit receiver and future payout wallet for now. The future payout flow is wallet-confirmed: an authorized admin reviews the request and fee, initiates a transfer, approves it in the connected wallet, and the backend verifies the resulting BNB Smart Chain transaction. Never put a private key or recovery phrase in chat, frontend code, ordinary logs or an untrusted server setting.
 - Demo must use its own database and simulated deposits/activations/withdrawals only. It must never access production treasury or signing credentials.
 - Implementation status at this update: PR #197 has the withdrawal fee/accounting foundation; PR #198 has deposit intents, on-chain verification and verified-deposit ledger credits. Neither is merged or deployed. Atomic activation spending, dashboard separation, treasury operations, signer workflow, demo port and final operational limits remain future work.
+
+
+## Financial-system implementation checkpoint — 2026-12-30
+
+- Deposit principal is distinct from earnings and is activation-only. Historical direct package payments are not backfilled as reusable deposit balance.
+- PR #198 implements deposit intents, exact BSC USDT transfer verification, global transaction-hash claims across deposit/package payment flows, append-only deposit credits/debits, shared package settlement and atomic deposit-funded activation. Member dashboard and transaction history show principal, activation spend, remaining balance, package payments, earnings and withdrawals separately.
+- PR #198 integration tests verify the activation path, idempotent retry/no double debit, insufficient balance rejection, and balance/history reporting. Code head 761267458b586ac52ce63bfb14d06e4ecc2a82e0 passed backend and frontend CI. Draft only; no live deployment.
+- PR #197 implements the fixed 1 USDT service fee and net payout accounting, with actual BNB gas recorded separately. A read-only admin Treasury view/API has been added to that branch; it reports wallet balances, pending liabilities, completed payouts, service fees and gas, and deliberately disables sending until wallet-confirmed signer safeguards are ready. CI pending for its latest treasury commit.
+- Demo selective port, secure connected-wallet payout, final limits/failure recovery, production/demo DB identity cross-check, hosted migrations and independent deployments remain outstanding.

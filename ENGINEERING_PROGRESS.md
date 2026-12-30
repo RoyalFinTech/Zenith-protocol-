@@ -2020,3 +2020,13 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - CI for code commit 956d7c17cdb0c57456b8a9bd2a84e2f4cf4ee588 passed backend lint/build/unit/integration tests, migration application on the CI PostgreSQL database, and frontend build/UI tests. This is CI-only validation, not a hosted migration.
 - PR #198 remains draft/incomplete. Shared package settlement extraction, atomic activation debit/refund, dashboard/history separation, admin treasury and wallet-confirmed payout, demo simulation-only port, limits/failure handling and live E2E validation remain outstanding.
 - No production/demo Supabase migration or financial records were changed; no Render settings or deployments were changed; no real payout signer/action is enabled.
+
+
+## 2026-12-30 update — deposit activation implementation and verification
+
+- PR #198 branch `feat/deposit-activation-ledger` now includes authenticated arbitrary-amount BNB Smart Chain USDT deposits, exact transfer/receipt/confirmation verification, idempotent ledger credits, member balance/history APIs, and wallet-side recovery of submitted deposits after refresh or app switching.
+- A global `chain_transaction_claims` table claims BSC transaction hashes across both deposit intents and direct package purchases. Claims are inserted atomically with hash submission; migration backfill refuses to proceed if existing hashes overlap between flows.
+- Existing package settlement was extracted into a shared service. Wallet-direct and deposit-balance package activations now share the same referral, matrix, earnings and platform-revenue settlement path. Deposit-funded activation locks the member row, verifies available principal, writes one debit and settles the purchase in one transaction. Repeated requests are idempotent; insufficient balance is rejected.
+- Member dashboard separates deposit principal from earnings; member transaction history includes deposit credits and activation debits and renders withdrawals as debits. The package modal offers deposited-balance activation, while the separate Deposit action accepts an arbitrary amount and requests wallet approval.
+- Integration tests cover historical direct-payment exclusion, global transaction-claim uniqueness, deposit-funded activation, idempotent retry, insufficient-balance rejection, and dashboard/history accounting. PR #198 code head `761267458b586ac52ce63bfb14d06e4ecc2a82e0` passed backend and frontend CI, including migration application and integration tests.
+- PR #198 remains draft. No hosted database migration or financial data was changed; no Render deployment or environment change was made.

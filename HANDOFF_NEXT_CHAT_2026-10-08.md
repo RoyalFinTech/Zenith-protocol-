@@ -602,3 +602,24 @@ Next steps:
 6. Verify Render DATABASE_URL-to-Supabase project mapping, review PRs, then apply migrations and deploy production and demo independently. Confirm deployment SHAs and live member/admin behavior before marking complete.
 
 Do not merge or deploy either draft PR merely because CI passes. Do not enable real payouts or apply hosted migrations before the above gates are complete.
+
+
+## 2026-12-30 handoff — financial upgrade continued
+
+### Deposit / activation branch
+- PR #198: `feat/deposit-activation-ledger`, code head `761267458b586ac52ce63bfb14d06e4ecc2a82e0`. CI passed backend and frontend, including migrations and integration tests.
+- Includes arbitrary-amount member USDT deposit flow through connected wallet; authenticated intent creation; sender/token/receiver/amount/receipt/confirmation/Transfer-log verification; idempotent credit; pending deposit recovery; global single-use BSC transaction claims across package and deposit flows.
+- Shared package settlement service used by direct wallet and deposit-funded activation. Deposit activation serializes on the member row, checks available principal, inserts one debit and settles package/referral/matrix/platform allocations atomically. Retry is idempotent; insufficient funds are rejected.
+- Dashboard and transaction history separate deposited principal, activation spend, remaining balance, package payments, earnings and withdrawals. Member package modal offers deposit-balance activation.
+- Tests cover old direct package payment exclusion, cross-flow transaction-hash uniqueness, deposit-funded activation, idempotent retry, insufficient balance, and dashboard/history reporting.
+
+### Withdrawal / treasury branch
+- PR #197: `feat/withdrawal-fee-accounting`. Fixed 1 USDT fee, gross earnings reservation, net payout and separate BNB gas/service-fee accounting remain in this draft.
+- Added read-only `GET /api/admin-portal/treasury` and Treasury admin tab to display BSC USDT/BNB wallet balances, pending payout liabilities, approved/completed payouts, collected service fees, gas costs, failed/duplicate alerts and recent withdrawals. Treasury API is permission-gated to revenue + withdrawal readers.
+- Latest treasury commit `08cf668212c700e63bc38d461dca0ef02383f082` CI is running. The page is read-only: signer not configured, Send USDT disabled. Connected-wallet-confirmed payout workflow is not yet implemented.
+
+### Safety / next gates
+- No hosted Supabase migrations or financial records changed; no Render settings or deployments changed. Production Render DATABASE_URL project identity still needs verification before any hosted write.
+- Keep production and demo databases isolated. Demo branch is divergent and must receive a selective simulation-only port; it must never see production treasury credentials.
+- Next: complete admin wallet-confirmed payout workflow with recipient/amount limits, USDT/BNB balance checks, idempotency, actual gas capture, receipt verification and audit trail; then selective demo port, independent database checks, migrations and deployments.
+- Do not merge draft PRs or enable live payout until combined review and all safety checks pass.
