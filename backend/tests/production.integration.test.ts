@@ -510,7 +510,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
         body:JSON.stringify({amount:'1.5',address:testAddress,pin:'4826'})
       });
       expect(protectedWithdrawal.status).toBe(201);
-      expect(await protectedWithdrawal.json()).toMatchObject({withdrawal:{amount:'1.5',service_fee:'1',payout_amount:'0.5'},simulated:true});
+      expect(await protectedWithdrawal.json()).toMatchObject({withdrawal:{amount:'1.50000000',service_fee:'1.00000000',payout_amount:'0.50000000'},simulated:false});
       const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
       expect(after.rows[0]?.count).toBe((before.rows[0]?.count ?? 0) + 1);
       const pendingChallenges = await database.pool.query('select id from pin_challenges where user_id=$1 and used_at is null', [userId]);
@@ -1048,7 +1048,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(summaryAfterWithdrawal.status).toBe(200);
     expect((await summaryAfterWithdrawal.json()).earnings.pending).toBe('0');
     await database.pool.query(`update matrix_memberships set status='completed' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
-    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '0.5', address: testAccount().address, pin: '4826' }) });
+    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) });
     expect(inactiveWithdrawal.status).toBe(409);
     await database.pool.query(`update matrix_memberships set status='active' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
     const overdraw = await request('/api/transactions/withdrawals', {
