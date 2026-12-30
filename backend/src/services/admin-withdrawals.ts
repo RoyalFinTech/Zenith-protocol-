@@ -78,6 +78,7 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
   if(!/^0x[a-fA-F0-9]{64}$/.test(txHash))throw new HttpError(400,'Valid payout transaction hash required');
   const normalized=txHash as `0x${string}`;
   if(!env.payoutSenderAddress)throw new HttpError(503,'Payout sender is not configured');
+  if(!env.usdtContractAddress)throw new HttpError(503,'USDT token contract is not configured');
   const sender=getAddress(env.payoutSenderAddress),token=getAddress(env.usdtContractAddress);
   const row=(await pool.query<{status:string;destination_address:string;payout_amount:string;asset:string}>(
     `select status,destination_address,payout_amount::text,asset from withdrawal_requests where id=$1`,[withdrawalId])).rows[0];
@@ -108,9 +109,15 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
     String(decoded.args[0]).toLowerCase()!==row.destination_address.toLowerCase()||
     decoded.args[1]!==BigInt(intent.amount_raw))
     throw new HttpError(400,'Payout transaction does not match the approved recipient and exact net amount');
-  const saved=await pool.query(
-    `update withdrawal_payout_intents set status='submitted',tx_hash=$2,submitted_by_admin_id=$3,updated_at=now()
-      where id=$1 and status='prepared' and tx_hash is null returning id`,[intent.id,normalized,actorAdminId]);
+  let saved;
+  try{
+    saved=await pool.query(
+      `update withdrawal_payout_intents set status='submitted',tx_hash=$2,submitted_by_admin_id=$3,updated_at=now()
+        where id=$1 and status='prepared' and tx_hash is null returning id`,[intent.id,normalized,actorAdminId]);
+  }catch(error){
+    if(isUniqueConstraintViolation(error,'uq_withdrawal_payout_intents_tx_hash'))throw new HttpError(409,'This payout transaction hash has already been used for another withdrawal');
+    throw error;
+  }
   if(saved.rowCount!==1){
     const current=(await pool.query<{status:string;tx_hash:string|null}>(
       `select status,tx_hash from withdrawal_payout_intents where id=$1`,[intent.id])).rows[0];
