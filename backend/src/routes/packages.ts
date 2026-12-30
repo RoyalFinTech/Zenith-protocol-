@@ -491,6 +491,16 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
     }
     if (fresh.status !== 'pending') throw new HttpError(409, 'Purchase is no longer pending');
 
+    // Confirmation is also a public entry point; callers may skip /submit. Claim the
+    // transaction inside this settlement transaction so a hash cannot fund both a
+    // direct package purchase and a deposit intent.
+    await client.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+      values($1,$2,'package_purchase',$3,$4) on conflict do nothing`,[env.chainId,txHash,purchaseId,req.auth!.userId]);
+    const ownedClaim=(await client.query<{id:string}>(`select id from chain_transaction_claims
+      where chain_id=$1 and lower(tx_hash)=lower($2) and claim_type='package_purchase'
+        and claim_id=$3 and user_id=$4`,[env.chainId,txHash,purchaseId,req.auth!.userId])).rows[0];
+    if(!ownedClaim)throw new HttpError(409,'This blockchain transaction has already been claimed by another deposit or package payment');
+
     const settled=await settlePackagePurchase(client,purchase,fresh,req.auth!.userId,{
       kind:'wallet_direct',txHash,blockNumber:receipt.blockNumber,confirmations,receiver,token,decimals,
       logIndex:matched.logIndex,rawAmount:matched.args.value
