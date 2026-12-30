@@ -3,7 +3,7 @@ import {HttpError,parseLimit,getBearer} from '../utils/http.js';
 import {adminLogin,changeAdminCredentials,revokeAdminSession,requireAdminSession} from '../services/admin-auth.js';
 import {requireAdminPortal,hasAdminPermission} from '../middleware/admin-auth.js';
 import {pool,query} from '../db.js';
-import { transitionAdminWithdrawal, completeAdminWithdrawal } from '../services/admin-withdrawals.js';
+import { transitionAdminWithdrawal, completeAdminWithdrawal, submitAdminWithdrawalPayout } from '../services/admin-withdrawals.js';
 import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { env } from '../config.js';
@@ -293,6 +293,13 @@ router.patch('/withdrawals/:withdrawalId/status',async(req,res,next)=>{try{
   const withdrawal=await transitionAdminWithdrawal(String(req.params.withdrawalId),req.admin!.id,status,reason);
   res.json({withdrawal});
 }catch(e){next(e)}});
+
+router.post('/withdrawals/:withdrawalId/submit-payout',async(req,res,next)=>{try{
+  if(!['super_admin','finance'].includes(req.admin!.role))throw new HttpError(403,'Only an authorized finance administrator can submit treasury payouts');
+  const result=await submitAdminWithdrawalPayout(String(req.params.withdrawalId),req.admin!.id,String(req.body?.txHash??''));
+  res.json(result);
+}catch(e){next(e)}});
+
 router.post('/withdrawals/:withdrawalId/complete',async(req,res,next)=>{try{
   const txHash=String(req.body?.txHash??'').trim();
   const result=await completeAdminWithdrawal(String(req.params.withdrawalId),req.admin!.id,txHash);
@@ -372,7 +379,11 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
 
 router.get('/withdrawals',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.service_fee,w.payout_amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email from withdrawal_requests w join app_users u on u.id=w.user_id order by w.created_at desc limit $1`,[limit]);
+ const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.service_fee,w.payout_amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email,
+   pi.status as payout_intent_status,pi.tx_hash as payout_tx_hash
+   from withdrawal_requests w join app_users u on u.id=w.user_id
+   left join lateral (select status,tx_hash from withdrawal_payout_intents where withdrawal_request_id=w.id order by created_at desc limit 1) pi on true
+   order by w.created_at desc limit $1`,[limit]);
  res.json({withdrawals:r.rows});
 }catch(e){next(e)}});
 
