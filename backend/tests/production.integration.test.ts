@@ -1265,7 +1265,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(noRealPayment.status).toBe(410);
     } finally {
       if (purchaseId) {
+        await database.pool.query('delete from matrix_earnings where purchase_id=$1', [purchaseId]);
+        await database.pool.query('delete from platform_revenue_ledger where package_purchase_id=$1', [purchaseId]);
+        await database.pool.query(`update matrix_nodes set status='available',user_id=null,activated_at=null
+          where user_id=$1 and program_id=(select p.program_id from package_purchases pp join program_packages p on p.id=pp.package_id where pp.id=$2)`, [userId,purchaseId]);
+        await database.pool.query(`delete from matrix_memberships where user_id=$1
+          and program_id=(select p.program_id from package_purchases pp join program_packages p on p.id=pp.package_id where pp.id=$2)`, [userId,purchaseId]);
         await database.pool.query('delete from demo_deposit_ledger_entries where user_id=$1', [userId]);
+        await database.pool.query('delete from ledger_transactions where reference in ($1,$2)', [`demo-deposit:${depositId}`,`package:${purchaseId}:payment`]);
         await database.pool.query('delete from package_purchases where id=$1', [purchaseId]);
       }
       if (depositId) {
