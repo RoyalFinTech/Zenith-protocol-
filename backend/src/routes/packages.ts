@@ -208,10 +208,10 @@ router.post('/purchases', async (req, res, next) => {
       );
     }
 
-    if (pending && fundingSource === 'deposit_balance') {
-      await query(`update package_purchases set funding_source='deposit_balance'
+    if (pending) {
+      await query(`update package_purchases set funding_source=$3
         where id=$1 and user_id=$2 and status='pending' and payment_tx_hash is null`,
-        [pending.id,req.auth!.userId]);
+        [pending.id,req.auth!.userId,fundingSource]);
     }
 
     if (!pending) {
@@ -278,7 +278,9 @@ router.post('/purchases', async (req, res, next) => {
           notifyClient,
           req.auth!.userId,
           'Package purchase created',
-          `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
+          fundingSource === 'deposit_balance'
+            ? `${packageRow.name} is ready to activate using your available deposited USDT balance.`
+            : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
         );
         await notifyClient.query('commit');
       } catch (notificationError) {
@@ -288,11 +290,13 @@ router.post('/purchases', async (req, res, next) => {
       } finally {
         notifyClient.release();
       }
-      if (settled.notificationId) {
+      if (notificationId) {
         void sendUserPushNotification(
           req.auth!.userId,
           'Package purchase created',
-          `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`,
+          fundingSource === 'deposit_balance'
+            ? `${packageRow.name} is ready to activate using your available deposited USDT balance.`
+            : `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`,
           notificationId
         ).catch(error => console.warn('package purchase push notification failed', error));
       }
@@ -539,6 +543,7 @@ router.post('/purchases/:purchaseId/activate-from-deposit',async(req,res,next)=>
       throw new HttpError(409,'This package activation was already paid through the connected wallet');
     }
     if(purchase.status!=='pending')throw new HttpError(409,'Purchase is no longer pending');
+    if(purchase.funding_source!=='deposit_balance')throw new HttpError(409,'Choose deposited-balance funding when creating this package purchase');
     if(purchase.payment_tx_hash)throw new HttpError(409,'A wallet transaction has already been submitted for this purchase');
     const fresh=(await client.query<{
       id:string;status:string;payment_tx_hash:string|null;package_tier:string|null;direct_percent:string|null;
