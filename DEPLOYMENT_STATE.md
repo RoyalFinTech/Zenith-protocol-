@@ -1484,3 +1484,12 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - Super Admin has unrestricted admin-portal permissions; Admin and specialist staff roles remain permission-scoped. The public announcement/support features are live. Telegram notification delivery is not active yet.
 - Outstanding security gate: PR #91 is intentionally not merged because its audit still reports nine high-severity AppKit/Zod findings. Reassess only after upstream fixes or a separately validated dependency plan.
 - Do not claim full global BNB-chain indexing: current coverage is platform records, known transaction hashes and (after API-key configuration) indexed history for a specified wallet address. This is not a global all-chain archive.
+
+
+## 2026-12-30 demo withdrawal-fee port
+
+- Draft PR #201 selectively adds the fixed 1 USDT fee to simulated demo withdrawals. Gross earnings remain reserved; fee and net payout are stored and displayed separately.
+- Existing demo withdrawal rows are migrated with service_fee=0 and payout_amount=original gross amount to preserve historical meaning. New demo requests require gross > 1 USDT and calculate net using integer 8-decimal base units.
+- Demo member confirmation and admin/member history show gross, fee and net. Completion remains simulated and states that no funds are transferred.
+- Demo environment still rejects production JWT secrets and payment/payout wallet addresses and requires DATABASE_URL to identify DEMO_PROJECT_REF. No real payout or real deposit integration is included in this port.
+- PR #201 branch head at checkpoint: `4e5041b1748956cfa0d7885d970ba8ac297ed854`; backend/frontend CI running. No migration has been applied to hosted demo DB and Render demo auto-deploy remains off.
