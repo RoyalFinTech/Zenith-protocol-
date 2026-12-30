@@ -353,7 +353,7 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
   const daily=(await client.query<{amount:string;count:string}>(
     `select coalesce(sum(payout_amount),0)::text amount,count(*)::text count
       from withdrawal_requests where status in ('approved','processing','completed')
-      and created_at>=date_trunc('day',now()) and id<>$1`,[withdrawalId])).rows[0]!;
+      and updated_at>=date_trunc('day',now()) and id<>$1`,[withdrawalId])).rows[0]!;
   const dailyRawUsed=parseUnits(daily.amount,decimals);
   if(dailyRawUsed+amountRaw>dailyRaw)throw new HttpError(409,'This payout would exceed the configured daily treasury amount limit');
   if(Number(daily.count)+1>env.treasuryDailyPayoutCountLimit)throw new HttpError(409,'This payout would exceed the configured daily treasury transaction-count limit');
