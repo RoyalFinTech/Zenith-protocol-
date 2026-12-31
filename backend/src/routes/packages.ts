@@ -68,7 +68,7 @@ router.post('/deposits', async (req,res,next)=>{try{
   if(!valid) throw new HttpError(400,'Deposit amount must be greater than zero');
   const r=await query(`insert into demo_deposit_intents(user_id,amount,status)
     values($1,$2,'pending') returning id,amount,status,created_at`,[req.auth!.userId,amount]);
-  res.status(201).json({deposit:r.rows[0],simulated:true,message:'Demo deposit created. Confirm it to credit simulated deposited principal; no funds are transferred.'});
+  res.status(201).json({deposit:r.rows[0],simulated:true,message:'Your demo deposit has been created. Confirm it to add the amount to your simulated package-activation balance. This is a demo-only entry; no real USDT is transferred.'});
 }catch(e){next(e)}});
 router.post('/deposits/:depositId/confirm',async(req,res,next)=>{const client=await pool.connect();try{
   if(!env.demoMode) throw new HttpError(404,'Not found');
@@ -790,7 +790,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       client,
       req.auth!.userId,
       'Package activated',
-      env.demoMode ? `${purchase.package_code} was activated at simulated matrix position #${node.position}. No funds were transferred.` : `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`
+      env.demoMode ? `Your ${purchase.package_code} package is now active at matrix position #${node.position}. We used ${purchase.amount} ${purchase.asset} from your demo deposited balance. This is a simulation; no real USDT was sent on the blockchain.` : `Your ${purchase.package_code} payment has been verified, and your matrix position is now active at position #${node.position}.`
     );
     await client.query('commit');
 
@@ -816,7 +816,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       void sendUserPushNotification(
         req.auth!.userId,
         'Package activated',
-        env.demoMode ? `${purchase.package_code} was activated in the demo at simulated position #${node.position}. No funds were transferred.` : `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`,
+        env.demoMode ? `Your ${purchase.package_code} package is now active at matrix position #${node.position}. We used ${purchase.amount} ${purchase.asset} from your demo deposited balance. This is a simulation; no real USDT was sent on the blockchain.` : `Your ${purchase.package_code} payment has been verified, and your matrix position is now active at position #${node.position}.`,
         notificationId
       ).catch(error => console.warn('package activation push notification failed', error));
     }
