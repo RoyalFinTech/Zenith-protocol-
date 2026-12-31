@@ -63,7 +63,7 @@ router.post('/withdrawals',async(req,res,next)=>{
     await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset})]);
     const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`We received your withdrawal request for ${amount} USDT. It is awaiting review and has not been paid. We will update you when its status changes.`);
     await client.query('commit');
-    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
+    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`We received your withdrawal request for ${amount} USDT. It is awaiting review and has not been paid yet.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
     res.status(201).json({withdrawal:r.rows[0]});
   }catch(e){await client.query('rollback').catch(()=>{});next(e);}
   finally{client.release();}
