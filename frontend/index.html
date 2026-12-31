@@ -2102,13 +2102,28 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     }
     function purchaseModal(programKey = appState.selectedProgram) {
       if(!appState.wallet.connected){toast("Connect wallet","Connect and authenticate your BNB Smart Chain wallet before purchasing.","warning");window.zenitOpenWallet?.().catch(()=>{});return;}
-      const selected=programKey==="2x6"?"2x6":"2x4", incoming=appState.pendingReferral||"";
+      let selected=programKey==="2x6"?"2x6":"2x4";
+      const incoming=appState.pendingReferral||"";
+      const firstProgram=appState.programs["2x4"], secondProgram=appState.programs["2x6"];
+      const firstTier=firstProgram?.packageTier||null;
+      if(selected==="2x4" && firstTier==="elite") selected="2x6";
+      if(selected==="2x6" && !Number.isInteger(secondProgram?.position) && firstTier!=="elite"){
+        openModal('<div class="modal-head"><div><div class="eyebrow">PROGRAMME SEQUENCE</div><h2 id="modalTitle">Complete ZENIT 2×4 first</h2><p>ZENIT 2×6 Starter unlocks after your 2×4 position reaches Elite.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close">×</button></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Understood</button></div>');
+        return;
+      }
       const p=appState.programs[selected], position=p.position, currentTier=p.packageTier||null;
       const packages=Object.fromEntries((p.packages||[]).map(x=>[x.tier,x]));
       const prices={starter:packages.starter?.price,growth:packages.growth?.price,elite:packages.elite?.price};
       const codes={starter:packages.starter?.code,growth:packages.growth?.code,elite:packages.elite?.code}; if(!prices.starter||!prices.growth||!prices.elite||!codes.starter||!codes.growth||!codes.elite){openModal('<div class="modal-head"><div><h2 id="modalTitle">Package catalog unavailable</h2><p>ZENIT will not display or invent a package price until the authenticated backend catalog has loaded.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close">×</button></div><div class="modal-body"><p class="muted">Refresh the workspace or reconnect your wallet to load the current package catalog.</p></div><div class="modal-foot"><button class="btn" data-action="close-modal">Close</button></div>');return;}
       const hasPosition=Number.isInteger(position), canGrowth=currentTier==="starter", canElite=currentTier==="growth", canStarter=!hasPosition;
-      const defaultCode=canElite?codes.elite:canGrowth?codes.growth:codes.starter, defaultPrice=canElite?prices.elite:canGrowth?prices.growth:prices.starter, defaultTier=canElite?"Elite":canGrowth?"Growth":"Starter";
+      if(hasPosition && currentTier==="elite"){
+        openModal('<div class="modal-head"><div><div class="eyebrow">PROGRAMME COMPLETE</div><h2 id="modalTitle">'+esc(p.name)+' is complete</h2><p>Your Elite position is the final tier in this programme. No further package upgrade is available here.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close">×</button></div><div class="modal-body"><p class="muted">'+(selected==="2x4"?"Your next programme is ZENIT 2×6, beginning with Starter.":"You have reached Elite in both available programmes.")+'</p></div><div class="modal-foot"><button class="btn primary" data-action="close-modal">Close</button></div>');
+        return;
+      }
+      const defaultTier=canElite?"Elite":canGrowth?"Growth":"Starter";
+      const defaultCode=canElite?codes.elite:canGrowth?codes.growth:codes.starter;
+      const defaultPrice=canElite?prices.elite:canGrowth?prices.growth:prices.starter;
+      if(hasPosition && !canGrowth && !canElite){toast("No eligible upgrade","This position has no further package tier available.","warning");return;}
       if(appState.protocol.demoMode){
         const available=Number(appState.deposits?.principalBalance||0);
         const affordable=available>=Number(defaultPrice);
