@@ -281,7 +281,7 @@ export async function settlePackagePurchase(
       client,
       userId,
       'Package activated',
-      `${purchase.package_code} activation was confirmed and your matrix position was activated at position #${node.position}.`
+      `Your ${purchase.package_code} package activation is complete. Your matrix position is now active at position #${node.position}.`
     );
     await client.query('commit');
  return {node:node!,notificationId};
