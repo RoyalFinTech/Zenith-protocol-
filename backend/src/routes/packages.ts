@@ -694,7 +694,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       client,
       req.auth!.userId,
       'Package activated',
-      `${purchase.package_code} payment was verified and your matrix position was activated at position #${node.position}.`
+      `Your ${purchase.package_code} payment has been verified on BNB Smart Chain. Your matrix position is now active at position #${node.position}.`
     );
     await client.query('commit');
 
