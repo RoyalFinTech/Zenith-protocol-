@@ -270,7 +270,7 @@ router.post('/purchases', async (req, res, next) => {
           notifyClient,
           req.auth!.userId,
           'Package purchase created',
-          `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`
+          `Your ${packageRow.name} package purchase is awaiting payment confirmation. Send the required USDT amount to the payment address shown, then submit the transaction hash. Your package will activate after the payment is verified.`
         );
         await notifyClient.query('commit');
       } catch (notificationError) {
@@ -284,7 +284,7 @@ router.post('/purchases', async (req, res, next) => {
         void sendUserPushNotification(
           req.auth!.userId,
           'Package purchase created',
-          `${packageRow.name} is pending payment confirmation. Complete the USDT transfer and submit its transaction hash.`,
+          `Your ${packageRow.name} package purchase is awaiting payment confirmation. Send the required USDT amount to the payment address shown, then submit the transaction hash. Your package will activate after the payment is verified.`,
           notificationId
         ).catch(error => console.warn('package purchase push notification failed', error));
       }
