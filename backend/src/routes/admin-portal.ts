@@ -243,7 +243,7 @@ router.get('/purchases',async(req,res,next)=>{try{
 
 router.get('/treasury',async(req,res,next)=>{try{
   if(!hasAdminPermission(req.admin!.role,'revenue.read')||!hasAdminPermission(req.admin!.role,'withdrawals.read'))throw new HttpError(403,'Treasury access requires revenue and withdrawal permissions');
-  const [liabilities,ledger,duplicates,recent]=await Promise.all([
+  const [liabilities,ledger,duplicates,recent,principalAccounting]=await Promise.all([
     query(`select
       coalesce(sum(payout_amount) filter(where status in ('pending','approved','processing')),0)::text pending_liabilities,
       coalesce(sum(payout_amount) filter(where status in ('approved','processing','completed')),0)::text approved_or_completed_payouts,
@@ -263,7 +263,13 @@ router.get('/treasury',async(req,res,next)=>{try{
       wr.service_fee::text service_fee,wr.payout_amount::text net_payout,
       wr.destination_address,wr.status,wr.tx_hash
       from withdrawal_requests wr join app_users u on u.id=wr.user_id
-      order by wr.created_at desc limit 25`)
+      order by wr.created_at desc limit 25`),
+    query(`select
+      coalesce(sum(amount) filter(where entry_type='verified_deposit' and direction='credit'),0)::text as total_deposited,
+      coalesce(sum(amount) filter(where entry_type='package_activation' and direction='debit'),0)::text as principal_used,
+      coalesce(sum(amount) filter(where entry_type='activation_refund' and direction='credit'),0)::text as activation_refunds,
+      coalesce(sum(case when direction='credit' then amount else -amount end),0)::text as principal_available
+      from deposit_ledger_entries`)
   ]);
   const treasuryAddress=env.paymentReceiverAddress?getAddress(env.paymentReceiverAddress):null;
   let chain:{status:string;chainId:number;usdtBalance:string|null;bnbBalance:string|null;tokenAddress:string|null;tokenSymbol:string|null}={status:'not_configured',chainId:env.chainId,usdtBalance:null,bnbBalance:null,tokenAddress:env.usdtContractAddress||null,tokenSymbol:env.primaryAsset};
@@ -296,6 +302,7 @@ router.get('/treasury',async(req,res,next)=>{try{
     duplicatePayoutHashGroups:duplicates.rows[0]?.duplicate_payout_hash_groups??0,
     serviceFeesCollectedUsdt:ledger.rows[0]?.service_fees_collected??'0',
     networkGasCostsBnb:ledger.rows[0]?.network_gas_costs_bnb??'0',
+    principalAccounting:principalAccounting.rows[0],
     recentWithdrawals:recent.rows
   });
 }catch(e){next(e)}});
