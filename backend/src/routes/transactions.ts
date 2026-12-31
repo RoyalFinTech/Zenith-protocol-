@@ -61,7 +61,7 @@ router.post('/withdrawals',async(req,res,next)=>{
     const r=await client.query(`insert into withdrawal_requests(user_id,amount,asset,destination_address,status) values($1,$2,$3,$4,'pending') returning id,amount,asset,destination_address,status,created_at,updated_at`,[req.auth!.userId,amount,asset,address]);
     await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,description,metadata) values($1,'withdrawal',$2,$3,'pending',$4,$5,$6::jsonb)`,[req.auth!.userId,amount,asset,`withdrawal:${r.rows[0].id}`,'Withdrawal amount reserved pending payout',JSON.stringify({withdrawalId:r.rows[0].id,destinationAddress:address})]);
     await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({amount,asset})]);
-    const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`);
+    const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`We received your withdrawal request for ${amount} USDT. It is awaiting review and has not been paid. We will update you when its status changes.`);
     await client.query('commit');
     if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${amount} USDT withdrawal request was submitted for review.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
     res.status(201).json({withdrawal:r.rows[0]});
