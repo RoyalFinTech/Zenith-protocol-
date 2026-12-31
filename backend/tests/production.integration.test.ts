@@ -1154,8 +1154,17 @@ describeProduction('production API against a real PostgreSQL test database', () 
     let depositId = '';
     try {
       const authorization = await freshMemberAuthorization();
+      const lockedNextProgram = await request('/api/packages/purchases', {
+        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x6-starter'})
+      });
+      expect(lockedNextProgram.status).toBe(409);
+      expect((await lockedNextProgram.json()).error).toMatch(/2×4 position reaches Elite/);
+      await database.pool.query(
+        `update matrix_memberships set package_tier='elite' where user_id=$1 and program_id=(select id from programs where code='2x4')`,
+        [userId]
+      );
       const purchaseResponse = await request('/api/packages/purchases', {
-        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x4-starter'})
+        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x6-starter'})
       });
       expect(purchaseResponse.status).toBe(201);
       const purchaseData = await purchaseResponse.json() as {purchase:{id:string;amount:string;simulation:boolean}};
