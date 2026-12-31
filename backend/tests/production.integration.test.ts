@@ -1155,7 +1155,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     try {
       const authorization = await freshMemberAuthorization();
       const purchaseResponse = await request('/api/packages/purchases', {
-        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x6-starter'})
+        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x4-starter'})
       });
       expect(purchaseResponse.status).toBe(201);
       const purchaseData = await purchaseResponse.json() as {purchase:{id:string;amount:string;simulation:boolean}};
