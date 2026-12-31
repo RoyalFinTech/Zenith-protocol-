@@ -607,7 +607,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
             with recursive subtree as (
               select n.id,n.position,n.level
               from matrix_nodes n
-              where n.id=$3 and n.program_id=$1 and n.status='active'
+              where n.id=$2 and n.program_id=$1 and n.status='active'
               union all
               select c.id,c.position,c.level
               from matrix_nodes c
@@ -629,7 +629,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
             order by n.level,n.position
             for update skip locked
             limit 1
-          `, [purchase.program_id,purchase.program_id,sponsor.node_id])).rows[0];
+          `, [purchase.program_id,sponsor.node_id])).rows[0];
           if (candidate) {
             node=candidate;
             parentNodeId=(await client.query<{id:string}>(`
