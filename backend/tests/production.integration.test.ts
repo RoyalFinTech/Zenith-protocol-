@@ -71,6 +71,16 @@ describeProduction('production API against a real PostgreSQL test database', () 
     return fetch(`${baseUrl}${path}`, init);
   }
 
+  async function freshMemberAuthorization() {
+    const sessionId = randomUUID();
+    await database.pool.query(
+      `insert into user_sessions(id,user_id,wallet_address,expires_at) values($1,$2,$3,now()+interval '1 hour')`,
+      [sessionId,userId,testAccount().address]
+    );
+    const freshToken = await issueSession({userId,walletAddress:testAccount().address,role:'Member',sessionId});
+    return { authorization: `Bearer ${freshToken}`, 'content-type': 'application/json' };
+  }
+
   it('redirects referral links into the splash-first application route while preserving the code', async () => {
     const response = await request('/r/a1b2c3d4e5f6', { redirect: 'manual' });
     expect(response.status).toBe(302);
@@ -488,7 +498,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const noPinWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress})
+        body:JSON.stringify({amount:'1.5',address:testAddress})
       });
       expect(noPinWithdrawal.status).toBe(428);
       expect(await noPinWithdrawal.json()).toMatchObject({code:'PIN_SETUP_REQUIRED'});
@@ -501,15 +511,16 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const rejectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'0000'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'0000'})
       });
       expect(rejectedWithdrawal.status).toBe(401);
       const protectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'4826'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'4826'})
       });
       expect(protectedWithdrawal.status).toBe(201);
+      expect(await protectedWithdrawal.json()).toMatchObject({withdrawal:{amount:'1.50000000',service_fee:'1.00000000',payout_amount:'0.50000000'},simulated:false});
       const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
       expect(after.rows[0]?.count).toBe((before.rows[0]?.count ?? 0) + 1);
       const pendingChallenges = await database.pool.query('select id from pin_challenges where user_id=$1 and used_at is null', [userId]);
@@ -732,12 +743,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminId = admin.rows[0]!.id;
     try {
       const withdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,1.25,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,1.25,0,1.25,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       const reservedWithdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,0.75,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,0.75,0,0.75,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       await database.pool.query(`
         insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
@@ -1047,7 +1058,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(summaryAfterWithdrawal.status).toBe(200);
     expect((await summaryAfterWithdrawal.json()).earnings.pending).toBe('0');
     await database.pool.query(`update matrix_memberships set status='completed' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
-    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '0.5', address: testAccount().address, pin: '4826' }) });
+    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) });
     expect(inactiveWithdrawal.status).toBe(409);
     await database.pool.query(`update matrix_memberships set status='active' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
     const overdraw = await request('/api/transactions/withdrawals', {
@@ -1132,6 +1143,159 @@ describeProduction('production API against a real PostgreSQL test database', () 
        where schemaname='public' and tablename='chain_settlement_evidence'`
     );
     expect(policies.rows[0]?.count).toBe(0);
+  });
+
+
+  it('exercises the demo deposit-to-activation principal flow and idempotent retries', async () => {
+    const { env } = await import('../src/config.js');
+    const previousDemoMode = env.demoMode;
+    env.demoMode = true;
+    let purchaseId = '';
+    let depositId = '';
+    try {
+      const authorization = await freshMemberAuthorization();
+      const purchaseResponse = await request('/api/packages/purchases', {
+        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x6-starter'})
+      });
+      expect(purchaseResponse.status).toBe(201);
+      const purchaseData = await purchaseResponse.json() as {purchase:{id:string;amount:string;simulation:boolean}};
+      purchaseId = purchaseData.purchase.id;
+      expect(purchaseData.purchase.simulation).toBe(true);
+
+      const insufficient = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(insufficient.status).toBe(409);
+      expect((await insufficient.json()).error).toMatch(/Insufficient deposited principal/);
+      const emptyBalance = await request('/api/packages/deposits/balance', {headers:authorization});
+      expect((await emptyBalance.json()).principalBalance).toBe('0');
+
+      const createdDeposit = await request('/api/packages/deposits', {
+        method:'POST', headers:authorization, body:JSON.stringify({amount:'30'})
+      });
+      expect(createdDeposit.status).toBe(201);
+      const depositData = await createdDeposit.json() as {deposit:{id:string}};
+      depositId = depositData.deposit.id;
+
+      const confirmedDeposit = await request(`/api/packages/deposits/${depositId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(confirmedDeposit.status).toBe(200);
+      const confirmedDepositData = await confirmedDeposit.json();
+      expect(confirmedDepositData.principalBalance).toBe('30.00000000');
+      expect(confirmedDepositData.simulated).toBe(true);
+      const principalCannotBeWithdrawn = await request('/api/transactions/withdrawals', {
+        method:'POST', headers:authorization,
+        body:JSON.stringify({amount:'6',address:testAccount().address,pin:'4826'})
+      });
+      expect(principalCannotBeWithdrawn.status).toBe(409);
+      expect((await principalCannotBeWithdrawn.json()).error).toMatch(/Insufficient available balance/);
+
+      const repeatedDeposit = await request(`/api/packages/deposits/${depositId}/confirm`, {
+        method:'POST', headers:authorization, body:'{}'
+      });
+      expect(repeatedDeposit.status).toBe(200);
+      expect((await repeatedDeposit.json()).idempotent).toBe(true);
+      const creditCount = await database.pool.query<{count:number}>(
+        `select count(*)::int as count from demo_deposit_ledger_entries where deposit_intent_id=$1 and entry_type='deposit_credit'`,
+        [depositId]
+      );
+      expect(creditCount.rows[0]?.count).toBe(1);
+
+      await database.pool.query(`
+        create or replace function public.ci_fail_demo_activation_audit() returns trigger
+        language plpgsql as $ci$
+        begin
+          if new.actor_user_id = '${userId}'::uuid and new.action = 'package_purchase_confirmed' then
+            raise exception 'CI injected activation failure';
+          end if;
+          return new;
+        end;
+        $ci$`);
+      await database.pool.query(`
+        create trigger ci_fail_demo_activation_audit
+        before insert on public.audit_logs
+        for each row execute function public.ci_fail_demo_activation_audit()
+      `);
+      try {
+        const failedActivation = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
+          method:'POST', headers:authorization, body:'{}'
+        });
+        expect(failedActivation.status).toBe(500);
+        const rolledBackBalance = await request('/api/packages/deposits/balance', {headers:authorization});
+        expect((await rolledBackBalance.json()).principalBalance).toBe('30.00000000');
+        const pendingPurchase = await database.pool.query<{status:string}>(
+          `select status from package_purchases where id=$1`, [purchaseId]
+        );
+        expect(pendingPurchase.rows[0]?.status).toBe('pending');
+      } finally {
+        await database.pool.query('drop trigger if exists ci_fail_demo_activation_audit on public.audit_logs');
+        await database.pool.query('drop function if exists public.ci_fail_demo_activation_audit()');
+      }
+
+      const activationResponses = await Promise.all([
+        request(`/api/packages/purchases/${purchaseId}/confirm`, {method:'POST',headers:authorization,body:'{}'}),
+        request(`/api/packages/purchases/${purchaseId}/confirm`, {method:'POST',headers:authorization,body:'{}'})
+      ]);
+      expect(activationResponses.map(response=>response.status)).toEqual([200,200]);
+      for (const response of activationResponses) expect((await response.json()).status).toBe('confirmed');
+      const debitCount = await database.pool.query<{count:number}>(
+        `select count(*)::int as count from demo_deposit_ledger_entries where package_purchase_id=$1 and entry_type='activation_debit'`,
+        [purchaseId]
+      );
+      expect(debitCount.rows[0]?.count).toBe(1);
+      const principalHistory = await database.pool.query<{type:string;reference:string}>(`select type,reference from ledger_transactions where reference in ($1,$2) order by reference`,[`demo-deposit:${depositId}`,`package:${purchaseId}:payment`]);
+      expect(principalHistory.rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({type:'deposit',reference:`demo-deposit:${depositId}`}),
+        expect.objectContaining({type:'adjustment',reference:`package:${purchaseId}:payment`})
+      ]));
+      const finalBalance = await request('/api/packages/deposits/balance', {headers:authorization});
+      const finalPrincipal = await finalBalance.json();
+      expect(finalPrincipal).toMatchObject({
+        principalBalance:'0.00000000',totalDeposited:'30.00000000',totalActivated:'30.00000000',
+        simulated:true
+      });
+      expect(finalPrincipal.depositHistory).toHaveLength(1);
+      expect(finalPrincipal.depositHistory[0]).toMatchObject({amount:'30.00000000',status:'confirmed',ledger_status:'confirmed'});
+      expect(finalPrincipal.activationHistory).toHaveLength(1);
+      expect(finalPrincipal.activationHistory[0]).toMatchObject({amount:'30.00000000',activation_status:'confirmed',package_code:'2x6-starter'});
+      const noRealPayment = await request(`/api/packages/purchases/${purchaseId}/submit`, {
+        method:'POST', headers:authorization, body:JSON.stringify({txHash:`0x${'a'.repeat(64)}`})
+      });
+      expect(noRealPayment.status).toBe(410);
+    } finally {
+      if (purchaseId) {
+        await database.pool.query('delete from matrix_earnings where purchase_id=$1', [purchaseId]);
+        await database.pool.query('delete from platform_revenue_ledger where package_purchase_id=$1', [purchaseId]);
+        await database.pool.query(`update matrix_nodes set status='available',user_id=null,activated_at=null
+          where id in (select node_id from matrix_memberships where user_id=$1
+            and package_id=(select package_id from package_purchases where id=$2))`, [userId,purchaseId]);
+        await database.pool.query(`delete from matrix_memberships where user_id=$1
+          and package_id=(select package_id from package_purchases where id=$2)`, [userId,purchaseId]);
+        await database.pool.query('delete from demo_deposit_ledger_entries where user_id=$1', [userId]);
+        await database.pool.query('delete from ledger_transactions where reference in ($1,$2)', [`demo-deposit:${depositId}`,`package:${purchaseId}:payment`]);
+        await database.pool.query('delete from package_purchases where id=$1', [purchaseId]);
+      }
+      if (depositId) {
+        await database.pool.query('delete from demo_deposit_intents where id=$1', [depositId]);
+      }
+      env.demoMode = previousDemoMode;
+    }
+  });
+
+  it('hides simulated deposit endpoints when demo mode is disabled', async () => {
+    const { env } = await import('../src/config.js');
+    const previousDemoMode = env.demoMode;
+    env.demoMode = false;
+    try {
+      const authorization = await freshMemberAuthorization();
+      const response = await request('/api/packages/deposits', {
+        method:'POST', headers:authorization, body:JSON.stringify({amount:'10'})
+      });
+      expect(response.status).toBe(404);
+    } finally {
+      env.demoMode = previousDemoMode;
+    }
   });
 
 });

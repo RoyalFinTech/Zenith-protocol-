@@ -112,7 +112,7 @@ router.get('/charts',async(req,res,next)=>{try{
   if(!['day','week','month','year'].includes(granularity)) throw new HttpError(400,'Chart granularity must be day, week, month, or year');
   const role=req.admin!.role,canMembers=hasAdminPermission(role,'members.read'),canPurchases=hasAdminPermission(role,'purchases.read');
   const canRevenue=hasAdminPermission(role,'revenue.read'),canWithdrawals=hasAdminPermission(role,'withdrawals.read');
-  const [daily,dailyRevenue,tiers,ledger,withdrawals,memberGrowth,dailyDeposits,dailySettlements]=await Promise.all([
+  const [daily,dailyRevenue,tiers,ledger,withdrawals,memberGrowth,dailyDeposits,dailySettlements,principalAccounting]=await Promise.all([
     canPurchases?query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases where created_at>=now()-($1::int * interval '1 day') group by 1 order by 1`,[days]):Promise.resolve(null),
     canRevenue?query(`select date_trunc('day',created_at)::date as day,coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct from platform_revenue_ledger where created_at>=now()-($1::int * interval '1 day') group by 1 order by 1`,[days]):Promise.resolve(null),
     canPurchases?query(`select p.code,p.tier,count(*)::int as purchases,coalesce(sum(pp.amount),0)::text as volume from package_purchases pp join program_packages p on p.id=pp.package_id where pp.status='confirmed' and pp.created_at>=now()-($1::int * interval '1 day') group by p.code,p.tier order by p.code,p.tier`,[days]):Promise.resolve(null),
@@ -120,9 +120,14 @@ router.get('/charts',async(req,res,next)=>{try{
     canWithdrawals?query(`select status,count(*)::int as count,coalesce(sum(amount),0)::text as amount from withdrawal_requests where created_at>=now()-($1::int * interval '1 day') group by status order by status`,[days]):Promise.resolve(null),
     canMembers?query(`select date_trunc($2,created_at)::date as period,count(*)::int as new_members from app_users where role='Member' and created_at>=now()-($1::int*interval '1 day') group by 1 order by 1`,[days,granularity]):Promise.resolve(null),
     canRevenue?query(`select date_trunc('day',occurred_at)::date as day,coalesce(sum(amount) filter(where status='completed'),0)::text as amount,count(*) filter(where status='completed')::int as count from ledger_transactions where type='deposit' and occurred_at>=now()-($1::int*interval '1 day') group by 1 order by 1`,[days]):Promise.resolve(null),
-    canRevenue?query(`select date_trunc('day',observed_at)::date as day,count(*)::int as observed,count(*) filter(where receipt_status='success')::int as successful_receipts,count(*) filter(where canonicality_status='canonical')::int as canonical from chain_settlement_evidence where observed_at>=now()-($1::int*interval '1 day') group by 1 order by 1`,[days]):Promise.resolve(null)
+    canRevenue?query(`select date_trunc('day',observed_at)::date as day,count(*)::int as observed,count(*) filter(where receipt_status='success')::int as successful_receipts,count(*) filter(where canonicality_status='canonical')::int as canonical from chain_settlement_evidence where observed_at>=now()-($1::int*interval '1 day') group by 1 order by 1`,[days]):Promise.resolve(null),
+    canRevenue&&env.demoMode?query(`select
+      coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text as total_deposited,
+      coalesce(sum(amount) filter(where entry_type='activation_debit'),0)::text as principal_used,
+      coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount end),0)::text as principal_available
+      from demo_deposit_ledger_entries`):Promise.resolve(null)
   ]);
-  res.json({periodDays:days,granularity,...(daily?{daily:daily.rows}:{}),...(dailyRevenue?{dailyRevenue:dailyRevenue.rows}:{}),...(tiers?{tiers:tiers.rows}:{}),...(ledger?{ledger:ledger.rows}:{}),...(withdrawals?{withdrawals:withdrawals.rows}:{}),...(memberGrowth?{memberGrowth:memberGrowth.rows}:{}),...(dailyDeposits?{dailyDeposits:dailyDeposits.rows}:{}),...(dailySettlements?{dailySettlements:dailySettlements.rows}:{})});
+  res.json({periodDays:days,granularity,...(daily?{daily:daily.rows}:{}),...(dailyRevenue?{dailyRevenue:dailyRevenue.rows}:{}),...(tiers?{tiers:tiers.rows}:{}),...(ledger?{ledger:ledger.rows}:{}),...(withdrawals?{withdrawals:withdrawals.rows}:{}),...(memberGrowth?{memberGrowth:memberGrowth.rows}:{}),...(dailyDeposits?{dailyDeposits:dailyDeposits.rows}:{}),...(dailySettlements?{dailySettlements:dailySettlements.rows}:{}),...(principalAccounting?{principalAccounting:principalAccounting.rows[0]}:{})});
 }catch(e){next(e)}});
  
 router.get('/users',async(req,res,next)=>{try{
@@ -140,7 +145,7 @@ router.get('/users/:userId',async(req,res,next)=>{try{
  const member=(await query(`select id,username,display_name,email,wallet_address,account_status,suspended_at,suspension_reason,created_at
    from app_users where id=$1`,[userId])).rows[0];
  if(!member) throw new HttpError(404,'Member account not found');
- const [summary,ledger,purchases,matrix,activity,withdrawals]=await Promise.all([
+ const [summary,ledger,purchases,matrix,activity,withdrawals,principalSummary,principalHistory]=await Promise.all([
   canFinancial?query(`select
     coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned_completed,
     coalesce(sum(amount) filter(where type='withdrawal' and status='completed'),0)::text as withdrawals_completed,
@@ -162,12 +167,27 @@ router.get('/users/:userId',async(req,res,next)=>{try{
   canFinancial?query(`select icon,title,description,status,occurred_at from activity_events
     where user_id=$1 order by occurred_at desc limit 25`,[userId]):query(`select icon,title,status,occurred_at from activity_events
     where user_id=$1 order by occurred_at desc limit 25`,[userId]),
-  canFinancial?query(`select id,created_at,amount,asset,status,destination_address,tx_hash,rejection_reason
-    from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId]):Promise.resolve(null)
+  canFinancial?query(`select id,created_at,amount,service_fee,payout_amount,asset,status,destination_address,tx_hash,rejection_reason
+    from withdrawal_requests where user_id=$1 order by created_at desc limit 20`,[userId]):Promise.resolve(null),
+  canFinancial&&env.demoMode?query(`select
+    coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text as total_deposited,
+    coalesce(sum(amount) filter(where entry_type='activation_debit'),0)::text as principal_used,
+    coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount end),0)::text as principal_available
+    from demo_deposit_ledger_entries where user_id=$1`,[userId]):Promise.resolve(null),
+  canFinancial&&env.demoMode?query(`select e.id,e.entry_type,e.amount,e.created_at,
+    i.status as deposit_status,pp.status as activation_status,ppk.name as package_name,pg.code as program_code
+    from demo_deposit_ledger_entries e
+    left join demo_deposit_intents i on i.id=e.deposit_intent_id
+    left join package_purchases pp on pp.id=e.package_purchase_id
+    left join program_packages ppk on ppk.id=pp.package_id
+    left join programs pg on pg.id=ppk.program_id
+    where e.user_id=$1 order by e.created_at desc limit 100`,[userId]):Promise.resolve(null)
  ]);
  res.json({member,...(summary?{summary:summary.rows[0]}:{}),...(ledger?{ledger:ledger.rows}:{}),
    ...(purchases?{purchases:purchases.rows}:{}),...(matrix?{matrix:matrix.rows}:{}),
-   activity:activity.rows,...(withdrawals?{withdrawals:withdrawals.rows}:{})});
+   activity:activity.rows,...(withdrawals?{withdrawals:withdrawals.rows}:{}),
+   ...(principalSummary?{principal:principalSummary.rows[0]}:{}),
+   ...(principalHistory?{principalHistory:principalHistory.rows}:{})});
 }catch(e){next(e)}});
 
 router.patch('/users/:userId/access',async(req,res,next)=>{const client=await pool.connect();let suspensionNotificationId:string|undefined;let suspensionNotificationMessage='';try{
@@ -241,7 +261,7 @@ router.post('/withdrawals/:withdrawalId/complete',async(req,res,next)=>{try{
 }catch(e){next(e)}});
 router.get('/withdrawals',async(req,res,next)=>{try{
  const limit=parseLimit(req.query.limit,100,500);
- const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email from withdrawal_requests w join app_users u on u.id=w.user_id order by w.created_at desc limit $1`,[limit]);
+ const r=await query(`select w.id,w.created_at,w.updated_at,w.amount,w.service_fee,w.payout_amount,w.asset,w.status,w.destination_address,w.tx_hash,w.rejection_reason,u.username,u.email from withdrawal_requests w join app_users u on u.id=w.user_id order by w.created_at desc limit $1`,[limit]);
  res.json({withdrawals:r.rows});
 }catch(e){next(e)}});
 
