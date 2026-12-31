@@ -618,7 +618,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
             from matrix_nodes n
             join subtree s on s.id=n.id
             where n.status='available'
-              and n.id<>$3
+              and n.id<>$2
               and exists (
                 select 1
                 from matrix_nodes parent
