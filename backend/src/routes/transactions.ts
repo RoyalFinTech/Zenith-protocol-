@@ -65,7 +65,7 @@ router.post('/withdrawals',async(req,res,next)=>{
     await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata) values($1,'withdrawal_requested','withdrawal_request',$2,$3)`,[req.auth!.userId,r.rows[0].id,JSON.stringify({grossAmount:withdrawalAmounts.gross,serviceFee:withdrawalAmounts.serviceFee,payoutAmount:withdrawalAmounts.payoutAmount,asset})]);
     const notificationId=await createUserNotification(client,req.auth!.userId,'Withdrawal submitted',`We received your withdrawal request for ${withdrawalAmounts.gross} USDT. The service fee is ${withdrawalAmounts.serviceFee} USDT, so the expected payout is ${withdrawalAmounts.payoutAmount} USDT. Your request is awaiting review; it has not been paid yet.`);
     await client.query('commit');
-    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`Your ${withdrawalAmounts.gross} USDT withdrawal was submitted. Service fee: ${withdrawalAmounts.serviceFee} USDT; payout: ${withdrawalAmounts.payoutAmount} USDT.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
+    if(notificationId){void sendUserPushNotification(req.auth!.userId,'Withdrawal submitted',`We received your withdrawal request for ${withdrawalAmounts.gross} USDT. The service fee is ${withdrawalAmounts.serviceFee} USDT, so the expected payout is ${withdrawalAmounts.payoutAmount} USDT. Your request is awaiting review; it has not been paid yet.`,notificationId).catch(error=>console.warn('withdrawal push notification failed',error));}
     res.status(201).json({withdrawal:r.rows[0]});
   }catch(e){await client.query('rollback').catch(()=>{});next(e);}
   finally{client.release();}
