@@ -144,6 +144,19 @@ router.post('/purchases', async (req, res, next) => {
 
     if (!packageRow) throw new HttpError(404, 'Package not found');
     if (!['starter','growth','elite'].includes(packageRow.tier)) throw new HttpError(409, 'Unsupported package tier');
+    // 2×4 must reach Elite before the member can open a 2×6 Starter position.
+    if (packageRow.program_code === '2x6' && packageRow.tier === 'starter') {
+      const firstProgram = (await query<{package_tier:string}>(`
+        select m.package_tier
+        from matrix_memberships m
+        join programs p on p.id=m.program_id
+        where m.user_id=$1 and p.code='2x4' and m.status in ('active','completed')
+        limit 1
+      `, [req.auth!.userId])).rows[0];
+      if (firstProgram?.package_tier !== 'elite') {
+        throw new HttpError(409, 'ZENIT 2×6 Starter unlocks after your 2×4 position reaches Elite');
+      }
+    }
 
     const currentMembership=(await query<{package_tier:string;status:string}>(`
       select package_tier,status
