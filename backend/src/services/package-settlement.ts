@@ -85,7 +85,7 @@ export async function settlePackagePurchase(
             with recursive subtree as (
               select n.id,n.position,n.level
               from matrix_nodes n
-              where n.id=$3 and n.program_id=$1 and n.status='active'
+              where n.id=$2 and n.program_id=$1 and n.status='active'
               union all
               select c.id,c.position,c.level
               from matrix_nodes c
@@ -96,7 +96,7 @@ export async function settlePackagePurchase(
             from matrix_nodes n
             join subtree s on s.id=n.id
             where n.status='available'
-              and n.id<>$3
+              and n.id<>$2
               and exists (
                 select 1
                 from matrix_nodes parent
@@ -107,7 +107,7 @@ export async function settlePackagePurchase(
             order by n.level,n.position
             for update skip locked
             limit 1
-          `, [purchase.program_id,purchase.program_id,sponsor.node_id])).rows[0];
+          `, [purchase.program_id,sponsor.node_id])).rows[0];
           if (candidate) {
             node=candidate;
             parentNodeId=(await client.query<{id:string}>(`
