@@ -2077,11 +2077,12 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     });
 
     function depositModal(){
-      openModal('<div class="modal-head"><div><div class="eyebrow">BNB SMART CHAIN · USDT</div><h2 id="modalTitle">Deposit USDT</h2><p>Choose any amount to add to your activation-only deposit balance.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close">×</button></div><div class="modal-body"><div class="form-field"><label for="depositAmount">Deposit amount (USDT)</label><input class="field" id="depositAmount" inputmode="decimal" autocomplete="off" placeholder="Enter any amount"></div><div class="matrix-note" style="margin-top:12px">Deposited USDT is principal, not earnings. It can only be used for package activation and cannot be withdrawn. Your connected wallet will ask you to approve the exact transfer on BNB Smart Chain. Keep enough BNB for network gas.</div></div><div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="deposit-submit">Continue to wallet →</button></div>');
+      openModal('<div class="modal-head"><div><div class="eyebrow">USDT · BNB SMART CHAIN</div><h2 id="modalTitle">Deposit USDT</h2><p>Enter the amount you would like to deposit.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close">×</button></div><div class="modal-body"><div class="form-field"><label for="depositAmount">Amount (USDT)</label><input class="field" id="depositAmount" type="text" inputmode="decimal" autocomplete="off" maxlength="21" placeholder="0.00" aria-describedby="depositAmountHint" data-autofocus></div><p class="muted" id="depositAmountHint">Your wallet will open to review and approve the transfer.</p></div><div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="deposit-submit">Deposit USDT</button></div></div>');
     }
+
     async function submitDeposit(){
       const amount=(document.getElementById("depositAmount")?.value||"").trim();
-      if(!/^(?:0|[1-9]\d{0,11})(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0){toast("Invalid amount","Enter a positive USDT amount with up to 8 decimal places.","warning");return;}
+      if(!/^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,8})?$/.test(amount)||!Number.isFinite(Number(amount))||Number(amount)<=0){toast("Check amount","Enter a valid amount greater than zero.","warning");return;}
       if(typeof window.zenitDepositUSDT!=="function"){toast("Wallet transfer unavailable","The secure deposit transfer module is still loading. Please retry in a moment.","warning");return;}
       const button=document.querySelector('[data-action="deposit-submit"]');if(button){button.disabled=true;button.textContent="OPENING WALLET…";}
       try{await window.zenitDepositUSDT(amount);closeModal();await loadBackendState(localStorage.getItem("zenitToken")||"");}
