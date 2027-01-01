@@ -30,7 +30,7 @@ if (start < 0 || end < 0) {
 const chain = source.slice(start, end + endMarker.length);
 const first = chain.match(/^payload:\s*(\w+)/)?.[1];
 const alternatives = [...chain.matchAll(/\.or\((\w+)\)/g)].map(match => match[1]);
-if (!first || alternatives.length !== 48 || alternatives.at(-1) !== 'WalletRevokePermissionsRequest') {
+if (!first || alternatives.length !== 47 || alternatives.at(-1) !== 'WalletRevokePermissionsRequest') {
   throw new Error(`Unexpected RPC schema alternatives (found ${alternatives.length}); refusing to patch`);
 }
 const union = `payload: z.union([\n            ${[first, ...alternatives].join(',\n            ')}\n          ])`;
