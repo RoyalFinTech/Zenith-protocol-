@@ -157,3 +157,13 @@ assert.ok(html.includes("forced-color-adjust:none"));
 assert.ok(html.includes("demo-switch-nav:active"));
 
 assert.match(html,/walletSafetyNotice\(\) \+ walletPrincipalMarkup\(\)/, 'production wallet page must display the verified principal balance panel');
+
+assert.match(html,/function depositModal\(\)/, 'The production member workspace must expose a dedicated USDT deposit modal');
+assert.match(html,/data-action="deposit">Deposit USDT/, 'Production navigation must expose a clearly labelled Deposit USDT action');
+assert.match(html,/if\(action==="deposit"\)[\s\S]*?depositModal\(\);return;/, 'Deposit action must open the real USDT deposit flow');
+assert.doesNotMatch(html,/if\(action==="deposit"\)[\s\S]{0,300}?purchaseModal\(\)/, 'Deposit must not be routed to package purchase');
+assert.match(html,/data-action="deposit-submit"/, 'Deposit modal must submit the real wallet transfer');
+assert.match(walletBridge,/api\/deposits\/intents/, 'Wallet bridge must create an authenticated deposit intent');
+assert.match(walletBridge,/functionName:'transfer'[\s\S]*?args:\[intent\.receiver_address,parseUnits\(amount,intent\.decimals\)\]/, 'Wallet bridge must transfer exact USDT amount to the server-provided receiver');
+assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/submit/, 'Wallet bridge must submit the on-chain transaction hash');
+assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/confirm/, 'Wallet bridge must request server-side on-chain confirmation');
