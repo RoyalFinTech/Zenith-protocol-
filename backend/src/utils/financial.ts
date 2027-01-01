@@ -87,3 +87,10 @@ export function calculateWithdrawalAmounts(grossAmount: string): { gross: string
   };
   return { gross: format(grossUnits), serviceFee: '1', payoutAmount: format(grossUnits - feeUnits) };
 }
+
+
+/** Payout signing must use the exact same treasury wallet that receives member deposits. */
+export function isSameTreasuryWallet(paymentReceiverAddress: string | null | undefined, payoutSenderAddress: string | null | undefined): boolean {
+  return Boolean(paymentReceiverAddress?.trim() && payoutSenderAddress?.trim() &&
+    paymentReceiverAddress.trim().toLowerCase() === payoutSenderAddress.trim().toLowerCase());
+}
