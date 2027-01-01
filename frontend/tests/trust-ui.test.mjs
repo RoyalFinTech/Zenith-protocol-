@@ -154,3 +154,31 @@ assert.match(html, /payoutText=payout===null\?"—":\(Math\.abs\(payout\*100-Mat
 assert.match(html, /payout\.toFixed\(3\)/);
 
 assert.match(html, /\.matrix-architecture-grid\{display:grid;grid-template-columns:minmax\(0,1fr\);gap:14px\}/);
+
+
+// Demo dashboard identity, earnings split, upload and 2x4 tier filter regression coverage.
+const dashboardRoute = readFileSync(resolve(process.cwd(), "../backend/src/routes/dashboard.ts"), "utf8");
+const memberRoute = readFileSync(resolve(process.cwd(), "../backend/src/routes/me.ts"), "utf8");
+assert.match(dashboardRoute, /direct_earned/);
+assert.match(dashboardRoute, /level_earned/);
+assert.match(dashboardRoute, /reference like '%:direct:%'/);
+assert.match(dashboardRoute, /reference like '%:matrix:%'/);
+assert.match(memberRoute, /router\.put\('\/profile\/avatar'/);
+assert.match(memberRoute, /update app_users set avatar_url=\$1/);
+assert.match(html, /DIRECT EARNINGS/);
+assert.match(html, /LEVEL EARNINGS/);
+assert.match(html, /TOTAL EARNINGS/);
+assert.match(html, /dash-member-identity/);
+assert.match(html, /ID No\./);
+assert.match(html, /topAvatar\.innerHTML=avatarFace/);
+assert.match(html, /sideAvatar\.innerHTML=avatarFace/);
+assert.doesNotMatch(html, /topAvatar\.textContent=initials/);
+assert.doesNotMatch(html, /sideAvatar\.textContent=initials/);
+assert.match(html, /id="profilePhotoButton" data-action="profile-photo-pick"/);
+assert.match(html, /file\.size>12\*1024\*1024/);
+assert.match(html, /ctx\.drawImage\(image,Math\.round\(\(420-w\)\/2\)/);
+assert.match(html, /id="tierSelect"/);
+assert.match(html, /tierFilter=String\(\$\("#tierSelect"\)/);
+assert.match(html, /matrix-you-marker/);
+assert.match(css, /dash-earnings-highlights/);
+assert.match(css, /matrix-tier-summary/);
