@@ -1,6 +1,7 @@
 import { pool, query } from '../db.js';
 import { env } from '../config.js';
-import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseUnits } from 'viem';
+import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http } from 'viem';
+import { matchExactIncomingTransfer } from './exact-transfer-match.js';
 import { bsc } from 'viem/chains';
 
 const client = createPublicClient({ chain: bsc, transport: http(env.bscRpcUrl, { timeout: 12_000 }) });
@@ -93,40 +94,23 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
         and pp.asset=$2
     `, [sender, env.primaryAsset]);
 
-    const exactPurchases = pending.rows.filter((p: PendingPurchase) => {
-      try { return new Date(p.created_at).getTime() <= transferTime && parseUnits(String(p.amount), decimals) === log.args.value; }
-      catch { return false; }
-    });
-    // Also consider activation-balance deposit intents. A chain transfer must
-    // never be guessed between a package purchase and a deposit of the same
-    // amount from the same wallet.
-    const pendingDeposits = await query<PendingDepositIntent>(`
-      select id,user_id,amount,created_at,expires_at
-      from deposit_intents
-      where status='pending' and tx_hash is null
-        and chain_id=$3 and asset=$4
-        and lower(sender_wallet_address)=lower($1)
-        and lower(receiver_address)=lower($2)
-        and created_at >= now() - interval '3 hours'
-    `, [sender, receiver, env.chainId, env.primaryAsset]);
-    const exactDeposits = pendingDeposits.rows.filter((d: PendingDepositIntent) => {
-      try {
-        const createdAt = new Date(d.created_at).getTime();
-        const expiresAt = new Date(d.expires_at).getTime();
-        return createdAt <= transferTime && expiresAt > transferTime && parseUnits(String(d.amount), decimals) === log.args.value;
-      } catch { return false; }
-    });
-
-    const candidateCount = exactPurchases.length + exactDeposits.length;
-    if (candidateCount !== 1) {
-      if (candidateCount > 1) console.warn('Automatic USDT payment match is ambiguous; leaving transaction unassigned', {
-        txHash, packageCandidates: exactPurchases.length, depositCandidates: exactDeposits.length
+    const match = matchExactIncomingTransfer(
+      pending.rows,
+      pendingDeposits.rows,
+      transferTime,
+      log.args.value,
+      decimals
+    );
+    if (match.kind === 'ambiguous') {
+      console.warn('Automatic USDT payment match is ambiguous; leaving transaction unassigned', {
+        txHash, packageCandidates: match.purchaseCount, depositCandidates: match.depositCount
       });
       continue;
     }
+    if (match.kind === 'none') continue;
 
-    if (exactPurchases.length === 1) {
-      const purchase = exactPurchases[0]!;
+    if (match.kind === 'purchase') {
+      const purchase = match.candidate;
       const saved = await query(`
         update package_purchases
         set payment_tx_hash=$2, settlement_error=null
@@ -139,7 +123,7 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
       continue;
     }
 
-    const deposit = exactDeposits[0]!;
+    const deposit = match.candidate;
     const db = await pool.connect();
     try {
       await db.query('begin');
