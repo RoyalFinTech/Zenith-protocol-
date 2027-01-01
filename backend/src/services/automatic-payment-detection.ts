@@ -1,4 +1,4 @@
-import { query } from '../db.js';
+import { pool, query } from '../db.js';
 import { env } from '../config.js';
 import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
@@ -18,6 +18,14 @@ type PendingPurchase = {
   wallet_address: string;
   amount: string;
   created_at: Date;
+};
+
+type PendingDepositIntent = {
+  id: string;
+  user_id: string;
+  amount: string;
+  created_at: Date;
+  expires_at: Date;
 };
 
 async function scanRange(fromBlock: bigint, toBlock: bigint) {
@@ -85,25 +93,94 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
         and pp.asset=$2
     `, [sender, env.primaryAsset]);
 
-    const exact = pending.rows.filter((p: PendingPurchase) => {
+    const exactPurchases = pending.rows.filter((p: PendingPurchase) => {
       try { return new Date(p.created_at).getTime() <= transferTime && parseUnits(String(p.amount), decimals) === log.args.value; }
       catch { return false; }
     });
-    // A transfer is only auto-associated when exactly one pending purchase can match it.
-    if (exact.length !== 1) {
-      if (exact.length > 1) console.warn('Automatic package payment match is ambiguous; leaving transaction unassigned', { txHash, candidateCount: exact.length });
+    // Also consider activation-balance deposit intents. A chain transfer must
+    // never be guessed between a package purchase and a deposit of the same
+    // amount from the same wallet.
+    const pendingDeposits = await query<PendingDepositIntent>(`
+      select id,user_id,amount,created_at,expires_at
+      from deposit_intents
+      where status='pending' and tx_hash is null
+        and chain_id=$3 and asset=$4
+        and lower(sender_wallet_address)=lower($1)
+        and lower(receiver_address)=lower($2)
+        and created_at >= now() - interval '3 hours'
+    `, [sender, receiver, env.chainId, env.primaryAsset]);
+    const exactDeposits = pendingDeposits.rows.filter((d: PendingDepositIntent) => {
+      try {
+        const createdAt = new Date(d.created_at).getTime();
+        const expiresAt = new Date(d.expires_at).getTime();
+        return createdAt <= transferTime && expiresAt > transferTime && parseUnits(String(d.amount), decimals) === log.args.value;
+      } catch { return false; }
+    });
+
+    const candidateCount = exactPurchases.length + exactDeposits.length;
+    if (candidateCount !== 1) {
+      if (candidateCount > 1) console.warn('Automatic USDT payment match is ambiguous; leaving transaction unassigned', {
+        txHash, packageCandidates: exactPurchases.length, depositCandidates: exactDeposits.length
+      });
       continue;
     }
 
-    const purchase = exact[0]!;
-    const saved = await query(`
-      update package_purchases
-      set payment_tx_hash=$2, settlement_error=null
-      where id=$1 and status='pending' and payment_tx_hash is null
-      returning id
-    `, [purchase.id, txHash]);
-    if (saved.rowCount) {
-      console.info('Automatic USDT payment detected and linked to pending purchase', { purchaseId: purchase.id, txHash, blockNumber: Number(log.blockNumber) });
+    if (exactPurchases.length === 1) {
+      const purchase = exactPurchases[0]!;
+      const saved = await query(`
+        update package_purchases
+        set payment_tx_hash=$2, settlement_error=null
+        where id=$1 and status='pending' and payment_tx_hash is null
+        returning id
+      `, [purchase.id, txHash]);
+      if (saved.rowCount) {
+        console.info('Automatic USDT payment detected and linked to pending purchase', { purchaseId: purchase.id, txHash, blockNumber: Number(log.blockNumber) });
+      }
+      continue;
+    }
+
+    const deposit = exactDeposits[0]!;
+    const db = await pool.connect();
+    try {
+      await db.query('begin');
+      const claim = await db.query(`
+        insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+        values($1,$2,'deposit_intent',$3,$4)
+        on conflict do nothing returning id
+      `, [env.chainId, txHash, deposit.id, deposit.user_id]);
+      if (!claim.rowCount) {
+        await db.query('rollback');
+        console.warn('Automatic deposit payment was already claimed; leaving intent unchanged', { depositIntentId: deposit.id, txHash });
+        continue;
+      }
+      const linked = await db.query(`
+        update deposit_intents
+        set tx_hash=$2,updated_at=now()
+        where id=$1 and user_id=$3 and status='pending' and tx_hash is null
+          and created_at <= to_timestamp($4 / 1000.0)
+          and expires_at > to_timestamp($4 / 1000.0)
+        returning id
+      `, [deposit.id, txHash, deposit.user_id, transferTime]);
+      if (!linked.rowCount) {
+        await db.query('rollback');
+        continue;
+      }
+      await db.query(`
+        insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
+        values($1,'deposit_transaction_auto_detected','deposit_intent',$2,$3::jsonb)
+      `, [deposit.user_id, deposit.id, JSON.stringify({
+        txHash, chainId: env.chainId, blockNumber: log.blockNumber.toString(),
+        transferLogIndex: log.logIndex, amount: deposit.amount
+      })]);
+      await db.query('commit');
+      console.info('Automatic USDT payment detected and linked to deposit intent', {
+        depositIntentId: deposit.id, txHash, blockNumber: Number(log.blockNumber)
+      });
+    } catch (error) {
+      await db.query('rollback').catch(() => {});
+      throw error;
+    } finally {
+      db.release();
     }
   }
 }
