@@ -22,14 +22,18 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
     if(!canTransitionWithdrawal(current.status,nextStatus)){
       throw new HttpError(409,`Invalid withdrawal transition ${current.status} -> ${nextStatus}`);
     }
-    if(nextStatus==='failed' && current.status==='processing'){
-      const submittedPayout=await client.query(
+    if(['rejected','failed'].includes(nextStatus)){
+      // A prepared transaction may already have been broadcast by the treasury
+      // wallet even if its hash has not yet been saved. Never release the member
+      // reservation while a prepared/submitted payout could still settle.
+      const activePayout=await client.query(
         `select id from withdrawal_payout_intents
-         where withdrawal_request_id=$1 and status='submitted' limit 1`,
+         where withdrawal_request_id=$1 and status in ('prepared','submitted')
+         order by created_at desc for update`,
         [withdrawalId]
       );
-      if(submittedPayout.rowCount){
-        throw new HttpError(409,'A payout transaction has already been broadcast. Verify its on-chain receipt first; do not release the member reservation while it may still succeed.');
+      if(activePayout.rowCount){
+        throw new HttpError(409,'A payout intent is prepared or submitted. Reconcile its on-chain status before rejecting or failing this withdrawal; the member reservation remains held.');
       }
     }
     if(['rejected','failed'].includes(nextStatus) && !reason){
@@ -126,8 +130,15 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
   const client=await pool.connect();
   try{
     await client.query('begin');
+    const lockedWithdrawal=(await client.query<{status:string;destination_address:string;payout_amount:string;asset:string}>(
+      `select status,destination_address,payout_amount::text,asset from withdrawal_requests where id=$1 for update`,[withdrawalId])).rows[0];
+    if(!lockedWithdrawal||lockedWithdrawal.status!=='processing'||lockedWithdrawal.asset!==env.primaryAsset||
+       lockedWithdrawal.destination_address.toLowerCase()!==row.destination_address.toLowerCase()||
+       lockedWithdrawal.payout_amount!==row.payout_amount){
+      throw new HttpError(409,'Withdrawal changed while the payout transaction was being verified');
+    }
     const current=(await client.query<{status:string;tx_hash:string|null}>(
-      `select status,tx_hash from withdrawal_payout_intents where id=$1 for update`,[intent.id])).rows[0];
+      `select status,tx_hash from withdrawal_payout_intents where id=$1 and withdrawal_request_id=$2 for update`,[intent.id,withdrawalId])).rows[0];
     if(current?.status==='submitted'&&current.tx_hash?.toLowerCase()===normalized.toLowerCase()){
       await client.query('commit');
       return {status:'submitted',txHash:current.tx_hash};
