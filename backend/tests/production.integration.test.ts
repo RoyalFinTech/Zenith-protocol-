@@ -922,7 +922,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       '2x4-starter': { price:'10.00000000', tier:'starter', direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,25,25,20] },
       '2x4-growth':  { price:'25.00000000', tier:'growth',  direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,25,25,20] },
       '2x4-elite':   { price:'50.00000000', tier:'elite',   direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,25,25,20] },
-      '2x6-starter': { price:'30.00000000', tier:'starter', direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] },
+      '2x6-starter': { price:'50.00000000', tier:'starter', direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] },
       '2x6-growth':  { price:'60.00000000', tier:'growth',  direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] },
       '2x6-elite':   { price:'120.00000000',tier:'elite',   direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] }
     } as const;
@@ -1142,7 +1142,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(catalog.status).toBe(200);
     const packages = (await catalog.json()).packages as Array<{code:string;price:string|null}>;
     expect(packages.find(x => x.code === '2x4-starter')?.price).toBe('10.00000000');
-    expect(packages.find(x => x.code === '2x6-starter')?.price).toBe('30.00000000');
+    expect(packages.find(x => x.code === '2x6-starter')?.price).toBe('50.00000000');
     expect((await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) })).status).toBe(201);
     const summaryAfterWithdrawal=await request('/api/dashboard/summary',{headers:authorization});
     expect(summaryAfterWithdrawal.status).toBe(200);
@@ -1241,7 +1241,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const previousDemoMode = env.demoMode;
     env.demoMode = true;
     let purchaseId = '';
+    let nextPurchaseId = '';
     let depositId = '';
+    let adminId = '';
     try {
       const authorization = await freshMemberAuthorization();
       const lockedNextProgram = await request('/api/packages/purchases', {
@@ -1250,16 +1252,17 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(lockedNextProgram.status).toBe(409);
       expect((await lockedNextProgram.json()).error).toMatch(/2×4 position reaches Elite/);
       await database.pool.query(
-        `update matrix_memberships set package_tier='elite' where user_id=$1 and program_id=(select id from programs where code='2x4')`,
+        `update matrix_memberships set package_tier='growth' where user_id=$1 and program_id=(select id from programs where code='2x4')`,
         [userId]
       );
       const purchaseResponse = await request('/api/packages/purchases', {
-        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x6-starter'})
+        method:'POST', headers:authorization, body:JSON.stringify({packageCode:'2x4-elite'})
       });
       expect(purchaseResponse.status).toBe(201);
       const purchaseData = await purchaseResponse.json() as {purchase:{id:string;amount:string;simulation:boolean}};
       purchaseId = purchaseData.purchase.id;
       expect(purchaseData.purchase.simulation).toBe(true);
+      expect(purchaseData.purchase.amount).toBe('50.00000000');
 
       const insufficient = await request(`/api/packages/purchases/${purchaseId}/confirm`, {
         method:'POST', headers:authorization, body:'{}'
@@ -1270,7 +1273,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect((await emptyBalance.json()).principalBalance).toBe('0');
 
       const createdDeposit = await request('/api/packages/deposits', {
-        method:'POST', headers:authorization, body:JSON.stringify({amount:'30'})
+        method:'POST', headers:authorization, body:JSON.stringify({amount:'50'})
       });
       expect(createdDeposit.status).toBe(201);
       const depositData = await createdDeposit.json() as {deposit:{id:string}};
@@ -1281,7 +1284,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       });
       expect(confirmedDeposit.status).toBe(200);
       const confirmedDepositData = await confirmedDeposit.json();
-      expect(confirmedDepositData.principalBalance).toBe('30.00000000');
+      expect(confirmedDepositData.principalBalance).toBe('50.00000000');
       expect(confirmedDepositData.simulated).toBe(true);
       const principalCannotBeWithdrawn = await request('/api/transactions/withdrawals', {
         method:'POST', headers:authorization,
@@ -1330,7 +1333,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
         });
         expect(failedActivation.status).toBe(500);
         const rolledBackBalance = await request('/api/packages/deposits/balance', {headers:authorization});
-        expect((await rolledBackBalance.json()).principalBalance).toBe('30.00000000');
+        expect((await rolledBackBalance.json()).principalBalance).toBe('50.00000000');
         const pendingPurchase = await database.pool.query<{status:string}>(
           `select status from package_purchases where id=$1`, [purchaseId]
         );
@@ -1359,38 +1362,78 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const finalBalance = await request('/api/packages/deposits/balance', {headers:authorization});
       const finalPrincipal = await finalBalance.json();
       expect(finalPrincipal).toMatchObject({
-        principalBalance:'0.00000000',totalDeposited:'30.00000000',totalActivated:'30.00000000',
+        principalBalance:'0.00000000',totalDeposited:'50.00000000',totalActivated:'50.00000000',
         simulated:true
       });
       expect(finalPrincipal.depositHistory).toHaveLength(1);
-      expect(finalPrincipal.depositHistory[0]).toMatchObject({amount:'30.00000000',status:'confirmed',ledger_status:'confirmed'});
+      expect(finalPrincipal.depositHistory[0]).toMatchObject({amount:'50.00000000',status:'confirmed',ledger_status:'confirmed'});
       expect(finalPrincipal.activationHistory).toHaveLength(1);
-      expect(finalPrincipal.activationHistory[0]).toMatchObject({amount:'30.00000000',activation_status:'confirmed',package_code:'2x6-starter'});
+      expect(finalPrincipal.activationHistory[0]).toMatchObject({amount:'50.00000000',activation_status:'confirmed',package_code:'2x4-elite'});
+      const earnings = await database.pool.query<{earned:string}>(
+        `select coalesce(sum(amount),0)::text as earned from ledger_transactions
+         where user_id=$1 and type='earned' and status='completed'`,
+        [userId]
+      );
+      expect(earnings.rows[0]?.earned).toBe('5.00000000');
+
+      const adminEmail=`ci-principal-audit-${randomUUID().slice(0,8)}@example.test`;
+      const adminPassword='CI-Demo-Principal-Audit-Passphrase-2027!';
+      adminId=randomUUID();
+      await database.pool.query(
+        `insert into admin_users(id,email,password_hash,role,is_active) values($1,$2,$3,'super_admin',true)`,
+        [adminId,adminEmail,await hashAdminPassword(adminPassword)]
+      );
+      const adminLoginResponse=await request('/api/admin-portal/login',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({email:adminEmail,password:adminPassword})
+      });
+      expect(adminLoginResponse.status).toBe(200);
+      const adminLoginData=await adminLoginResponse.json() as {token:string};
+      const adminCharts=await request('/api/admin-portal/charts?days=7&granularity=day',{
+        headers:{Authorization:`Bearer ${adminLoginData.token}`}
+      });
+      expect(adminCharts.status).toBe(200);
+      const adminChartData=await adminCharts.json() as {mode:string;principalAccounting:{total_deposited:string;principal_used:string;principal_available:string}};
+      expect(adminChartData.mode).toBe('demo-simulation');
+      expect(adminChartData.principalAccounting).toMatchObject({
+        total_deposited:'50.00000000',principal_used:'50.00000000',principal_available:'0.00000000'
+      });
+      expect(Number(adminChartData.principalAccounting.total_deposited)).toBeCloseTo(
+        Number(adminChartData.principalAccounting.principal_used)+Number(adminChartData.principalAccounting.principal_available)
+      );
+
+      const unlockedNextProgram=await request('/api/packages/purchases',{
+        method:'POST',headers:authorization,body:JSON.stringify({packageCode:'2x6-starter'})
+      });
+      expect(unlockedNextProgram.status).toBe(201);
+      const unlockedNextData=await unlockedNextProgram.json() as {purchase:{id:string;amount:string;simulation:boolean}};
+      nextPurchaseId=unlockedNextData.purchase.id;
+      expect(unlockedNextData.purchase.simulation).toBe(true);
+
       const noRealPayment = await request(`/api/packages/purchases/${purchaseId}/submit`, {
         method:'POST', headers:authorization, body:JSON.stringify({txHash:`0x${'a'.repeat(64)}`})
       });
       expect(noRealPayment.status).toBe(410);
     } finally {
+      if (nextPurchaseId) await database.pool.query('delete from package_purchases where id=$1',[nextPurchaseId]);
       if (purchaseId) {
         await database.pool.query('delete from matrix_earnings where purchase_id=$1', [purchaseId]);
         await database.pool.query('delete from platform_revenue_ledger where package_purchase_id=$1', [purchaseId]);
-        await database.pool.query(`update matrix_nodes set status='available',user_id=null,activated_at=null
-          where id in (select node_id from matrix_memberships where user_id=$1
-            and package_id=(select package_id from package_purchases where id=$2))`, [userId,purchaseId]);
-        await database.pool.query(`delete from matrix_memberships where user_id=$1
-          and package_id=(select package_id from package_purchases where id=$2)`, [userId,purchaseId]);
-        await database.pool.query('alter table public.demo_deposit_ledger_entries disable trigger demo_deposit_ledger_entries_immutable');
-        try {
-          await database.pool.query('delete from demo_deposit_ledger_entries where user_id=$1', [userId]);
-        } finally {
-          await database.pool.query('alter table public.demo_deposit_ledger_entries enable trigger demo_deposit_ledger_entries_immutable');
-        }
-        await database.pool.query('delete from ledger_transactions where reference in ($1,$2)', [`demo-deposit:${depositId}`,`package:${purchaseId}:payment`]);
-        await database.pool.query('delete from package_purchases where id=$1', [purchaseId]);
+        await database.pool.query(`update matrix_memberships set package_id=null,package_tier='starter',updated_at=now()
+          where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
+      }
+      await database.pool.query('alter table public.demo_deposit_ledger_entries disable trigger demo_deposit_ledger_entries_immutable');
+      try {
+        await database.pool.query('delete from demo_deposit_ledger_entries where user_id=$1', [userId]);
+      } finally {
+        await database.pool.query('alter table public.demo_deposit_ledger_entries enable trigger demo_deposit_ledger_entries_immutable');
       }
       if (depositId) {
+        await database.pool.query('delete from ledger_transactions where reference in ($1,$2)', [`demo-deposit:${depositId}`,`package:${purchaseId}:payment`]);
         await database.pool.query('delete from demo_deposit_intents where id=$1', [depositId]);
       }
+      if (purchaseId) await database.pool.query('delete from package_purchases where id=$1', [purchaseId]);
+      if (adminId) await database.pool.query('delete from admin_users where id=$1',[adminId]);
       env.demoMode = previousDemoMode;
     }
   });
