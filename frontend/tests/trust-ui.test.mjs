@@ -169,6 +169,6 @@ assert.match(html, /id="tierSelect"/);
 assert.match(html, /tierFilter=String\(\$\("#tierSelect"\)/);
 assert.match(html, /matrix-tier-summary/);
 assert.match(html, /matrix-you-marker/);
-assert.match(html, /current-position circle/);
+assert.match(dashboardCss, /current-position circle/);
 assert.match(html, /ownMatrixPosition=appState\.matrix\['2x4'\]\.find/);
 assert.match(html, /Your membership, your matrix, all in one clear view\./);
