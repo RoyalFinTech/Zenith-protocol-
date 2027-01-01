@@ -1304,6 +1304,10 @@ describeProduction('production API against a real PostgreSQL test database', () 
         'update demo_deposit_ledger_entries set amount=amount+1 where deposit_intent_id=$1',
         [depositId]
       )).rejects.toThrow(/append-only/);
+      await expect(database.pool.query(
+        'delete from demo_deposit_ledger_entries where deposit_intent_id=$1',
+        [depositId]
+      )).rejects.toThrow(/append-only/);
 
       await database.pool.query(`
         create or replace function public.ci_fail_demo_activation_audit() returns trigger
