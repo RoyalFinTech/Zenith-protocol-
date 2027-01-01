@@ -204,4 +204,4 @@ assert.match(html, /avatarData:data\.user\.avatar_url/);
 assert.match(html, /file\.size>12\*1024\*1024/);
 assert.match(html, /Choose a JPG, PNG or WebP image/);
 assert.match(html, /ctx\.drawImage\(image,Math\.round\(\(420-w\)\/2\)/);
-assert.match(html, /Photo has been saved to your account/);
+assert.match(html, /Your photo has been saved to your account/);
