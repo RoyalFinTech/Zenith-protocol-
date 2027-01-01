@@ -152,3 +152,5 @@ assert.doesNotThrow(() => new vm.Script(html.slice(pdfStart, pdfEnd)), "PDF stat
 
 assert.match(html, /payoutText=payout===null\?"—":\(Math\.abs\(payout\*100-Math\.round\(payout\*100\)\)/);
 assert.match(html, /payout\.toFixed\(3\)/);
+
+assert.match(html, /\.matrix-architecture-grid\{display:grid;grid-template-columns:minmax\(0,1fr\);gap:14px\}/);
