@@ -8,6 +8,7 @@ import { transitionAdminWithdrawal, completeAdminWithdrawal, submitAdminWithdraw
 import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, getAddress, http, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { env } from '../config.js';
+import { isSameTreasuryWallet } from '../utils/financial.js';
 import { upsertAdminAlert, resolveAdminAlert, recordAdminLoginFailure } from '../services/admin-alerts.js';
 import { sendUserPushNotification } from '../services/notifications.js';
 import { enqueueTelegramAnnouncement, enqueueTelegramForUser, publishTelegramChannelAnnouncement, getTelegramChannelStatus } from '../services/telegram.js';
@@ -337,7 +338,7 @@ router.post('/withdrawals/:withdrawalId/prepare-payout',async(req,res,next)=>{le
   const withdrawalId=String(req.params.withdrawalId);
   if(!/^[0-9a-f-]{36}$/i.test(withdrawalId))throw new HttpError(400,'Invalid withdrawal request ID');
   if(!env.paymentReceiverAddress||!env.payoutSenderAddress)throw new HttpError(503,'Treasury wallet is not configured');
-  if(env.paymentReceiverAddress.toLowerCase()!==env.payoutSenderAddress.toLowerCase())throw new HttpError(503,'Payout signer must match the selected shared treasury wallet');
+  if(!isSameTreasuryWallet(env.paymentReceiverAddress,env.payoutSenderAddress))throw new HttpError(503,'Payout signer must match the selected shared treasury wallet');
   if(!env.usdtContractAddress)throw new HttpError(503,'USDT contract is not configured');
   const maxPerPayout=String(env.treasuryMaxPayoutUsdt||'0'),dailyLimit=String(env.treasuryDailyPayoutLimitUsdt||'0');
   if(!/^\d+(?:\.\d{1,8})?$/.test(maxPerPayout)||Number(maxPerPayout)<=0||
