@@ -197,6 +197,7 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
       throw new HttpError(409,'Submit the matching wallet-broadcast transaction hash before verifying this payout');
     const tx=await publicClient.getTransaction({hash:normalizedTxHash}).catch(()=>null);
     if(!tx) throw new HttpError(400,'Payout transaction was not found on BNB Smart Chain');
+    if(tx.value!==0n) throw new HttpError(400,'USDT payout transactions must not include native BNB value');
     if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId) throw new HttpError(400,'Payout transaction is on the wrong network');
     if(!tx.from||tx.from.toLowerCase()!==payoutSender.toLowerCase()) throw new HttpError(403,'Payout sender does not match the configured treasury address');
     if(!tx.to||tx.to.toLowerCase()!==token.toLowerCase()) throw new HttpError(400,'Payout transaction is not a USDT token transfer');
