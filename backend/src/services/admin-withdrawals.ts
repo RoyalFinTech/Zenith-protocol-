@@ -112,6 +112,7 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
     throw new HttpError(409,'The prepared payout intent no longer matches the withdrawal request or treasury configuration');
   const tx=await publicClient.getTransaction({hash:normalized}).catch(()=>null);
   if(!tx)throw new HttpError(409,'The wallet transaction is not visible on BNB Smart Chain yet; retry saving this same hash');
+  if(tx.value!==0n)throw new HttpError(400,'USDT payout transactions must not include native BNB value');
   if(tx.chainId!=null&&Number(tx.chainId)!==env.chainId)throw new HttpError(400,'Payout transaction is on the wrong network');
   if(!tx.from||tx.from.toLowerCase()!==sender.toLowerCase())throw new HttpError(403,'Payout sender does not match the treasury wallet');
   if(tx.nonce!==Number(intent.nonce))throw new HttpError(409,'Payout transaction nonce does not match the reserved treasury nonce');
