@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { calculateWithdrawalAmounts, canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, isSameTreasuryWallet, normalizeMatrixDistributionRules, referralCodeForPackage } from '../src/utils/financial.js';
 import { HttpError, parseLimit } from '../src/utils/http.js';
 
@@ -146,5 +148,22 @@ describe('package referral code scope', () => {
 
   it('normalizes blank Starter input to no referral', () => {
     expect(referralCodeForPackage('starter', '   ')).toBeNull();
+  });
+});
+
+describe('reverted treasury payout accounting', () => {
+  it('records actual BNB gas, audit and member notification before releasing the reservation', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/services/admin-withdrawals.ts'), 'utf8');
+    const start = source.indexOf("if(receipt.status!=='success')");
+    const end = source.indexOf('const currentBlock=', start);
+    const reverted = source.slice(start, end);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(reverted).toContain('receipt.gasUsed*receipt.effectiveGasPrice');
+    expect(reverted).toContain("kind,amount,asset,tx_hash,metadata");
+    expect(reverted).toContain("'network_gas'");
+    expect(reverted).toContain("'withdrawal_payout_reverted'");
+    expect(reverted).toContain("'Withdrawal failed'");
+    expect(reverted.indexOf("await client.query('commit')")).toBeGreaterThan(reverted.indexOf('update ledger_transactions'));
+    expect(reverted.indexOf('throw new HttpError')).toBeGreaterThan(reverted.indexOf("await client.query('commit')"));
   });
 });
