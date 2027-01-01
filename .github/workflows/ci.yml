@@ -78,6 +78,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      - run: npm run test:reown-wallet
       - run: npm run test:login
       - run: npm run test:trust-ui
       - run: npm run test:telegram-ui
