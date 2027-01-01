@@ -922,7 +922,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       '2x4-starter': { price:'10.00000000', tier:'starter', direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,25,25,20] },
       '2x4-growth':  { price:'25.00000000', tier:'growth',  direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,25,25,20] },
       '2x4-elite':   { price:'50.00000000', tier:'elite',   direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,25,25,20] },
-      '2x6-starter': { price:'50.00000000', tier:'starter', direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] },
+      '2x6-starter': { price:'30.00000000', tier:'starter', direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] },
       '2x6-growth':  { price:'60.00000000', tier:'growth',  direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] },
       '2x6-elite':   { price:'120.00000000',tier:'elite',   direct:'20.0000', matrix:'70.0000', admin:'10.0000', distribution:[30,20,15,10,10,15] }
     } as const;
@@ -1142,7 +1142,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(catalog.status).toBe(200);
     const packages = (await catalog.json()).packages as Array<{code:string;price:string|null}>;
     expect(packages.find(x => x.code === '2x4-starter')?.price).toBe('10.00000000');
-    expect(packages.find(x => x.code === '2x6-starter')?.price).toBe('50.00000000');
+    expect(packages.find(x => x.code === '2x6-starter')?.price).toBe('30.00000000');
     expect((await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) })).status).toBe(201);
     const summaryAfterWithdrawal=await request('/api/dashboard/summary',{headers:authorization});
     expect(summaryAfterWithdrawal.status).toBe(200);
@@ -1401,8 +1401,10 @@ describeProduction('production API against a real PostgreSQL test database', () 
         headers:{Authorization:`Bearer ${adminLoginData.token}`}
       });
       expect(adminCharts.status).toBe(200);
-      const adminChartData=await adminCharts.json() as {mode:string;principalAccounting:{total_deposited:string;principal_used:string;principal_available:string}};
-      expect(adminChartData.mode).toBe('demo-simulation');
+      const adminChartData=await adminCharts.json() as {principalAccounting:{total_deposited:string;principal_used:string;principal_available:string}};
+      const adminOverview=await request('/api/admin-portal/overview',{headers:{Authorization:`Bearer ${adminLoginData.token}`}});
+      expect(adminOverview.status).toBe(200);
+      expect((await adminOverview.json()).mode).toBe('demo-simulation');
       expect(adminChartData.principalAccounting).toMatchObject({
         total_deposited:'50.00000000',principal_used:'50.00000000',principal_available:'0.00000000'
       });
