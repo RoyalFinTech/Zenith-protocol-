@@ -164,7 +164,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
         method:'POST',headers,body:JSON.stringify({txHash})
       });
       expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({status:'confirmed',depositId:intentId,amount:'10',asset:'USDT',confirmations:requiredConfirmations});
+      expect(await response.json()).toMatchObject({status:'confirmed',depositId:intentId,amount:'10.00000000',asset:'USDT',confirmations:requiredConfirmations});
       const persisted=await database.pool.query<{status:string;confirmations:number;tx_hash:string|null}>(`
         select status,confirmations,tx_hash from deposit_intents where id=$1
       `,[intentId]);
@@ -173,7 +173,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
         select count(*)::text as count,coalesce(sum(amount),0)::text as amount
         from deposit_ledger_entries where deposit_intent_id=$1 and entry_type='verified_deposit'
       `,[intentId]);
-      expect(credits.rows[0]).toEqual({count:'1',amount:'10'});
+      expect(credits.rows[0]).toEqual({count:'1',amount:'10.00000000'});
       const repeated=await request(`/api/deposits/intents/${intentId}/confirm`,{
         method:'POST',headers,body:JSON.stringify({txHash})
       });
