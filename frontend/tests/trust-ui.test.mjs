@@ -118,3 +118,23 @@ assert.match(html, /WALLET CONNECTED/);
 assert.match(html, /BACKEND SYNCED/);
 assert.match(html, /walletReady\?"status-dot-live":""/);
 assert.match(html, /backendReady\?"status-dot-live":""/);
+
+ 
+// Member notification controls, numeric unread badges, branded PDF statements,
+// and the isolated authenticated avatar upload route must remain wired.
+assert.match(html, /notification-count-badge/);
+assert.match(html, /topbarNotificationCount/);
+assert.match(html, /publicNotificationCount/);
+assert.match(html, /unread\?\"99\+\"/);
+assert.match(html, /zenitHideTransactionPopupsV1/);
+assert.match(html, /transaction-popup-toggle/);
+assert.match(html, /zenitDismissedPackageStatusesV1/);
+assert.match(html, /zenitDismissedWithdrawalStatusesV1/);
+assert.match(html, /Don’t show this package update again/);
+assert.match(html, /Don’t show this withdrawal update again/);
+assert.match(html, /async function downloadPdfStatement\(\)/);
+assert.match(html, /application\/pdf/);
+assert.match(html, /Zenit-Protocol-Transaction-Statement-/);
+assert.doesNotMatch(html, /zenit-transactions\.csv/);
+assert.match(html, /\/api\/me\/profile\/avatar/);
+assert.match(html, /method:\"PUT\"/);
