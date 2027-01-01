@@ -150,8 +150,8 @@ assert.match(html,/\.demo-switch-nav:active\{transform:translateY\(0\) scale\(\.
 assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.demo-switch-nav/);
 
 // Regression guard: explicitly pin the gold background image and colour over generic hover styles.
-assert.match(html,/html body #appShell \\.sidebar \\.nav button\\.demo-switch-nav:hover/);
-assert.match(html,/background-color:#f4bd36!important/);
-assert.match(html,/background-image:linear-gradient\\(112deg,#fff0a8 0%,#ffdc68 44%,#f2b52a 100%\\)!important/);
-assert.match(html,/forced-color-adjust:none/);
-assert.match(html,/demo-switch-nav:active/);
+assert.ok(html.includes("html body #appShell .sidebar .nav button.demo-switch-nav:hover"));
+assert.ok(html.includes("background-color:#f4bd36!important"));
+assert.ok(html.includes("background-image:linear-gradient(112deg,#fff0a8 0%,#ffdc68 44%,#f2b52a 100%)!important"));
+assert.ok(html.includes("forced-color-adjust:none"));
+assert.ok(html.includes("demo-switch-nav:active"));
