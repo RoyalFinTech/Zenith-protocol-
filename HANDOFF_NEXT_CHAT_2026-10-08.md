@@ -641,3 +641,12 @@ Do not merge or deploy either draft PR merely because CI passes. Do not enable r
 - Payout transaction-hash submission now updates the payout intent and writes the corresponding admin audit event in the same PostgreSQL transaction. This prevents a persisted submitted hash from being returned as successful when its audit write failed.
 - Follow-up commit: `62c4bf552088885e7f648d0bd68ebe7fb412ee18`; backend and frontend CI were queued at the time of this checkpoint. Earlier integrated head `bdad5d98477b92bb068997681586844f4a54e62c` passed both CI jobs.
 - Demo port is tracked separately in draft PR #201; it only adds simulated gross/fee/net withdrawal accounting and does not add a real treasury sender or real deposit route.
+
+
+## Handoff checkpoint — 2027-01-01 03:22 UTC
+
+- Continue PR #200 on `feat/financial-system-integration`; latest branch merge commit is `59eb5d75d0da550673ce8f78a489058154f46077`. It has `main` as a parent after manually reviewing and reconciling all nine mainline commits since `06e5255f`; comparison now reports zero commits behind main.
+- New test modules: `backend/tests/automatic-payment-detection.test.ts` and `backend/tests/deposit-intent-claim.test.ts`. The existing `backend/tests/production.integration.test.ts` includes a deposit-confirmation precondition test (malformed hash rejected; valid but unsubmitted hash cannot be confirmed and produces no ledger credit).
+- Scanner logic was extracted into `backend/src/services/exact-transfer-match.ts` and `backend/src/services/deposit-intent-claim.ts`; scanner now queries pending deposit intents, refuses ambiguous matches, and atomically claims/links/audits the transaction. Balance credit remains exclusively in the receipt-verifying confirmation route.
+- CI run `53081373459` on `28aeb1f` passed both backend and frontend, including clean-database migrations and integration tests. CI run `53081578551` on merge commit `59eb5d7` was running at checkpoint; verify both jobs before proceeding.
+- No production or demo deployment/migration was performed. Preserve the exact same-wallet payout invariant and separate production/demo Supabase projects. Do not deploy or enable real payouts until remaining release checks are complete.
