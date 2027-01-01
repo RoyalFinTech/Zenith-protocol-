@@ -1,7 +1,7 @@
 import { pool } from '../db.js';
 import { HttpError } from '../utils/http.js';
 import { env } from '../config.js';
-import { canTransitionWithdrawal, isUniqueConstraintViolation } from '../utils/financial.js';
+import { canTransitionWithdrawal, isSameTreasuryWallet, isUniqueConstraintViolation } from '../utils/financial.js';
 import { createPublicClient, decodeFunctionData, erc20Abi, formatEther, getAddress, http, parseEventLogs, parseUnits } from 'viem';
 import { bsc } from 'viem/chains';
 import { createUserNotification, sendUserPushNotification } from './notifications.js';
@@ -92,7 +92,7 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
   if(!/^0x[a-fA-F0-9]{64}$/.test(txHash))throw new HttpError(400,'Valid payout transaction hash required');
   const normalized=txHash as `0x${string}`;
   if(!env.paymentReceiverAddress||!env.payoutSenderAddress||
-     env.paymentReceiverAddress.toLowerCase()!==env.payoutSenderAddress.toLowerCase())
+     !isSameTreasuryWallet(env.paymentReceiverAddress,env.payoutSenderAddress))
     throw new HttpError(503,'Payouts require the configured payment receiver wallet to be the same treasury sender wallet');
   if(!env.usdtContractAddress)throw new HttpError(503,'USDT token contract is not configured');
   const sender=getAddress(env.paymentReceiverAddress),token=getAddress(env.usdtContractAddress);
@@ -170,7 +170,7 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
   if(!/^0x[a-fA-F0-9]{64}$/.test(txHash)) throw new HttpError(400,'Valid payout transaction hash required');
   const normalizedTxHash = txHash as `0x${string}`;
   if(!env.paymentReceiverAddress||!env.payoutSenderAddress||
-     env.paymentReceiverAddress.toLowerCase()!==env.payoutSenderAddress.toLowerCase())
+     !isSameTreasuryWallet(env.paymentReceiverAddress,env.payoutSenderAddress))
     throw new HttpError(503,'Payouts require the configured payment receiver wallet to be the same treasury sender wallet');
   const payoutSender=getAddress(env.paymentReceiverAddress);
   const token=getAddress(env.usdtContractAddress);
