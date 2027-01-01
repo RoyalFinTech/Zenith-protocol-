@@ -149,6 +149,7 @@ router.post('/intents/:intentId/confirm',async(req,res,next)=>{
       throw new HttpError(400,'Deposit transaction must call the configured USDT contract without a native BNB transfer');
     }
     if(!transaction.from||transaction.from.toLowerCase()!==intent.sender_wallet_address.toLowerCase()||
+      transaction.from.toLowerCase()!==req.auth!.walletAddress.toLowerCase()||
       (transaction.chainId!=null&&Number(transaction.chainId)!==Number(intent.chain_id))){
       throw new HttpError(403,'Deposit transaction sender or network does not match the registered intent');
     }
