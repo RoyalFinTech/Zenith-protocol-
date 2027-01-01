@@ -158,3 +158,17 @@ assert.match(html, /payoutText=payout===null\?"—":\(Math\.abs\(payout\*100-Mat
 assert.match(html, /payout\.toFixed\(3\)/);
 
 assert.match(html, /\.matrix-architecture-grid\{display:grid;grid-template-columns:minmax\(0,1fr\);gap:14px\}/);
+
+
+// The 2x4 matrix is a unified placement tree: Starter creates the position and
+// Growth/Elite are upgrades on that same membership. All tiers remain filterable,
+// and the authenticated member's node is explicitly marked in the static diagram.
+assert.match(html, /One structure\. Three package tiers\./);
+assert.match(html, /Starter creates a member’s matrix position/);
+assert.match(html, /id="tierSelect"/);
+assert.match(html, /tierFilter=String\(\$\("#tierSelect"\)/);
+assert.match(html, /matrix-tier-summary/);
+assert.match(html, /matrix-you-marker/);
+assert.match(html, /current-position circle/);
+assert.match(html, /ownMatrixPosition=appState\.matrix\['2x4'\]\.find/);
+assert.match(html, /Your membership, your matrix, all in one clear view\./);
