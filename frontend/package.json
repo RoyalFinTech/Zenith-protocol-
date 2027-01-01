@@ -12,11 +12,11 @@
     "test:telegram-ui": "node tests/telegram-navigation.test.mjs"
   },
   "dependencies": {
-    "@reown/appkit": "1.8.23",
-    "@reown/appkit-adapter-wagmi": "1.8.23",
+    "@reown/appkit": "1.8.24",
+    "@reown/appkit-adapter-wagmi": "1.8.24",
     "@wagmi/core": "3.6.5",
     "@walletconnect/relay-auth": "^1.1.0",
-    "@walletconnect/universal-provider": "2.21.9",
+    "@walletconnect/universal-provider": "2.26.2",
     "viem": "2.58.16",
     "wagmi": "3.7.7"
   },
