@@ -6,6 +6,7 @@ describe('demo and production financial mechanism parity', () => {
   const route = readFileSync(resolve(process.cwd(), 'src/routes/packages.ts'), 'utf8');
   const settlement = readFileSync(resolve(process.cwd(), 'src/services/package-settlement.ts'), 'utf8');
   const dashboard = readFileSync(resolve(process.cwd(), 'src/routes/dashboard.ts'), 'utf8');
+  const frontend = readFileSync(resolve(process.cwd(), '../frontend/index.html'), 'utf8');
 
   it('routes demo simulated principal and production wallet transfers through one settlement engine', () => {
     expect(route).toContain("import { settlePackagePurchase } from '../services/package-settlement.js'");
@@ -21,6 +22,13 @@ describe('demo and production financial mechanism parity', () => {
     expect(settlement).toContain('This is a simulation; no real USDT was sent on the blockchain.');
     expect(settlement).toContain("payment.kind === 'wallet_direct'");
     expect(settlement).toContain("payment.kind === 'deposit_balance'");
+  });
+
+  it('retains the same 2×4 and 2×6 matrix visual controls as production', () => {
+    expect(frontend).toContain('2×${p.levels} Matrix Architecture');
+    expect(frontend).toContain('Placement flow');
+    expect(frontend).toContain('Deposit / Buy Package');
+    expect(frontend).toContain('function renderMatrix()');
   });
 
   it('returns the same dashboard principal-balance fields as production', () => {
