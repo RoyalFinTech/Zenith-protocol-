@@ -46,6 +46,8 @@ assert.match(html, /matrix_distribution/);
 assert.match(html, /\["starter","growth","elite"\]/);
 assert.match(html, /LEVEL DISTRIBUTION/);
 assert.match(html, /package-tier-breakdown/);
+assert.match(html, /payoutText=payout===null/);
+assert.match(html, /payout\.toFixed\(3\)/);
 assert.doesNotMatch(html, /starterPrice|distributionForLevel/);
 
 assert.doesNotMatch(html, /\b20% direct referral, 70% matrix pool and 10% platform administration\b/);
