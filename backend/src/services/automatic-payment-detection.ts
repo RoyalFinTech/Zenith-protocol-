@@ -1,6 +1,8 @@
-import { query } from '../db.js';
+import { pool, query } from '../db.js';
 import { env } from '../config.js';
-import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseUnits } from 'viem';
+import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http } from 'viem';
+import { matchExactIncomingTransfer } from './exact-transfer-match.js';
+import { linkDetectedDepositIntent } from './deposit-intent-claim.js';
 import { bsc } from 'viem/chains';
 
 const client = createPublicClient({ chain: bsc, transport: http(env.bscRpcUrl, { timeout: 12_000 }) });
@@ -18,6 +20,14 @@ type PendingPurchase = {
   wallet_address: string;
   amount: string;
   created_at: Date;
+};
+
+type PendingDepositIntent = {
+  id: string;
+  user_id: string;
+  amount: string;
+  created_at: Date;
+  expires_at: Date;
 };
 
 async function scanRange(fromBlock: bigint, toBlock: bigint) {
@@ -66,7 +76,7 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
     const sender = getAddress(log.args.from);
     const txHash = log.transactionHash;
     const tx = await client.getTransaction({ hash: txHash }).catch(() => null);
-    if (!tx || !tx.from || getAddress(tx.from) !== sender || getAddress(tx.to ?? '0x0000000000000000000000000000000000000000') !== token) continue;
+    if (!tx || tx.value !== 0n || !tx.from || getAddress(tx.from) !== sender || getAddress(tx.to ?? '0x0000000000000000000000000000000000000000') !== token) continue;
 
     let decoded;
     try { decoded = decodeFunctionData({ abi: erc20Abi, data: tx.input }); } catch { continue; }
@@ -85,25 +95,64 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
         and pp.asset=$2
     `, [sender, env.primaryAsset]);
 
-    const exact = pending.rows.filter((p: PendingPurchase) => {
-      try { return new Date(p.created_at).getTime() <= transferTime && parseUnits(String(p.amount), decimals) === log.args.value; }
-      catch { return false; }
-    });
-    // A transfer is only auto-associated when exactly one pending purchase can match it.
-    if (exact.length !== 1) {
-      if (exact.length > 1) console.warn('Automatic package payment match is ambiguous; leaving transaction unassigned', { txHash, candidateCount: exact.length });
+    const pendingDeposits = await query<PendingDepositIntent>(`
+      select id,user_id,amount,created_at,expires_at
+      from deposit_intents
+      where status='pending' and tx_hash is null
+        and chain_id=$3 and asset=$4
+        and lower(sender_wallet_address)=lower($1)
+        and lower(receiver_address)=lower($2)
+        and created_at >= now() - interval '3 hours'
+    `, [sender, receiver, env.chainId, env.primaryAsset]);
+
+    const match = matchExactIncomingTransfer(
+      pending.rows,
+      pendingDeposits.rows,
+      transferTime,
+      log.args.value,
+      decimals
+    );
+    if (match.kind === 'ambiguous') {
+      console.warn('Automatic USDT payment match is ambiguous; leaving transaction unassigned', {
+        txHash, packageCandidates: match.purchaseCount, depositCandidates: match.depositCount
+      });
+      continue;
+    }
+    if (match.kind === 'none') continue;
+
+    if (match.kind === 'purchase') {
+      const purchase = match.candidate;
+      const saved = await query(`
+        update package_purchases
+        set payment_tx_hash=$2, settlement_error=null
+        where id=$1 and status='pending' and payment_tx_hash is null
+        returning id
+      `, [purchase.id, txHash]);
+      if (saved.rowCount) {
+        console.info('Automatic USDT payment detected and linked to pending purchase', { purchaseId: purchase.id, txHash, blockNumber: Number(log.blockNumber) });
+      }
       continue;
     }
 
-    const purchase = exact[0]!;
-    const saved = await query(`
-      update package_purchases
-      set payment_tx_hash=$2, settlement_error=null
-      where id=$1 and status='pending' and payment_tx_hash is null
-      returning id
-    `, [purchase.id, txHash]);
-    if (saved.rowCount) {
-      console.info('Automatic USDT payment detected and linked to pending purchase', { purchaseId: purchase.id, txHash, blockNumber: Number(log.blockNumber) });
+    const deposit = match.candidate;
+    const linked = await linkDetectedDepositIntent(pool, {
+      chainId: env.chainId,
+      txHash,
+      depositIntentId: deposit.id,
+      userId: deposit.user_id,
+      transferTime,
+      blockNumber: log.blockNumber,
+      transferLogIndex: log.logIndex,
+      amount: deposit.amount
+    });
+    if (linked) {
+      console.info('Automatic USDT payment detected and linked to deposit intent', {
+        depositIntentId: deposit.id, txHash, blockNumber: Number(log.blockNumber)
+      });
+    } else {
+      console.warn('Automatic deposit payment could not be claimed or intent changed; leaving it unchanged', {
+        depositIntentId: deposit.id, txHash
+      });
     }
   }
 }
