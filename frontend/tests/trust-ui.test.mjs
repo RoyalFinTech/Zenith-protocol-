@@ -182,3 +182,5 @@ assert.match(html, /tierFilter=String\(\$\("#tierSelect"\)/);
 assert.match(html, /matrix-you-marker/);
 assert.match(dashboardCss, /dash-earnings-highlights/);
 assert.match(dashboardCss, /matrix-tier-summary/);
+
+assert.match(html, /const ownPosition=getMatrix\(\)\.find\(node=>node\.participant==="Assigned member"\)/);
