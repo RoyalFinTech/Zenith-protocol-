@@ -131,7 +131,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
   it('verifies a successful BSC USDT receipt and credits the deposit ledger exactly once', async () => {
     const intentId=randomUUID();
     const txHash=`0x${randomBytes(32).toString('hex')}` as `0x${string}`;
-    const sender=privateKeyToAccount(`0x${'2'.repeat(64)}`).address;
+    const sender=testAddress;
     const tokenContractAddress=(process.env.USDT_CONTRACT_ADDRESS??'0x55d398326f99059ff775485246999027b3197955') as `0x${string}`;
     const amountRaw=10_000_000_000_000_000_000n;
     const blockHash=`0x${'b'.repeat(64)}` as `0x${string}`;
