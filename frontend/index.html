@@ -2231,7 +2231,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
       if(appState.currentPage==='admin' && localStorage.getItem('zenitAdminToken') && !appState.admin.overview) loadAdminPortal();
     }
     function bindMatrixControls(){
-      $("#programSelect")?.addEventListener("change",e=>{appState.selectedProgram=e.target.value;appState.selectedNode=1;render();});
+      $("#programSelect")?.addEventListener("change",e=>{appState.selectedProgram=e.target.value;const ownPosition=getMatrix().find(node=>node.participant==="Assigned member");appState.selectedNode=ownPosition?Number(ownPosition.id):1;render();});
       ["tierSelect","levelSelect","statusSelect","nodeSearch"].forEach(id=>$("#"+id)?.addEventListener("input",drawMatrix));
     }
     function render(){applyTheme(appState.preferences.theme,false);syncChrome();renderPage();syncChrome();}
