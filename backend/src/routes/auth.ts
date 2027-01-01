@@ -13,6 +13,53 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
+const DEMO_LAUNCH_MESSAGE = 'ZENIT_DEMO_LAUNCH_V1';
+const DEMO_APP_URL = 'https://zenith-protocol-demo-api.onrender.com';
+
+router.post('/demo-launch', requireAuth, async (req,res,next) => {
+  try {
+    const user = (await query<{wallet_address:string;account_status:string}>(`select wallet_address,account_status from app_users where id=$1`,[req.auth!.userId])).rows[0];
+    if (!user || user.account_status !== 'active') throw new HttpError(403,'An active member account is required to open Zenith Demo');
+    const ticket = randomBytes(32).toString('base64url');
+    const ticketHash = createHash('sha256').update(ticket).digest('hex');
+    await query(`insert into auth_nonces(nonce,address,issued_at,expires_at,message) values($1,$2,now(),now()+interval '90 seconds',$3)`,[ticketHash,user.wallet_address,DEMO_LAUNCH_MESSAGE]);
+    res.setHeader('Cache-Control','no-store');
+    res.status(201).json({launchUrl:`${DEMO_APP_URL}/?demo_ticket=${encodeURIComponent(ticket)}`,expiresInSeconds:90});
+  } catch (error) { next(error); }
+});
+
+router.post('/demo-launch/redeem', async (req,res,next) => {
+  const ticket = String(req.body?.ticket ?? '');
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(ticket)) return next(new HttpError(400,'A valid one-time demo launch ticket is required'));
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const ticketHash = createHash('sha256').update(ticket).digest('hex');
+    const record = (await client.query<{id:string;address:string}>(`select id,address from auth_nonces where nonce=$1 and message=$2 and used_at is null and expires_at>now() for update`,[ticketHash,DEMO_LAUNCH_MESSAGE])).rows[0];
+    if (!record) throw new HttpError(401,'This demo launch link is invalid, expired, or already used');
+    const member = (await client.query<{id:string;wallet_address:string;display_name:string;username:string|null;account_status:string}>(`select id,wallet_address,display_name,username,account_status from app_users where lower(wallet_address)=lower($1) limit 1 for update`,[record.address])).rows[0];
+    if (!member || member.account_status !== 'active') throw new HttpError(403,'The linked Zenith Protocol member account is not active');
+    const sponsor = (await client.query<{wallet_address:string;display_name:string;referral_code:string}>(`
+      select s.wallet_address,s.display_name,mr.referral_code
+      from member_referrals mr join app_users s on s.id=mr.referrer_user_id
+      where mr.referred_user_id=$1 limit 1
+    `,[member.id])).rows[0] ?? null;
+    const consumed = await client.query(`update auth_nonces set used_at=now() where id=$1 and used_at is null returning id`,[record.id]);
+    if (!consumed.rowCount) throw new HttpError(409,'This demo launch link has already been used');
+    await client.query('commit');
+    res.setHeader('Cache-Control','no-store');
+    res.json({member:{
+      walletAddress:member.wallet_address,
+      displayName:member.display_name,
+      username:member.username,
+      sponsor:sponsor ? {walletAddress:sponsor.wallet_address,displayName:sponsor.display_name,referralCode:sponsor.referral_code} : null
+    }});
+  } catch (error) {
+    await client.query('rollback').catch(()=>{});
+    next(error);
+  } finally { client.release(); }
+});
+
 // WebAuthn is intentionally frozen. Wallet signature is the sole member sign-in factor; PIN is reserved for protected transactions.
 // Keep the routes and stored credentials intact so passkeys can be re-enabled deliberately later.
 router.use('/webauthn', (_req, res) => {
