@@ -2221,7 +2221,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
  set(catalogId,"<< /Type /Catalog /Pages 2 0 R >>");
  set(fontId,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
  set(boldId,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
- if(logoBytes)set(imageId,join([enc("<< /Type /XObject /Subtype /Image /Width 256 /Height 256 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+logoBytes.length+" >>\nstream\n"),logoBytes,enc("\nendstream")]));
+ if(logoBytes)set(imageId,join([enc("<< /Type /XObject /Subtype /Image /Width "+logoWidth+" /Height "+logoHeight+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+logoBytes.length+" >>\nstream\n"),logoBytes,enc("\nendstream")]));
  const kids=[];
  const text=(x,y,size,value,bold=false,color="0.12 0.17 0.24")=>`q ${color} rg BT /${bold?"F2":"F1"} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${esc(value)}) Tj ET Q\n`;
  const rect=(x,y,w,h,color)=>`q ${color} rg ${x} ${y} ${w} ${h} re f Q\n`;
