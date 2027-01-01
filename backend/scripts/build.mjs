@@ -415,16 +415,33 @@ const systemThemeAndSupportContract = [
 const missingSystemThemeAndSupport = systemThemeAndSupportContract.filter(fragment => !indexHtml.includes(fragment) && !dashboardCssSource.includes(fragment));
 if (missingSystemThemeAndSupport.length) throw new Error(`Theme/support production contract failed: missing ${missingSystemThemeAndSupport.join(', ')}`);
 
-// Startup routing must reveal the wallet entry before attempting a network session restore.
-const nonBlockingWalletRouteContract = [
-  'const showWalletWelcome=()=>{',
-  'showWalletWelcome();',
-  'const timeout=setTimeout(()=>controller.abort(),4500);',
-  'signal:controller.signal',
-  'Only the backend-validated token may promote a returning member.'
-];
-const missingNonBlockingWalletRoute = nonBlockingWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
-if (missingNonBlockingWalletRoute.length) throw new Error(`Non-blocking wallet route contract failed: missing ${missingNonBlockingWalletRoute.join(', ')}`);
+// Live builds reveal the wallet entry before session restore. The demo build instead
+// requires a backend-validated, one-time handoff and must never fall back to wallet auth.
+const demoHandoffBuild = indexHtml.includes('meta name="zenit-demo-build" content="true"')
+  && indexHtml.includes('const demoTicket=params.get("demo_ticket")')
+  && indexHtml.includes('/api/auth/demo-launch')
+  && indexHtml.includes('await window.zenitLoadBackend?.(token)')
+  && indexHtml.includes('window.zenitShowDemoEntryRequired?.()');
+if (demoHandoffBuild) {
+  const demoHandoffContract = [
+    'const showDemoEntryRequired=',
+    'history.replaceState({},document.title,location.pathname+location.hash);',
+    'No wallet app, signature, blockchain transfer or real-funds action is requested here.',
+    'DEMO IDENTITY ACTIVE'
+  ];
+  const missingDemoHandoff = demoHandoffContract.filter(fragment => !indexHtml.includes(fragment));
+  if (missingDemoHandoff.length) throw new Error(`Demo handoff contract failed: missing ${missingDemoHandoff.join(', ')}`);
+} else {
+  const nonBlockingWalletRouteContract = [
+    'const showWalletWelcome=()=>{',
+    'showWalletWelcome();',
+    'const timeout=setTimeout(()=>controller.abort(),4500);',
+    'signal:controller.signal',
+    'Only the backend-validated token may promote a returning member.'
+  ];
+  const missingNonBlockingWalletRoute = nonBlockingWalletRouteContract.filter(fragment => !indexHtml.includes(fragment));
+  if (missingNonBlockingWalletRoute.length) throw new Error(`Non-blocking wallet route contract failed: missing ${missingNonBlockingWalletRoute.join(', ')}`);
+}
 
 
 // Guarantee the wallet welcome DOM is exposed before the large app controller runs.
