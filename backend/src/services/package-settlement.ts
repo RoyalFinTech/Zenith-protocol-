@@ -89,7 +89,7 @@ export async function settlePackagePurchase(
               union all
               select c.id,c.position,c.level
               from matrix_nodes c
-              join subtree p on c.program_id=$1 and c.position in (p.position*2,p.position*2+1)
+              join subtree p on c.program_id=$1 and c.position in (p.position*2+1,p.position*2+2)
               where c.status in ('active','available')
             )
             select n.id,n.position,n.level
@@ -101,7 +101,7 @@ export async function settlePackagePurchase(
                 select 1
                 from matrix_nodes parent
                 where parent.program_id=n.program_id
-                  and parent.position=floor(n.position/2)::int
+                  and parent.position=floor((n.position-1)/2)::int
                   and parent.status='active'
               )
             order by n.level,n.position
@@ -112,7 +112,7 @@ export async function settlePackagePurchase(
             node=candidate;
             parentNodeId=(await client.query<{id:string}>(`
               select id from matrix_nodes
-              where program_id=$1 and position=floor($2::numeric/2)::int and status='active'
+              where program_id=$1 and position=floor(($2::numeric-1)/2)::int and status='active'
               limit 1
             `,[purchase.program_id,candidate.position])).rows[0]?.id ?? null;
             if (!parentNodeId) { node=undefined; }
@@ -126,11 +126,11 @@ export async function settlePackagePurchase(
           where n.program_id=$1
             and n.status='available'
             and (
-              n.position=1
+              n.position in (1,2)
               or exists (
                 select 1 from matrix_nodes parent
                 where parent.program_id=n.program_id
-                  and parent.position=floor(n.position/2)::int
+                  and parent.position=floor((n.position-1)/2)::int
                   and parent.status='active'
               )
             )
@@ -139,9 +139,9 @@ export async function settlePackagePurchase(
         `, [purchase.program_id])).rows[0];
       }
       if (!node) throw new HttpError(409, 'No available matrix position remains in this program');
-      if (!parentNodeId && node.position > 1) {
-        parentNodeId=(await client.query<{id:string}>(`select id from matrix_nodes where program_id=$1 and position=floor($2::numeric/2)::int and status='active' limit 1`,[purchase.program_id,node.position])).rows[0]?.id ?? null;
-        if (node.position > 1 && !parentNodeId) throw new HttpError(409, 'Matrix parent position is not active');
+      if (!parentNodeId && node.position > 2) {
+        parentNodeId=(await client.query<{id:string}>(`select id from matrix_nodes where program_id=$1 and position=floor(($2::numeric-1)/2)::int and status='active' limit 1`,[purchase.program_id,node.position])).rows[0]?.id ?? null;
+        if (node.position > 2 && !parentNodeId) throw new HttpError(409, 'Matrix parent position is not active');
       }
       await client.query(`update matrix_nodes set status='active',user_id=$1,referrer_user_id=$2,activated_at=now() where id=$3`, [userId,purchase.referrer_user_id,node.id]);
       membershipRow=(await client.query<{id:string}>(`
