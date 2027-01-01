@@ -87,9 +87,11 @@ export async function transitionAdminWithdrawal(withdrawalId:string, actorAdminI
 export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdminId:string, txHash:string){
   if(!/^0x[a-fA-F0-9]{64}$/.test(txHash))throw new HttpError(400,'Valid payout transaction hash required');
   const normalized=txHash as `0x${string}`;
-  if(!env.payoutSenderAddress)throw new HttpError(503,'Payout sender is not configured');
+  if(!env.paymentReceiverAddress||!env.payoutSenderAddress||
+     env.paymentReceiverAddress.toLowerCase()!==env.payoutSenderAddress.toLowerCase())
+    throw new HttpError(503,'Payouts require the configured payment receiver wallet to be the same treasury sender wallet');
   if(!env.usdtContractAddress)throw new HttpError(503,'USDT token contract is not configured');
-  const sender=getAddress(env.payoutSenderAddress),token=getAddress(env.usdtContractAddress);
+  const sender=getAddress(env.paymentReceiverAddress),token=getAddress(env.usdtContractAddress);
   const row=(await pool.query<{status:string;destination_address:string;payout_amount:string;asset:string}>(
     `select status,destination_address,payout_amount::text,asset from withdrawal_requests where id=$1`,[withdrawalId])).rows[0];
   if(!row)throw new HttpError(404,'Withdrawal not found');
@@ -155,8 +157,10 @@ export async function submitAdminWithdrawalPayout(withdrawalId:string, actorAdmi
 export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:string, txHash:string, actorUserId:string|null=null){
   if(!/^0x[a-fA-F0-9]{64}$/.test(txHash)) throw new HttpError(400,'Valid payout transaction hash required');
   const normalizedTxHash = txHash as `0x${string}`;
-  if(!env.payoutSenderAddress) throw new HttpError(503,'Payout sender is not configured');
-  const payoutSender=getAddress(env.payoutSenderAddress);
+  if(!env.paymentReceiverAddress||!env.payoutSenderAddress||
+     env.paymentReceiverAddress.toLowerCase()!==env.payoutSenderAddress.toLowerCase())
+    throw new HttpError(503,'Payouts require the configured payment receiver wallet to be the same treasury sender wallet');
+  const payoutSender=getAddress(env.paymentReceiverAddress);
   const token=getAddress(env.usdtContractAddress);
   const tokenDecimals=await publicClient.readContract({address:token,abi:erc20Abi,functionName:'decimals'});
   const client=await pool.connect();
