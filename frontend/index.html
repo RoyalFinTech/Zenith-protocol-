@@ -1863,6 +1863,7 @@ async function loadBackendState(token){
     function randomReferralCode(){ const bytes=new Uint8Array(6); crypto.getRandomValues(bytes); return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("").toUpperCase(); }
     function ensureReferral(){ if(!appState.referral.code){ appState.referral.code=randomReferralCode(); appState.referral.generatedAt=new Date().toISOString(); } const origin=(window.location.origin&&window.location.origin!=="null")?window.location.origin:""; appState.referral.link=`${origin}/r/${encodeURIComponent(appState.referral.code)}`; saveReferralState(); return appState.referral; }
     function avatarMarkup(size="mini"){ const u=getUser(); const cls=size==="xl"?"profile-avatar-xl":"avatar"; return u.avatarData?`<div class="${cls}"><img src="${u.avatarData}" alt="Profile photo"></div>`:`<div class="${cls}">${initials(u.name)}</div>`; }
+    function usdt(value){return Number.isFinite(Number(value))?Number(value).toFixed(2):"0.00";}
     function formatWalletAddress(address){ const value=String(address||""); return /^0x[a-fA-F0-9]{40}$/.test(value)?value.slice(0,6)+"…"+value.slice(-4):"Not connected"; }
     function identityHandle(){ return appState.currentUser.username ? "@"+appState.currentUser.username : "Username not set"; }
     function syncChrome(){
@@ -1990,7 +1991,6 @@ async function loadBackendState(token){
       const u=getUser(),walletReady=appState.wallet.connected&&appState.wallet.networkOk,backendReady=appState.backendLoaded;
       const recent=appState.activity.slice(0,5),leaders=appState.leaderboard.slice(0,5);
       const rate=v=>Number.isFinite(Number(v))?Number(v).toFixed(0):"—";
-      const usdt=v=>Number.isFinite(Number(v))?Number(v).toFixed(2):"0.00";
       const packageRows=["2x4"].flatMap(key=>appState.programs[key]?.packages||[]);
       return pageHead("Dashboard",`Hello, ${esc(u.name||"Zenit Member")}`,`<span class="dash-page-handle">${esc(identityHandle())}</span> · Live account workspace`,`<button class="btn primary" data-action="withdraw" style="border:1px solid rgba(240,207,114,.65);box-shadow:0 0 0 2px rgba(240,207,114,.10)">Withdraw earnings</button><button class="btn" data-action="deposit">Deposit USDT</button><button class="btn" data-action="package-preview" data-purchase-program="2x4">Buy / Activate Package</button><button class="btn" data-page="profile">Profile</button><button class="btn" data-page="matrix">Matrix</button><button class="btn primary" data-action="wallet">${walletReady?"Wallet connected":"Connect wallet"}</button>`) +
       `<div class="dash-shell">
