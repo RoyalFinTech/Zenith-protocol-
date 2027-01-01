@@ -2495,6 +2495,7 @@ if(action==="profile-pin-save"){const token=localStorage.getItem("zenitToken"),p
       const wallet=e.target.closest("[data-wallet-select]")?.dataset.walletSelect;if(wallet){closeModal(); window.dispatchEvent(new CustomEvent("zenit:wallet-select",{detail:{wallet}}));}
     });
     document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal(); if(e.key==="Enter"&&e.target.matches(".matrix-node")){appState.selectedNode=Number(e.target.dataset.node);drawMatrix();if($("#nodePanel")) $("#nodePanel").innerHTML=renderNodePanel();}});
+    // Capture native file selection before page-level handlers can stop propagation.
     document.addEventListener("change",e=>{
       if(e.target?.id!=="profilePhotoInput") return;
       const input=e.target,file=input.files?.[0],button=$("#profilePhotoButton"),buttonText=$("#profilePhotoButtonText"),spinner=$("#profilePhotoSpinner"),status=$("#profilePhotoStatus");
@@ -2521,11 +2522,22 @@ if(action==="profile-pin-save"){const token=localStorage.getItem("zenitToken"),p
             ctx.fillStyle="#0b1829";ctx.fillRect(0,0,420,420);
             const scale=Math.max(420/image.naturalWidth,420/image.naturalHeight),w=Math.round(image.naturalWidth*scale),h=Math.round(image.naturalHeight*scale);
             ctx.drawImage(image,Math.round((420-w)/2),Math.round((420-h)/2),w,h);
-            const avatarUrl=canvas.toDataURL("image/jpeg",.78);
-            if(!avatarUrl.startsWith("data:image/jpeg;base64,")||avatarUrl.length>1024*1024) throw new Error("The prepared photo is too large. Choose a smaller image.");
+            let avatarUrl="",quality=.78;
+            // Match the API's 750 KB decoded-image limit before making the request.
+            for(;quality>=.38;quality-=.1){
+              avatarUrl=canvas.toDataURL("image/jpeg",quality);
+              const encoded=avatarUrl.split(",")[1]||"";
+              const decodedBytes=Math.floor(encoded.length*3/4)-(encoded.endsWith("==")?2:encoded.endsWith("=")?1:0);
+              if(avatarUrl.startsWith("data:image/jpeg;base64,")&&decodedBytes<=750*1024) break;
+            }
+            const encodedPhoto=avatarUrl.split(",")[1]||"";
+            const decodedPhotoBytes=Math.floor(encodedPhoto.length*3/4)-(encodedPhoto.endsWith("==")?2:encodedPhoto.endsWith("=")?1:0);
+            if(!avatarUrl.startsWith("data:image/jpeg;base64,")||!encodedPhoto||decodedPhotoBytes>750*1024) throw new Error("This photo could not be compressed below the 750 KB upload limit. Choose another image.");
+            if(status){status.textContent="Uploading photo to your account…";status.style.color="var(--gold-bright)";}
+            if(buttonText)buttonText.textContent="Uploading…";
             const u=appState.currentUser;
             backendFetch("/api/me/profile/avatar",{method:"PUT",headers:{"content-type":"application/json",accept:"application/json",Authorization:"Bearer "+token},body:JSON.stringify({avatarDataUrl:avatarUrl})})
-              .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"The server could not save your photo.");if(!data.user?.avatar_url)throw new Error("The server did not confirm the saved photo.");appState.currentUser={...appState.currentUser,name:data.user.display_name||u.name,username:data.user.username||u.username,email:data.user.email||u.email||"",avatarData:data.user.avatar_url};saveProfileState();render();toast("Profile photo updated","Your photo has been saved to your account.","success");})
+              .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`The server could not save your photo (HTTP ${response.status}).`);if(!data.saved||!data.user?.avatar_url)throw new Error("The server did not confirm the saved photo.");appState.currentUser={...appState.currentUser,name:data.user.display_name||u.name,username:data.user.username||u.username,email:data.user.email||u.email||"",avatarData:data.user.avatar_url};saveProfileState();render();toast("Profile photo updated","Your photo has been saved to your account.","success");})
               .catch(error=>report("Photo upload failed",error?.message||"Unable to save your profile photo.","error"))
               .finally(()=>{setBusy(false);input.value="";});
           }catch(error){setBusy(false);report("Photo preparation failed",error?.message||"Your browser could not prepare this image.","error");input.value="";}
@@ -2533,7 +2545,7 @@ if(action==="profile-pin-save"){const token=localStorage.getItem("zenitToken"),p
         image.src=String(reader.result||"");
       };
       reader.readAsDataURL(file);
-    });
+    },true);
     $("#mobileMenu").addEventListener("click",()=>{const shell=$("#appShell"),sidebar=$("#sidebar"); if(!shell||!sidebar)return; if(window.innerWidth<=820){sidebar.classList.toggle("open");}else{shell.classList.toggle("sidebar-collapsed"); sidebar.classList.toggle("open",!shell.classList.contains("sidebar-collapsed"));} syncChrome(); });
     document.addEventListener("keydown",e=>{if(e.key==="Escape"&&window.innerWidth<=820&&$("#sidebar")?.classList.contains("open")){$("#sidebar").classList.remove("open");syncChrome();}});
     $$(".nav-link").forEach(link=>link.addEventListener("click",()=>{if(window.innerWidth<=820)$("#sidebar")?.classList.remove("open");}));
