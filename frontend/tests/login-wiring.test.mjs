@@ -137,4 +137,4 @@ assert.match(html, /href="https:\/\/zenith-protocol-qvfe\.onrender\.com\//);
 assert.ok(html.includes("<strong>Return to Live Production</strong>"));
 assert.match(html, /Open your real account · live platform/);
 assert.match(html, />LIVE<\/small>/);
-assert.match(html, /html\\.theme-light \\.demo-switch-nav/);
+assert.match(html, /html\.theme-light \.demo-switch-nav/);
