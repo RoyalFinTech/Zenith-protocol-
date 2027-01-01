@@ -125,7 +125,7 @@ assert.match(html, /backendReady\?"status-dot-live":""/);
 assert.match(html, /notification-count-badge/);
 assert.match(html, /topbarNotificationCount/);
 assert.match(html, /publicNotificationCount/);
-assert.match(html, /unread\?\"99\+\"/);
+assert.match(html, /unread>99\?"99\+"/);
 assert.match(html, /zenitHideTransactionPopupsV1/);
 assert.match(html, /transaction-popup-toggle/);
 assert.match(html, /zenitDismissedPackageStatusesV1/);
