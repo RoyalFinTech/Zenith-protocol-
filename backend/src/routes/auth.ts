@@ -75,14 +75,19 @@ router.post('/demo-launch', async (req,res,next) => {
           values($1,$2,$3) on conflict(referred_user_id) do nothing
         `,[user.id,sponsorUser.id,sponsor.referralCode]);
       } else if (existingReferral.referrer_user_id !== sponsorUser.id) {
-        const priorActivity = (await client.query<{has_activity:boolean}>(`
-          select exists(select 1 from package_purchases where user_id=$1)
-              or exists(select 1 from ledger_transactions where user_id=$1) as has_activity
-        `,[user.id])).rows[0]?.has_activity;
-        if (priorActivity) throw new HttpError(409,'This demo account already has simulated activity under a different sponsor. Its existing attribution was preserved.');
+        // Repoint future demo activity to the live member's canonical sponsor.
+        // Historical package_purchases and ledger rows retain their own recipient snapshots.
         await client.query(`
           update member_referrals set referrer_user_id=$2,referral_code=$3 where referred_user_id=$1
         `,[user.id,sponsorUser.id,sponsor.referralCode]);
+        await client.query(`
+          update matrix_memberships set referrer_user_id=$2,updated_at=now()
+          where user_id=$1 and status in ('active','completed')
+        `,[user.id,sponsorUser.id]);
+        await client.query(`
+          update matrix_nodes set referrer_user_id=$2
+          where user_id=$1 and status='active'
+        `,[user.id,sponsorUser.id]);
       }
 
       // Only the direct referral relationship is mirrored from production.
