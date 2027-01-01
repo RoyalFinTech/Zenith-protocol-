@@ -62,7 +62,7 @@ router.put('/profile/avatar', async (req,res,next)=>{
     const dataUrl=String(req.body?.avatarDataUrl??'');
     const match=dataUrl.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/);
     if(!match) throw new HttpError(400,'Profile photo must be a prepared JPEG image');
-    const encoded=match[1],bytes=Buffer.from(encoded,'base64');
+    const encoded=match[1]??'',bytes=Buffer.from(encoded,'base64');
     if(!bytes.length||bytes.length>750*1024||bytes.toString('base64')!==encoded) throw new HttpError(400,'Profile photo must be no larger than 750 KB after processing');
     if(bytes.length<3||bytes[0]!==0xff||bytes[1]!==0xd8||bytes[2]!==0xff) throw new HttpError(400,'The uploaded file is not a valid JPEG image');
     const avatarUrl=dataUrl;
