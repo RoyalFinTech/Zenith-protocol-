@@ -2664,6 +2664,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         finishSplash();
         window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
       };
+      // Wallet-first entry: registration handoffs and login PIN challenges are retired; the demo uses the authenticated live-member handoff instead.
       // The demo build accepts only a one-time handoff issued by the authenticated live platform.
       // No wallet provider, wallet signature or production JWT is used in this environment.
       const showDemoEntryRequired=()=>{
