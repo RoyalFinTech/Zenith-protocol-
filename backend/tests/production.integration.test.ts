@@ -156,7 +156,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       insert into deposit_intents(
         id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,tx_hash
       ) values($1,$2,'10','USDT',56,$3,$4,$5,'pending',$6)
-    `,[intentId,userId,token,sender,testAddress,txHash]);
+    `,[intentId,userId,tokenContractAddress,sender,testAddress,txHash]);
     try {
       setDepositChainClientForTests(fakeClient as never);
       const headers={authorization:`Bearer ${token}`,'content-type':'application/json'};
