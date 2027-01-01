@@ -88,6 +88,7 @@ router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
   if(intent.tx_hash){if(intent.tx_hash.toLowerCase()===hash.toLowerCase())return res.json({status:'pending',txHash:intent.tx_hash});throw new HttpError(409,'A different transaction is already registered');}
   const tx=await chainClient.getTransaction({hash}).catch(()=>null);
   if(!tx)throw new HttpError(409,'Transaction is not yet visible on BNB Smart Chain; retry with the same hash');
+  if(tx.value!==0n)throw new HttpError(400,'USDT deposit transactions must not include native BNB value');
   if(tx.chainId!=null&&Number(tx.chainId)!==Number(intent.chain_id))throw new HttpError(400,'Transaction is on the wrong network');
   if(!tx.from||tx.from.toLowerCase()!==intent.sender_wallet_address.toLowerCase()||tx.from.toLowerCase()!==req.auth!.walletAddress.toLowerCase())throw new HttpError(403,'Transaction sender does not match the authenticated wallet');
   if(!tx.to||tx.to.toLowerCase()!==intent.token_address.toLowerCase())throw new HttpError(400,'Transaction is not a USDT token transfer');
@@ -102,7 +103,7 @@ router.post('/intents/:intentId/submit',async(req,res,next)=>{try{
       values($1,$2,'deposit_intent',$3,$4) on conflict do nothing returning id`,[intent.chain_id,hash,id,req.auth!.userId]);
     if(!claim.rowCount)throw new HttpError(409,'This blockchain transaction has already been claimed by another deposit or package payment');
     updated=await client.query(`update deposit_intents set tx_hash=$3,updated_at=now()
-      where id=$1 and user_id=$2 and status='pending' and tx_hash is null
+      where id=$1 and user_id=$2 and status='pending' and tx_hash is null and expires_at>now()
       returning id,status,tx_hash,amount,expires_at`,[id,req.auth!.userId,hash]);
     if(!updated.rowCount)throw new HttpError(409,'Deposit intent expired or was updated; refresh your deposit history');
     await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
