@@ -156,7 +156,8 @@ assert.ok(html.includes("background-image:linear-gradient(112deg,#fff0a8 0%,#ffd
 assert.ok(html.includes("forced-color-adjust:none"));
 assert.ok(html.includes("demo-switch-nav:active"));
 
-assert.match(html,/walletSafetyNotice\(\) \+ walletPrincipalMarkup\(\)/, 'production wallet page must display the verified principal balance panel');
+assert.match(html,/walletPrincipalMarkup\(\) \+ walletSafetyNotice\(\)/, 'production wallet page must place principal and security notices after wallet actions and history');
+assert.ok(html.includes('Available principal can be used for package activation; it is not included in your withdrawable earnings balance.'), 'principal wording must distinguish activation funds from withdrawable earnings');
 
 assert.match(html,/function depositModal\(\)/, 'The production member workspace must expose a dedicated USDT deposit modal');
 assert.match(html,/data-action="deposit">Deposit USDT/, 'Production navigation must expose a clearly labelled Deposit USDT action');
