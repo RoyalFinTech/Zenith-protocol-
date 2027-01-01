@@ -20,7 +20,7 @@ export async function settlePackagePurchase(
   where p.id=$1 and pp.id=$2
   for share of p,pp
  `,[purchase.program_id,purchase.package_id])).rows[0];
- if(!availability?.program_active||!availability.package_active){
+ if(purchase.program_code==='2x6'||!availability?.program_active||!availability.package_active){
   throw new HttpError(409,purchase.program_code==='2x6'
    ?'The 2×6 Matrix is coming soon. Only the 2×4 Matrix is currently available.'
    :'This programme is temporarily unavailable.');
