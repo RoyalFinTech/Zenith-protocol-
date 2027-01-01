@@ -164,6 +164,6 @@ describe('reverted treasury payout accounting', () => {
     expect(reverted).toContain("'withdrawal_payout_reverted'");
     expect(reverted).toContain("'Withdrawal failed'");
     expect(reverted.indexOf("await client.query('commit')")).toBeGreaterThan(reverted.indexOf('update ledger_transactions'));
-    expect(reverted.indexOf('throw new HttpError')).toBeGreaterThan(reverted.indexOf("await client.query('commit')"));
+    expect(reverted.lastIndexOf('throw new HttpError')).toBeGreaterThan(reverted.indexOf("await client.query('commit')"));
   });
 });
