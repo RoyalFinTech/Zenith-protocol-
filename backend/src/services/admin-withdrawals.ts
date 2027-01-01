@@ -209,13 +209,36 @@ export async function completeAdminWithdrawal(withdrawalId:string, actorAdminId:
     if(tx.nonce!==Number(payoutIntent.nonce)) throw new HttpError(409,'Payout transaction nonce does not match the reserved treasury nonce');
     const receipt=await publicClient.getTransactionReceipt({hash:normalizedTxHash});
     if(receipt.status!=='success'){
-      await client.query(`update withdrawal_payout_intents set status='failed',failure_reason='On-chain transaction reverted',updated_at=now()
-        where id=$1 and status='submitted'`,[payoutIntent.id]);
+      const actualGasCostWei=receipt.gasUsed*receipt.effectiveGasPrice;
+      const gasCostBnb=formatEther(actualGasCostWei);
+      const failedIntent=await client.query(
+        `update withdrawal_payout_intents
+         set status='failed',failure_reason='On-chain transaction reverted',gas_used=$2,
+             effective_gas_price_wei=$3,actual_gas_cost_wei=$4,updated_at=now()
+         where id=$1 and status='submitted' returning id`,
+        [payoutIntent.id,receipt.gasUsed.toString(),receipt.effectiveGasPrice.toString(),actualGasCostWei.toString()]
+      );
+      if(failedIntent.rowCount!==1)throw new HttpError(409,'Payout intent was already finalized or changed');
+      await client.query(
+        `insert into platform_withdrawal_ledger(withdrawal_request_id,kind,amount,asset,tx_hash,metadata)
+         values($1,'network_gas',$2,'BNB',$3,$4::jsonb)`,
+        [withdrawalId,gasCostBnb,txHash,JSON.stringify({gasUsed:receipt.gasUsed.toString(),effectiveGasPrice:receipt.effectiveGasPrice.toString(),outcome:'reverted'})]
+      );
       await client.query(`update withdrawal_requests set status='failed',updated_at=now() where id=$1 and status='processing'`,[withdrawalId]);
       await client.query(`update ledger_transactions set status='failed',description='Withdrawal payout transaction reverted on-chain'
         where reference=$1 and type='withdrawal' and status='pending'`,[`withdrawal:${withdrawalId}`]);
+      await client.query(
+        `insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
+         values($1,'withdrawal_payout_reverted','withdrawal_request',$2,$3::jsonb)`,
+        [actorUserId,withdrawalId,JSON.stringify({adminId:actorAdminId,txHash,payoutSender,gasCostBnb})]
+      );
+      const failedNotification=await createUserNotification(client,row.user_id,'Withdrawal failed',
+        'Your payout transaction reverted on-chain. The reserved withdrawal amount has been released. The platform recorded the BNB network gas cost separately.');
       await client.query('commit');
-      throw new HttpError(400,'Payout transaction reverted on-chain. The withdrawal reservation has been released.');
+      if(failedNotification){void sendUserPushNotification(row.user_id,'Withdrawal failed',
+        'Your payout transaction reverted on-chain. The reserved withdrawal amount has been released.',failedNotification)
+        .catch(error=>console.warn('withdrawal failure push notification failed',error));}
+      throw new HttpError(400,'Payout transaction reverted on-chain. The withdrawal reservation has been released; actual BNB gas was recorded separately.');
     }
     const currentBlock=await publicClient.getBlockNumber();
     const confirmations=Number(currentBlock-receipt.blockNumber+1n);
