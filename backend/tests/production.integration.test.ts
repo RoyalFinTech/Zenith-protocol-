@@ -100,6 +100,18 @@ describeProduction('production API against a real PostgreSQL test database', () 
     });
   }
 
+  it('returns a complete member transaction statement through bounded pagination', async () => {
+    const page=await request('/api/transactions/statement?limit=1&offset=0',{headers:{Authorization:`Bearer ${token}`}});
+    expect(page.status).toBe(200);
+    const payload=await page.json() as {transactions:Array<{reference:string;amount:string;status:string}>;hasMore:boolean;nextOffset:number};
+    expect(payload.transactions).toHaveLength(1);
+    expect(payload.transactions[0]).toMatchObject({reference:`ci:opening-balance:${userId}`,status:'completed'});
+    expect(Number(payload.transactions[0].amount)).toBe(5);
+    expect(payload.hasMore).toBe(false);
+    const invalid=await request('/api/transactions/statement?limit=1&offset=-1',{headers:{Authorization:`Bearer ${token}`}});
+    expect(invalid.status).toBe(400);
+  });
+
   it('saves a validated profile avatar independently and returns it from the member profile API', async () => {
     const avatarDataUrl='data:image/jpeg;base64,/9j/AA==';
     const saved=await request('/api/me/profile/avatar',{method:'PUT',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({avatarDataUrl})});
