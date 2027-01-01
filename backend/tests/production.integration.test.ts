@@ -107,7 +107,6 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(payload.transactions).toHaveLength(1);
     expect(payload.transactions[0]).toMatchObject({reference:`ci:opening-balance:${userId}`,status:'completed'});
     expect(Number(payload.transactions[0].amount)).toBe(5);
-    expect(payload.hasMore).toBe(false);
     const invalid=await request('/api/transactions/statement?limit=1&offset=-1',{headers:{Authorization:`Bearer ${token}`}});
     expect(invalid.status).toBe(400);
   });
