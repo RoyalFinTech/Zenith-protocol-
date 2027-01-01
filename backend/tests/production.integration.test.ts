@@ -65,9 +65,22 @@ describeProduction('production API against a real PostgreSQL test database', () 
   it('opens a demo session from a one-time live-member handoff without a wallet signature', async () => {
     const demoMemberWallet = privateKeyToAccount(`0x${'2'.repeat(64)}`);
     const demoSponsorWallet = privateKeyToAccount(`0x${'3'.repeat(64)}`);
+    const oldDemoSponsorWallet = privateKeyToAccount(`0x${'4'.repeat(64)}`);
     const redeemUrl = 'https://zenith-protocol-qvfe.onrender.com/api/auth/demo-launch/redeem';
     const originalFetch = globalThis.fetch;
     try {
+      const existingMember = (await database.pool.query<{id:string}>(`
+        insert into app_users(wallet_address,username,email,display_name,role,referral_code)
+        values($1,null,null,'Existing Demo Member','Member','EEEEEEEEEEEE') returning id
+      `,[demoMemberWallet.address])).rows[0]!;
+      const oldSponsor = (await database.pool.query<{id:string}>(`
+        insert into app_users(wallet_address,username,email,display_name,role,referral_code)
+        values($1,null,null,'Previous Demo Sponsor','Member','FFFFFFFFFFFF') returning id
+      `,[oldDemoSponsorWallet.address])).rows[0]!;
+      await database.pool.query(`
+        insert into member_referrals(referred_user_id,referrer_user_id,referral_code)
+        values($1,$2,'FFFFFFFFFFFF')
+      `,[existingMember.id,oldSponsor.id]);
       vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
         if (url === redeemUrl) return new Response(JSON.stringify({member:{
@@ -100,9 +113,17 @@ describeProduction('production API against a real PostgreSQL test database', () 
       vi.unstubAllGlobals();
       await database.pool.query(`
         update matrix_nodes set status='available',user_id=null,referrer_user_id=null,activated_at=null
-        where user_id in (select id from app_users where lower(wallet_address) in (lower($1),lower($2)))
-      `,[demoMemberWallet.address,demoSponsorWallet.address]);
-      await database.pool.query(`delete from app_users where lower(wallet_address) in (lower($1),lower($2))`,[demoMemberWallet.address,demoSponsorWallet.address]);
+        where user_id in (select id from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3)))
+      `,[demoMemberWallet.address,demoSponsorWallet.address,oldDemoSponsorWallet.address]);
+      await database.pool.query(`
+        delete from member_referrals where referred_user_id in
+          (select id from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3)))
+          or referrer_user_id in
+          (select id from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3)))
+      `,[demoMemberWallet.address,demoSponsorWallet.address,oldDemoSponsorWallet.address]);
+      await database.pool.query(`
+        delete from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3))
+      `,[demoMemberWallet.address,demoSponsorWallet.address,oldDemoSponsorWallet.address]);
     }
   });
 
