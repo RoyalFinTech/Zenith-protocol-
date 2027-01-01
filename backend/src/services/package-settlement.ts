@@ -14,6 +14,17 @@ export async function settlePackagePurchase(
  userId:string,
  payment:PackageSettlementPayment
 ):Promise<{node:{id:string;position:number;level:number};notificationId:string|undefined}>{
+ const availability=(await client.query<{program_active:boolean;package_active:boolean}>(`
+  select p.active as program_active,pp.active as package_active
+  from programs p join program_packages pp on pp.program_id=p.id
+  where p.id=$1 and pp.id=$2
+  for share of p,pp
+ `,[purchase.program_id,purchase.package_id])).rows[0];
+ if(!availability?.program_active||!availability.package_active){
+  throw new HttpError(409,purchase.program_code==='2x6'
+   ?'The 2×6 Matrix is coming soon. Only the 2×4 Matrix is currently available.'
+   :'This programme is temporarily unavailable.');
+ }
  const purchaseId=purchase.id;
  const txHash=payment.kind==='wallet_direct'?payment.txHash:'';
  const receipt={blockNumber:payment.kind==='wallet_direct'?payment.blockNumber:0n};
