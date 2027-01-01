@@ -53,6 +53,9 @@ router.get('/team', async(req,res,next)=>{ try {
   res.json({team:r.rows});
 }catch(e){next(e)} });
 router.get('/matrix/:programCode', async(req,res,next)=>{ try {
+  const availability=(await query<{active:boolean}>(`select active from programs where code=$1 limit 1`,[req.params.programCode])).rows[0];
+  if(!availability)return res.status(404).json({error:'Program not found'});
+  if(!availability.active)return res.status(423).json({error:'The 2×6 Matrix is coming soon. Only the 2×4 Matrix is currently available.',code:'PROGRAM_COMING_SOON',programCode:req.params.programCode});
   const r=await query(`
     select
       n.id,
