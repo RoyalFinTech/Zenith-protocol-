@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'security/**']
 
 permissions:
   contents: read
@@ -94,4 +94,50 @@ jobs:
             /tmp/audit-full.json
             /tmp/audit-production.json
           if-no-files-found: warn
+          retention-days: 14
+
+
+  inspect-reown-wallet:
+    name: Inspect exact published Reown wallet package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pack exact lockfile version and verify integrity
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm pack @reown/appkit-wallet@1.8.24 --json > /tmp/reown-pack.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const expected = lock.packages['node_modules/@reown/appkit-wallet'].integrity;
+          const packed = JSON.parse(fs.readFileSync('/tmp/reown-pack.json', 'utf8'))[0];
+          if (packed.integrity !== expected) {
+            throw new Error('Published tarball integrity does not match the committed lockfile');
+          }
+          console.log('Verified exact locked tarball:', packed.filename, packed.integrity);
+          NODE
+          mkdir -p /tmp/reown-wallet-package
+          tar -xzf appkit-wallet-1.8.24.tgz -C /tmp/reown-wallet-package
+          test -f /tmp/reown-wallet-package/package/package.json
+          test -d /tmp/reown-wallet-package/package/dist
+          find /tmp/reown-wallet-package/package/dist -type f -maxdepth 5 | sort > /tmp/reown-dist-files.txt
+          SCHEMA="$(find /tmp/reown-wallet-package/package/dist -type f -name 'W3mFrameSchema.js' -print -quit)"
+          if [ -z "$SCHEMA" ]; then
+            echo "Compiled W3mFrameSchema.js not found in published tarball" >&2
+            exit 1
+          fi
+          cp "$SCHEMA" /tmp/reown-wallet-package/W3mFrameSchema.js
+          cp /tmp/reown-dist-files.txt /tmp/reown-wallet-package/dist-files.txt
+          cp /tmp/reown-pack.json /tmp/reown-wallet-package/pack-metadata.json
+          cp /tmp/reown-wallet-package/package/package.json /tmp/reown-wallet-package/package.json
+      - name: Preserve exact package for controlled patch review
+        uses: actions/upload-artifact@v4
+        with:
+          name: reown-appkit-wallet-1.8.24-exact-package
+          path: /tmp/reown-wallet-package/
           retention-days: 14
