@@ -57,6 +57,21 @@ router.patch('/profile', async (req,res,next)=>{
   } catch(e){ next(e); }
 });
 
+router.put('/profile/avatar', async (req,res,next)=>{
+  try {
+    const dataUrl=String(req.body?.avatarDataUrl??'');
+    const match=dataUrl.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/);
+    if(!match) throw new HttpError(400,'Profile photo must be a prepared JPEG image');
+    const encoded=match[1]??'',bytes=Buffer.from(encoded,'base64');
+    if(!bytes.length||bytes.length>750*1024||bytes.toString('base64')!==encoded) throw new HttpError(400,'Profile photo must be no larger than 750 KB after processing');
+    if(bytes.length<3||bytes[0]!==0xff||bytes[1]!==0xd8||bytes[2]!==0xff) throw new HttpError(400,'The uploaded file is not a valid JPEG image');
+    const avatarUrl=dataUrl;
+    const result=await query(`update app_users set avatar_url=$1,updated_at=now() where id=$2 returning id,wallet_address,username,email,full_name,display_name,role,referral_code,avatar_url,created_at`,[avatarUrl,req.auth!.userId]);
+    if(!result.rowCount) throw new HttpError(404,'Member account not found');
+    res.json({user:result.rows[0],saved:true});
+  } catch(e){next(e);}
+});
+
 router.get('/notifications', async (req,res,next)=>{
   try{
     const limit = Math.min(Math.max(Number(req.query.limit ?? 20), 1), 100);
