@@ -145,6 +145,6 @@ for (const id of ["zenitWithdrawalStatusController", "zenitPackageStatusControll
   assert.doesNotThrow(() => new vm.Script(match[1]), id + " controller must parse");
 }
 const pdfStart = html.indexOf("async function downloadPdfStatement()");
-const pdfEnd = html.indexOf("\\n\\n    loadReferralState();", pdfStart);
+const pdfEnd = html.indexOf("\n\n    loadReferralState();", pdfStart);
 assert.ok(pdfStart >= 0 && pdfEnd > pdfStart, "PDF statement function must be complete");
 assert.doesNotThrow(() => new vm.Script(html.slice(pdfStart, pdfEnd)), "PDF statement generator must parse");
