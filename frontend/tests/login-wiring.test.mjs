@@ -138,6 +138,6 @@ assert.match(html, /Switching to Zenith Demo/);
 
 // Workspace switch is a high-contrast premium control in both color modes.
 assert.match(html, /Switch to Zenith Demo/);
-assert.match(html, /html\\.theme-light \\.demo-switch-nav/);
+assert.match(html, /html\.theme-light \.demo-switch-nav/);
 assert.match(html, /#ffe27a/);
 assert.match(html, /Simulated workspace · no real funds/);
