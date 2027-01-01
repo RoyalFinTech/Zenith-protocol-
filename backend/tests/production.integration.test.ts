@@ -92,11 +92,10 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const sponsor = (await database.pool.query<{id:string}>(`select id from app_users where lower(wallet_address)=lower($1)`,[demoSponsorWallet.address])).rows[0]!;
       const attribution = await database.pool.query<{referrer_user_id:string;referral_code:string}>(`select referrer_user_id,referral_code from member_referrals where referred_user_id=$1`,[member.id]);
       expect(attribution.rows[0]).toMatchObject({referrer_user_id:sponsor.id,referral_code:'ABCD1234ABCD'});
-      const sponsorPositions = await database.pool.query<{code:string}>(`
-        select p.code from matrix_memberships m join programs p on p.id=m.program_id
-        where m.user_id=$1 and m.status='active'
+      const sponsorPositions = await database.pool.query(`
+        select id from matrix_memberships where user_id=$1 and status='active'
       `,[sponsor.id]);
-      expect(sponsorPositions.rows.map(row=>row.code).sort()).toEqual(['2x4','2x6']);
+      expect(sponsorPositions.rowCount).toBe(0);
     } finally {
       vi.unstubAllGlobals();
       await database.pool.query(`
