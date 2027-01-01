@@ -110,6 +110,19 @@ describeProduction('production API against a real PostgreSQL test database', () 
     });
   }
 
+  it('saves a validated profile avatar independently and returns it from the member profile API', async () => {
+    const avatarDataUrl='data:image/jpeg;base64,/9j/AA==';
+    const saved=await request('/api/me/profile/avatar',{method:'PUT',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({avatarDataUrl})});
+    expect(saved.status).toBe(200);
+    const payload=await saved.json() as {saved:boolean;user:{id:string;avatar_url:string}};
+    expect(payload.saved).toBe(true);
+    expect(payload.user).toMatchObject({id:userId,avatar_url:avatarDataUrl});
+    const persisted=await database.pool.query<{avatar_url:string}>('select avatar_url from app_users where id=$1',[userId]);
+    expect(persisted.rows[0]?.avatar_url).toBe(avatarDataUrl);
+    const invalid=await request('/api/me/profile/avatar',{method:'PUT',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({avatarDataUrl:'data:image/png;base64,iVBORw0KGgo='})});
+    expect(invalid.status).toBe(400);
+  });
+
   it('allows only an authenticated Super Admin to suspend and reactivate a member with audit and session revocation', async () => {
     const adminId = randomUUID();
     let appealId = '';
