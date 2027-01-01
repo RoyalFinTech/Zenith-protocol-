@@ -90,6 +90,41 @@ describeProduction('production API against a real PostgreSQL test database', () 
   });
 
 
+  it('requires a submitted transaction hash before deposit confirmation and rejects malformed hashes', async () => {
+    const intentId = randomUUID();
+    await database.pool.query(`
+      insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status
+      ) values($1,$2,'10','USDT',56,$3,$4,$5,'pending')
+    `, [intentId,userId,'0x'+'2'.repeat(40),testAddress,'0x'+'3'.repeat(40)]);
+    try {
+      const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const malformed = await request(`/api/deposits/intents/${intentId}/confirm`, {
+        method: 'POST', headers, body: JSON.stringify({ txHash: 'not-a-transaction-hash' })
+      });
+      expect(malformed.status).toBe(400);
+
+      const unsubmitted = await request(`/api/deposits/intents/${intentId}/confirm`, {
+        method: 'POST', headers, body: JSON.stringify({ txHash: `0x${'a'.repeat(64)}` })
+      });
+      expect(unsubmitted.status).toBe(409);
+      expect(await unsubmitted.json()).toMatchObject({
+        error: 'Submit the matching transaction hash before confirmation'
+      });
+      const state = await database.pool.query<{status:string;tx_hash:string|null}>(
+        `select status,tx_hash from deposit_intents where id=$1`, [intentId]
+      );
+      expect(state.rows[0]).toMatchObject({ status: 'pending', tx_hash: null });
+      const credits = await database.pool.query<{count:string}>(
+        `select count(*)::text as count from deposit_ledger_entries where deposit_intent_id=$1 and entry_type='verified_deposit'`,
+        [intentId]
+      );
+      expect(credits.rows[0]?.count).toBe('0');
+    } finally {
+      await database.pool.query('delete from deposit_intents where id=$1', [intentId]);
+    }
+  });
+
   it('activates a package atomically from verified deposits and prevents a second spend', async () => {
     const program=(await database.pool.query<{id:string}>(
       `select id from programs where code='2x4' limit 1`
