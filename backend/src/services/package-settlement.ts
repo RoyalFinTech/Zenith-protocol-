@@ -112,7 +112,7 @@ export async function settlePackagePurchase(
             node=candidate;
             parentNodeId=(await client.query<{id:string}>(`
               select id from matrix_nodes
-              where program_id=$1 and position=floor($2/2)::int and status='active'
+              where program_id=$1 and position=floor($2::numeric/2)::int and status='active'
               limit 1
             `,[purchase.program_id,candidate.position])).rows[0]?.id ?? null;
             if (!parentNodeId) { node=undefined; }
@@ -140,7 +140,7 @@ export async function settlePackagePurchase(
       }
       if (!node) throw new HttpError(409, 'No available matrix position remains in this program');
       if (!parentNodeId && node.position > 1) {
-        parentNodeId=(await client.query<{id:string}>(`select id from matrix_nodes where program_id=$1 and position=floor($2/2)::int and status='active' limit 1`,[purchase.program_id,node.position])).rows[0]?.id ?? null;
+        parentNodeId=(await client.query<{id:string}>(`select id from matrix_nodes where program_id=$1 and position=floor($2::numeric/2)::int and status='active' limit 1`,[purchase.program_id,node.position])).rows[0]?.id ?? null;
         if (node.position > 1 && !parentNodeId) throw new HttpError(409, 'Matrix parent position is not active');
       }
       await client.query(`update matrix_nodes set status='active',user_id=$1,referrer_user_id=$2,activated_at=now() where id=$3`, [userId,purchase.referrer_user_id,node.id]);
