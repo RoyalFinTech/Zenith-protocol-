@@ -6,9 +6,6 @@ import vm from 'node:vm';
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
 const dashboardCss = readFileSync(resolve(process.cwd(), 'src/dashboard-experience.css'), 'utf8');
 const whatsappSvg = readFileSync(resolve(process.cwd(), 'public/whatsapp.svg'), 'utf8');
-const financialHeroSvg = readFileSync(resolve(process.cwd(), 'public/zenit-financial-workspace.svg'), 'utf8');
-assert.match(financialHeroSvg, /<title id="title">ZENIT financial trading workspace<\/title>/);
-assert.match(financialHeroSvg, /USDT/);
 assert.match(whatsappSvg, /<path fill="#ffffff" d="/);
 assert.match(whatsappSvg, /<title>WhatsApp<\/title>/);
 
@@ -77,7 +74,7 @@ assert.doesNotMatch(html, /const amount=prompt\("Withdrawal amount in USDT"\)/);
 assert.doesNotMatch(html, /const address=prompt\("Destination BNB Smart Chain address"\)/);
 
 assert.match(html, /action==="package-preview"/);
-assert.match(html, /src="\/zenit-financial-workspace\.svg"/);
+assert.match(html, /src="\/IMG-20270101-WA0001\.jpg\?v=20270101"/);
 assert.match(html, /badge-mark[^>]*><img src="\/zenit-logo\.png/);
 assert.match(html, /window\.zenitOpenReturningLogin=openReturningLogin/);
 assert.match(html, /function openReturningLogin\(\)[\s\S]*?classList\.remove\("hidden-screen"\)/);
