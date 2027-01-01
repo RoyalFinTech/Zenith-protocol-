@@ -138,3 +138,13 @@ assert.match(html, /Zenit-Protocol-Transaction-Statement-/);
 assert.doesNotMatch(html, /zenit-transactions\.csv/);
 assert.match(html, /\/api\/me\/profile\/avatar/);
 assert.match(html, /method:\"PUT\"/);
+
+for (const id of ["zenitWithdrawalStatusController", "zenitPackageStatusController"]) {
+  const match = html.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)<\\/script>'));
+  assert.ok(match, id + " must be present");
+  assert.doesNotThrow(() => new vm.Script(match[1]), id + " controller must parse");
+}
+const pdfStart = html.indexOf("async function downloadPdfStatement()");
+const pdfEnd = html.indexOf("\\n\\n    loadReferralState();", pdfStart);
+assert.ok(pdfStart >= 0 && pdfEnd > pdfStart, "PDF statement function must be complete");
+assert.doesNotThrow(() => new vm.Script(html.slice(pdfStart, pdfEnd)), "PDF statement generator must parse");
