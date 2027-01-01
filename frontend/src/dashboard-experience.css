@@ -741,3 +741,21 @@ html.theme-light #appShell .settlement-core,
 html.theme-light #appShell .wallet-3d-card{color:#f7e6b2!important}
 html.theme-light #appShell :is(.settlement-core,.wallet-3d-card) :is(strong,span,small){color:#f7e6b2!important}
 html.theme-light #appShell .support-contact-link{color:#172334!important}
+
+/* Unified 2x4 matrix: fixed, readable tier summary and an unmistakable member marker. */
+.matrix-tier-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.matrix-tier-card{position:relative;display:grid;gap:4px;min-width:0;padding:15px 17px;border:1px solid rgba(202,166,82,.2);border-radius:13px;background:linear-gradient(145deg,#10243a,#0a1625);overflow:hidden}
+.matrix-tier-card:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:#caa652}
+.matrix-tier-card.tier-growth:before{background:#8b7cff}.matrix-tier-card.tier-elite:before{background:#f0cf72}
+.matrix-tier-card span{font-size:9px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#d9e5f3}
+.matrix-tier-card strong{font-size:25px;line-height:1.05;color:#f0cf72;font-variant-numeric:tabular-nums}
+.matrix-tier-card small{font-size:7px;letter-spacing:.1em;color:#8199b4;font-weight:800}
+.matrix-tier-card.is-current{border-color:rgba(240,207,114,.72);box-shadow:0 0 0 1px rgba(240,207,114,.16),0 0 26px rgba(240,207,114,.12)}
+.matrix-node.tier-starter circle{stroke:#d8ae43}.matrix-node.tier-growth circle{stroke:#9d91ff}.matrix-node.tier-elite circle{stroke:#f0cf72}
+.matrix-node.current-position circle{stroke:#fff0a6!important;stroke-width:3.4!important;filter:drop-shadow(0 0 5px rgba(255,226,119,.95)) drop-shadow(0 0 13px rgba(240,190,60,.8))}
+.matrix-node.current-position text:not(.matrix-you-marker){fill:#fff4c4!important;font-size:10px}
+.matrix-you-marker{fill:#fff0a6!important;font-size:7px!important;font-weight:1000!important;letter-spacing:.12em;paint-order:stroke;stroke:#241a08;stroke-width:2px;stroke-linejoin:round}
+.matrix-toolbar #tierSelect{min-width:145px}
+@media(max-width:760px){.matrix-tier-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.matrix-tier-card{padding:12px 9px}.matrix-tier-card strong{font-size:20px}.matrix-tier-card span{font-size:8px}.matrix-tier-card small{font-size:6px}}
+@media(max-width:480px){.matrix-tier-summary{grid-template-columns:1fr}.matrix-tier-card{grid-template-columns:1fr auto;align-items:center}.matrix-tier-card small{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.matrix-node{transition:none}}
