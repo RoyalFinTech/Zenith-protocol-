@@ -148,6 +148,10 @@ router.post('/intents/:intentId/confirm',async(req,res,next)=>{
     if(transaction.value!==0n||!transaction.to||transaction.to.toLowerCase()!==token.toLowerCase()){
       throw new HttpError(400,'Deposit transaction must call the configured USDT contract without a native BNB transfer');
     }
+    if(!transaction.from||transaction.from.toLowerCase()!==intent.sender_wallet_address.toLowerCase()||
+      (transaction.chainId!=null&&Number(transaction.chainId)!==Number(intent.chain_id))){
+      throw new HttpError(403,'Deposit transaction sender or network does not match the registered intent');
+    }
     const currentBlock=await chainClient.getBlockNumber();
     const verification=verifyDepositReceipt({
       receipt,currentBlock,tokenAddress:token,senderAddress:intent.sender_wallet_address,
