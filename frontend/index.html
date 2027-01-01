@@ -1315,7 +1315,60 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
     html body #appShell .sidebar .nav .demo-switch-nav:active .demo-switch-tag {
       color:#211500!important;
     }
-</style>
+
+    /* ZENIT member welcome artwork: preserve the complete 3:2 promo image on every viewport. */
+    .onboard-human-scene {
+      width: min(100%, 760px, 105dvh);
+      height: auto;
+      min-height: 0;
+      max-height: none;
+      aspect-ratio: 3 / 2;
+      flex: 0 1 auto;
+    }
+    .onboard-human-scene > img {
+      position: relative;
+      inset: auto;
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      object-fit: contain;
+      object-position: center;
+      transform: none;
+      filter: none;
+    }
+    .onboard-human-scrim,
+    .onboard-brand-badge,
+    .onboard-value-badge,
+    .onboard-flow-card { display: none !important; }
+    @media (max-width: 820px) {
+      .onboarding { grid-template-columns: minmax(0, 1fr); }
+      .onboard-art {
+        display: flex !important;
+        width: 100%;
+        min-height: 0;
+        height: auto;
+        padding: 18px 16px 0;
+        border-right: 0;
+        overflow: visible;
+      }
+      .onboard-human-scene {
+        width: min(100%, 620px, 66dvh);
+        height: auto;
+        aspect-ratio: 3 / 2;
+        border-radius: 16px;
+      }
+      .onboard-copy { width: 100%; }
+    }
+    @media (max-width: 560px) {
+      .onboard-art { padding: 14px 12px 0; }
+      .onboard-human-scene {
+        width: min(100%, 620px, 66dvh);
+        border-radius: 12px;
+      }
+    }
+
+  </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
   <button class="public-menu-toggle" id="publicMenuToggle" aria-label="Open website menu" aria-expanded="false">☰</button><nav class="public-menu-panel" id="publicMenuPanel" aria-label="Public website navigation"><a href="/">⌂ Home / Wallet access</a><a href="/notifications.html">♧ Notifications</a><a class="telegram-menu-link" href="/notifications.html#telegram"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M21.7 3.3 18.6 20c-.2 1.2-.9 1.5-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.5 1.1 12c-1.1-.3-1.1-1 .2-1.5L20 3.2c.9-.3 1.9.2 1.7.1Z"/></svg><span>Telegram companion</span></a><a href="/contact-admin.html">✉ Contact Zenith team</a><a href="http://royalfintechwebsite.onrender.com" target="_blank" rel="noopener noreferrer">Royal FinTech ↗</a></nav>
@@ -1483,7 +1536,7 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
     <button type="button" class="welcome-theme-toggle" id="welcomeThemeToggle" aria-label="Switch welcome page to light mode" aria-pressed="false">☼ <span>Light mode</span></button>
     <div class="onboard-art">
       <div class="onboard-human-scene">
-        <img id="onboardHeroImage" src="/zenit-financial-workspace.svg" alt="Dark financial trading workspace with market charts and USDT visuals">
+        <img id="onboardHeroImage" src="/IMG-20270101-WA0001.jpg?v=20270101" alt="ZENIT Protocol 2 by 4 matrix program overview, package details, income distribution and network flow">
         <div class="onboard-human-scrim"></div>
         <div class="onboard-brand-badge"><span class="badge-mark" aria-hidden="true"><img src="/zenit-logo.png?zenit-official-20260928" alt=""></span><div><strong>ZENIT PROTOCOL</strong><small>MEMBER NETWORK EXPERIENCE · POWERED BY ROYAL FINTECH</small></div></div>
         <div class="onboard-value-badge"><span>01</span><div><strong id="onboardValueTitle">YOUR JOURNEY</strong><small id="onboardValueText">A human-first financial workspace.</small></div></div>
@@ -1557,7 +1610,7 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
     (() => {
       let step = 0;
       const data = [
-        ["WELCOME · CONNECT WALLET","Your wallet is your member identity.","Connect your BNB Smart Chain wallet to create your secure ZENIT account or return to your existing dashboard. No registration form or login PIN is required.",["Wallet-based member identity","Referral link preserved automatically","Your dashboard opens after wallet verification"],"CONNECT WALLET","/zenit-financial-workspace.svg","Financial workspace with market charts and USDT visuals","YOUR WALLET","ONE WALLET · ONE MEMBER IDENTITY"]
+        ["WELCOME · CONNECT WALLET","Your wallet is your member identity.","Connect your BNB Smart Chain wallet to create your secure ZENIT account or return to your existing dashboard. No registration form or login PIN is required.",["Wallet-based member identity","Referral link preserved automatically","Your dashboard opens after wallet verification"],"CONNECT WALLET","/IMG-20270101-WA0001.jpg?v=20270101","Financial workspace with market charts and USDT visuals","YOUR WALLET","ONE WALLET · ONE MEMBER IDENTITY"]
       ];
       function paint(){
         const d=data[step];
