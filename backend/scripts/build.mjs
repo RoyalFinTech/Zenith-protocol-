@@ -157,7 +157,7 @@ if (missingWalletHydrationContract.length > 0) {
   throw new Error(`Wallet dashboard handoff contract failed: missing ${missingWalletHydrationContract.join(', ')}`);
 }
 const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => {
-  if (fragment === 'void init()\\n  .then(() => {') return !/void init\\(\\)\\s*\\.then\\(\\(\\) => \\{/.test(walletBridgeSource);
+  if (fragment === 'void init()\n  .then(() => {') return !/void init\\(\\)\\s*\\.then\\(\\(\\) => \\{/.test(walletBridgeSource);
   return !walletBridgeSource.includes(fragment);
 });
 if (missingWalletResumeContract.length > 0) {
