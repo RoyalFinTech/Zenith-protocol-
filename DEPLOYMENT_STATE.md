@@ -1520,3 +1520,12 @@ PR #91's separate AppKit dependency/audit work remains unmerged and undeployed; 
 - Payout transaction-hash submission now updates the payout intent and writes the corresponding admin audit event in the same PostgreSQL transaction. This prevents a persisted submitted hash from being returned as successful when its audit write failed.
 - Follow-up commit: `62c4bf552088885e7f648d0bd68ebe7fb412ee18`; backend and frontend CI were queued at the time of this checkpoint. Earlier integrated head `bdad5d98477b92bb068997681586844f4a54e62c` passed both CI jobs.
 - Demo port is tracked separately in draft PR #201; it only adds simulated gross/fee/net withdrawal accounting and does not add a real treasury sender or real deposit route.
+
+
+## 2027-01-01 financial integration deployment gate
+
+- No deployment was performed from the financial integration branch. Production and demo remain on their previously verified deployments; recheck Render deploy history before any release decision.
+- PR #200 remains open and draft. Financial branch head after main ancestry reconciliation: `59eb5d75d0da550673ce8f78a489058154f46077`. A fresh CI run is pending on this merge commit.
+- No production or demo Supabase migration was applied. The CI pipeline applied the migrations only to its isolated PostgreSQL test database.
+- Hard payout invariant remains: payout sender must be exactly the payment receiver wallet. Code rejects mismatched addresses; no separate payout wallet is permitted.
+- Do not deploy to production until the merge-commit CI is green, scanner/receipt verification coverage is reviewed, migration compatibility is checked against the correct database without mixing demo and production, and treasury wallet settings and limits are verified. Do not enable real payouts based only on passing CI.
