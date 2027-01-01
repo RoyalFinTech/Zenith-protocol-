@@ -132,23 +132,23 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const intentId=randomUUID();
     const txHash=`0x${randomBytes(32).toString('hex')}` as `0x${string}`;
     const sender=privateKeyToAccount(`0x${'2'.repeat(64)}`).address;
-    const token=(process.env.USDT_CONTRACT_ADDRESS??'0x55d398326f99059ff775485246999027b3197955') as `0x${string}`;
+    const tokenContractAddress=(process.env.USDT_CONTRACT_ADDRESS??'0x55d398326f99059ff775485246999027b3197955') as `0x${string}`;
     const amountRaw=10_000_000_000_000_000_000n;
     const blockHash=`0x${'b'.repeat(64)}` as `0x${string}`;
     const topics=encodeEventTopics({abi:erc20Abi,eventName:'Transfer',args:{from:sender,to:testAddress}});
     const receipt={
       status:'success',transactionHash:txHash,transactionIndex:0,blockHash,blockNumber:100n,
-      from:sender,to:token,cumulativeGasUsed:21000n,gasUsed:21000n,contractAddress:null,
+      from:sender,to:tokenContractAddress,cumulativeGasUsed:21000n,gasUsed:21000n,contractAddress:null,
       effectiveGasPrice:1n,logsBloom:`0x${'0'.repeat(512)}`,type:'legacy',
       logs:[{
-        address:token,topics,data:encodeAbiParameters([{type:'uint256'}],[amountRaw]),
+        address:tokenContractAddress,topics,data:encodeAbiParameters([{type:'uint256'}],[amountRaw]),
         blockNumber:100n,transactionHash:txHash,transactionIndex:0,blockHash,logIndex:4,removed:false
       }]
     } as unknown as TransactionReceipt;
     const requiredConfirmations=Number(process.env.PAYMENT_CONFIRMATIONS??2);
     const fakeClient={
       getTransactionReceipt:async()=>receipt,
-      getTransaction:async()=>({to:token,from:sender,value:0n,chainId:56}),
+      getTransaction:async()=>({to:tokenContractAddress,from:sender,value:0n,chainId:56}),
       getBlockNumber:async()=>100n+BigInt(requiredConfirmations-1),
       readContract:async({functionName}:{functionName:string})=>functionName==='decimals'?18:'USDT'
     };
