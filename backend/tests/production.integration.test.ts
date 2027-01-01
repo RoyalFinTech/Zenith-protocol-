@@ -125,6 +125,42 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
+  it('makes repeated confirmation of an already credited deposit idempotent', async () => {
+    const intentId=randomUUID();
+    const txHash=`0x${randomBytes(32).toString('hex')}`;
+    await database.pool.query(`
+      insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,
+        status,tx_hash,transfer_log_index,block_number,confirmations,verified_at
+      ) values($1,$2,'10','USDT',56,$3,$4,$5,'confirmed',$6,2,123456,2,now())
+    `,[intentId,userId,'0x'+'2'.repeat(40),testAddress,'0x'+'3'.repeat(40),txHash]);
+    await database.pool.query(`
+      insert into deposit_ledger_entries(
+        user_id,deposit_intent_id,entry_type,direction,amount,asset,reference,metadata
+      ) values($1,$2,'verified_deposit','credit',10,'USDT',$3,'{}'::jsonb)
+    `,[userId,intentId,`deposit:${intentId}:credit`]);
+    try {
+      const headers={authorization:`Bearer ${token}`,'content-type':'application/json'};
+      const repeated=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash})
+      });
+      expect(repeated.status).toBe(200);
+      expect(await repeated.json()).toMatchObject({status:'confirmed',depositId:intentId});
+      const conflicting=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash:`0x${'f'.repeat(64)}`})
+      });
+      expect(conflicting.status).toBe(409);
+      const credits=await database.pool.query<{count:string}>(`
+        select count(*)::text as count from deposit_ledger_entries
+        where deposit_intent_id=$1 and entry_type='verified_deposit' and direction='credit'
+      `,[intentId]);
+      expect(credits.rows[0]?.count).toBe('1');
+    } finally {
+      await database.pool.query('delete from deposit_ledger_entries where deposit_intent_id=$1',[intentId]);
+      await database.pool.query('delete from deposit_intents where id=$1',[intentId]);
+    }
+  });
+
   it('activates a package atomically from verified deposits and prevents a second spend', async () => {
     const program=(await database.pool.query<{id:string}>(
       `select id from programs where code='2x4' limit 1`
