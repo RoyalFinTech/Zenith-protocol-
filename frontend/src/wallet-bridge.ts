@@ -7,6 +7,7 @@ import { erc20Abi, parseUnits } from 'viem';
 const API = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/api\/?$/i, '').replace(/\/+$/, '');
 const PROJECT_ID = import.meta.env.VITE_REOWN_PROJECT_ID || '';
 const BSC_CHAIN_ID = 56;
+const isDemoBuild = document.querySelector('meta[name="zenit-demo-build"]')?.getAttribute('content') === 'true';
 
 let appKit: ReturnType<typeof createAppKit> | null = null;
 let adapter: WagmiAdapter | null = null;
@@ -905,7 +906,7 @@ async function submitSuspensionReview(reasonCode: string, details: string) {
 (window as any).zenitBuyPackage = (packageCode: string, referralCode = '') => buyPackage(packageCode, referralCode);
 (window as any).zenitSubmitSuspensionReview = (reasonCode: string, details: string) => submitSuspensionReview(reasonCode, details);
 
-(window as any).zenitOpenWallet = (onNeedWalletSelector?: () => void) => openWallet(onNeedWalletSelector);
+(window as any).zenitOpenWallet = (onNeedWalletSelector?: () => void) => isDemoBuild ? Promise.reject(new Error('Wallet connection is disabled in the demo environment')) : openWallet(onNeedWalletSelector);
 (window as any).zenitHasRestoredWalletConnection = () => hasRestoredWalletConnection();
 (window as any).zenitTryExistingWalletLogin = () => tryExistingWalletLogin();
 (window as any).zenitGetConnectedWalletAddress = () => {
@@ -934,26 +935,36 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && adapter) syncCurrentAccount(false).catch(() => undefined);
 });
 
-// Begin AppKit setup as soon as this module is evaluated. The connect controls
-// remain visibly in a preparation state until the modal is ready, ensuring that
-// a tap always opens the selector synchronously inside the user's gesture.
-setWalletButtonsBusy(true, 'PREPARING WALLET…');
-void init()
-  .then(() => {
-    setWalletButtonsBusy(false);
-    (window as any).__zenitWalletInitError = '';
-  })
-  .catch((error) => {
-    setWalletButtonsBusy(false);
-    (window as any).__zenitWalletInitError = error instanceof Error ? error.message : String(error);
-    (window as any).zenitToast?.('Wallet setup unavailable', (window as any).__zenitWalletInitError, 'error');
-  });
+// Live builds initialize AppKit. The demo build deliberately does not initialize
+// a wallet provider: its identity comes from the one-time authenticated handoff.
+if (isDemoBuild) {
+  setWalletButtonsBusy(false);
+} else {
+  // Begin AppKit setup as soon as this module is evaluated. The connect controls
+  // remain visibly in a preparation state until the modal is ready, ensuring that
+  // a tap always opens the selector synchronously inside the user's gesture.
+  setWalletButtonsBusy(true, 'PREPARING WALLET…');
+  void init()
+    .then(() => {
+      setWalletButtonsBusy(false);
+      (window as any).__zenitWalletInitError = '';
+    })
+    .catch((error) => {
+      setWalletButtonsBusy(false);
+      (window as any).__zenitWalletInitError = error instanceof Error ? error.message : String(error);
+      (window as any).zenitToast?.('Wallet setup unavailable', (window as any).__zenitWalletInitError, 'error');
+    });
+}
 document.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
 
     if (target.closest('[data-action="wallet"]')) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (isDemoBuild || localStorage.getItem('zenitAuthMode') === 'demo') {
+        (window as any).zenitToast?.('Demo identity active', 'Wallet connection and signatures are disabled in this simulated environment.', 'info');
+        return;
+      }
       openWallet().catch((error) =>
         (window as any).zenitToast?.(
           'Wallet unavailable',
@@ -966,6 +977,10 @@ document.addEventListener('click', (event) => {
     if (target.closest('[data-action="disconnect"]')) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      if (isDemoBuild || localStorage.getItem('zenitAuthMode') === 'demo') {
+        (window as any).zenitToast?.('Demo identity active', 'Your linked demo identity is not a live wallet-provider connection.', 'info');
+        return;
+      }
       disconnect().catch((error) => console.error(error));
     }
 }, true);
