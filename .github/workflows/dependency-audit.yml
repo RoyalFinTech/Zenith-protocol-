@@ -2,6 +2,13 @@ name: Dependency security audit
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "backend/package.json"
+      - "backend/package-lock.json"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
   push:
     paths:
       - "backend/package.json"
@@ -43,15 +50,22 @@ jobs:
             const fs=require("fs");
             const a=JSON.parse(fs.readFileSync("/tmp/audit-full.json","utf8"));
             const m=a.metadata?.vulnerabilities||{};
+            const lock=JSON.parse(fs.readFileSync("package-lock.json","utf8"));
             const out=[];
             out.push("### "+process.env.WORKSPACE+" — full dependency tree");
             out.push("Audit exit code: "+process.env.EXIT_CODE);
             out.push("| Severity | Count |","|---|---:|");
             for(const k of ["critical","high","moderate","low","info"]) out.push("| "+k+" | "+(m[k]||0)+" |");
+            const tracked=["viem","ws","vite","@reown/appkit","@reown/appkit-adapter-wagmi","@reown/appkit-wallet","@walletconnect/universal-provider","@base-org/account","@coinbase/cdp-sdk","source-map-js","es-toolkit","semver","zod"];
+            out.push("### Resolved versions");
+            for(const name of tracked) {
+              const item=lock.packages?.["node_modules/"+name];
+              if(item) out.push("- "+name+": "+item.version);
+            }
             out.push("");
             for(const [name,v] of Object.entries(a.vulnerabilities||{})) {
               out.push("#### "+name+" — "+v.severity);
-              out.push("- Direct: "+v.isDirect+"; installed: "+(v.range||"unknown"));
+              out.push("- Direct: "+v.isDirect);
               out.push("- Affected range: "+(v.range||"unknown"));
               out.push("- Fix available: "+JSON.stringify(v.fixAvailable));
               for(const adv of v.via||[]) {
