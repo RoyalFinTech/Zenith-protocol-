@@ -3,7 +3,8 @@ import { pool, query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError } from '../utils/http.js';
 import { env } from '../config.js';
-import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseEventLogs, parseUnits } from 'viem';
+import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http } from 'viem';
+import { verifyDepositReceipt } from '../services/verify-deposit-receipt.js';
 import { bsc } from 'viem/chains';
 
 const router=Router();
@@ -134,15 +135,22 @@ router.post('/intents/:intentId/confirm',async(req,res,next)=>{
       await query(`update deposit_intents set status='failed',updated_at=now() where id=$1 and user_id=$2 and status='pending'`,[id,req.auth!.userId]);
       throw new HttpError(400,'Deposit transaction failed on-chain');
     }
-    const currentBlock=await chainClient.getBlockNumber(),confirmations=Number(currentBlock-receipt.blockNumber+1n);
-    if(confirmations<env.paymentConfirmations)throw new HttpError(409,`Deposit needs ${env.paymentConfirmations} confirmations; currently ${confirmations}`);
-    const {token,decimals}=await tokenInfo(),expected=parseUnits(intent.amount,decimals);
-    const matches=parseEventLogs({abi:erc20Abi,eventName:'Transfer',logs:receipt.logs,strict:false}).filter(log=>
-      log.address.toLowerCase()===token.toLowerCase()&&
-      String(log.args.from).toLowerCase()===intent.sender_wallet_address.toLowerCase()&&
-      String(log.args.to).toLowerCase()===intent.receiver_address.toLowerCase()&&log.args.value===expected);
-    const matched=matches[0];
-    if(matches.length!==1||!matched||matched.logIndex==null)throw new HttpError(400,'A single exact USDT transfer to the deposit receiver was not found');
+    const {token,decimals}=await tokenInfo();
+    const transaction=await chainClient.getTransaction({hash}).catch(()=>null);
+    if(!transaction)throw new HttpError(409,'Transaction details are not yet available; retry confirmation');
+    if(transaction.value!==0n||!transaction.to||transaction.to.toLowerCase()!==token.toLowerCase()){
+      throw new HttpError(400,'Deposit transaction must call the configured USDT contract without a native BNB transfer');
+    }
+    const currentBlock=await chainClient.getBlockNumber();
+    const verification=verifyDepositReceipt({
+      receipt,currentBlock,tokenAddress:token,senderAddress:intent.sender_wallet_address,
+      receiverAddress:intent.receiver_address,amount:intent.amount,tokenDecimals:decimals,
+      requiredConfirmations:env.paymentConfirmations
+    });
+    if(!verification.valid){
+      if(verification.reason==='insufficient_confirmations')throw new HttpError(409,`Deposit needs ${env.paymentConfirmations} confirmations; currently ${verification.confirmations}`);
+      throw new HttpError(400,'A single exact USDT transfer to the deposit receiver was not found');
+    }
     client=await pool.connect();await client.query('begin');
     const fresh=(await client.query<{amount:string;status:string;tx_hash:string|null}>(
       `select amount,status,tx_hash from deposit_intents where id=$1 and user_id=$2 for update`,[id,req.auth!.userId])).rows[0];
@@ -153,17 +161,17 @@ router.post('/intents/:intentId/confirm',async(req,res,next)=>{
     // acquire the same app_users row lock before reading and changing the ledger balance.
     await client.query('select id from app_users where id=$1 for update',[req.auth!.userId]);
     await client.query(`update deposit_intents set status='confirmed',transfer_log_index=$2,block_number=$3,confirmations=$4,verified_at=now(),updated_at=now() where id=$1`,
-      [id,matched.logIndex,receipt.blockNumber.toString(),confirmations]);
+      [id,verification.transferLogIndex,verification.blockNumber.toString(),verification.confirmations]);
     await client.query(`insert into deposit_ledger_entries(user_id,deposit_intent_id,entry_type,direction,amount,asset,reference,metadata)
       values($1,$2,'verified_deposit','credit',$3,'USDT',$4,$5::jsonb)`,
-      [req.auth!.userId,id,fresh.amount,`deposit:${id}:credit`,JSON.stringify({txHash:hash,chainId:env.chainId,blockNumber:receipt.blockNumber.toString(),transferLogIndex:matched.logIndex,tokenContract:token,confirmations})]);
+      [req.auth!.userId,id,fresh.amount,`deposit:${id}:credit`,JSON.stringify({txHash:hash,chainId:env.chainId,blockNumber:verification.blockNumber.toString(),transferLogIndex:verification.transferLogIndex,tokenContract:token,confirmations:verification.confirmations})]);
     await client.query(`insert into ledger_transactions(user_id,type,amount,asset,status,reference,tx_hash,description,metadata)
       values($1,'deposit',$2,'USDT','completed',$3,$4,'USDT deposit verified on BNB Smart Chain',$5::jsonb) on conflict(reference) do nothing`,
       [req.auth!.userId,fresh.amount,`deposit:${id}:verified`,hash,JSON.stringify({depositIntentId:id,chainId:env.chainId,receiver:intent.receiver_address})]);
     await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
       values($1,'deposit_verified','deposit_intent',$2,$3::jsonb)`,[req.auth!.userId,id,JSON.stringify({txHash:hash,amount:fresh.amount,confirmations})]);
     await client.query('commit');
-    res.json({status:'confirmed',depositId:id,amount:fresh.amount,asset:'USDT',confirmations});
+    res.json({status:'confirmed',depositId:id,amount:fresh.amount,asset:'USDT',confirmations:verification.confirmations});
   }catch(e){if(client)await client.query('rollback').catch(()=>{});next(e);}
   finally{client?.release();}
 });
