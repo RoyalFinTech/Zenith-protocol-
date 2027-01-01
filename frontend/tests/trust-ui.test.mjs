@@ -149,3 +149,6 @@ const pdfStart = html.indexOf("async function downloadPdfStatement()");
 const pdfEnd = html.indexOf("\n\n    loadReferralState();", pdfStart);
 assert.ok(pdfStart >= 0 && pdfEnd > pdfStart, "PDF statement function must be complete");
 assert.doesNotThrow(() => new vm.Script(html.slice(pdfStart, pdfEnd)), "PDF statement generator must parse");
+
+assert.match(html, /payoutText=payout===null\?"—":\(Math\.abs\(payout\*100-Math\.round\(payout\*100\)\)/);
+assert.match(html, /payout\.toFixed\(3\)/);
