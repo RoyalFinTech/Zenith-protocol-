@@ -184,3 +184,6 @@ assert.match(dashboardCss, /dash-earnings-highlights/);
 assert.match(dashboardCss, /matrix-tier-summary/);
 
 assert.match(html, /const ownPosition=getMatrix\(\)\.find\(node=>node\.participant==="Assigned member"\)/);
+
+assert.match(html, /Your membership, your matrix, all in one clear view\./);
+assert.match(html, /All balances and activity shown here belong to the demo environment\./);
