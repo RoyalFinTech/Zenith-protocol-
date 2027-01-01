@@ -38,13 +38,13 @@ begin
       message = 'The selected package does not exist.';
   end if;
 
-  if not coalesce(v_program_active, false) or not coalesce(v_package_active, false) then
-    if v_program_code = '2x6' then
-      raise exception using
-        errcode = '55000',
-        message = 'The 2x6 Matrix is coming soon. Only the 2x4 Matrix is currently available.';
-    end if;
+  if v_program_code = '2x6' then
+    raise exception using
+      errcode = '55000',
+      message = 'The 2x6 Matrix is coming soon. Only the 2x4 Matrix is currently available.';
+  end if;
 
+  if not coalesce(v_program_active, false) or not coalesce(v_package_active, false) then
     raise exception using
       errcode = '55000',
       message = 'This programme is temporarily unavailable.';
