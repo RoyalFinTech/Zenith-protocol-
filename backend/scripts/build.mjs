@@ -156,7 +156,10 @@ const missingWalletHydrationContract = walletHydrationNonBlockingContract.filter
 if (missingWalletHydrationContract.length > 0) {
   throw new Error(`Wallet dashboard handoff contract failed: missing ${missingWalletHydrationContract.join(', ')}`);
 }
-const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => !walletBridgeSource.includes(fragment));
+const missingWalletResumeContract = connectedWalletResumeContract.filter(fragment => {
+  if (fragment === 'void init()\\n  .then(() => {') return !/void init\\(\\)\\s*\\.then\\(\\(\\) => \\{/.test(walletBridgeSource);
+  return !walletBridgeSource.includes(fragment);
+});
 if (missingWalletResumeContract.length > 0) {
   throw new Error(`Connected-wallet login contract failed: missing ${missingWalletResumeContract.join(', ')}`);
 }
