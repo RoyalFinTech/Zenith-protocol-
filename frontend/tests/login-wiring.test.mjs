@@ -131,6 +131,6 @@ assert.match(html,/within 24 hours/);
 // with copy that distinguishes the simulated workspace from the live account.
 assert.match(html, /<nav class="nav demo-entry-nav" aria-label="Demo workspace">/);
 assert.match(html, /data-action="switch-demo"[^>]*aria-label="Switch to Zenith Demo/);
-assert.match(html, /<strong>Switch to Zenith Demo<\\/strong>/);
+assert.ok(html.includes("<strong>Switch to Zenith Demo</strong>"));
 assert.match(html, /Open simulated workspace · no real funds/);
 assert.match(html, /Switching to Zenith Demo/);
