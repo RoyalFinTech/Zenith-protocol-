@@ -53,7 +53,9 @@ router.get('/catalog', async (_req, res, next) => {
       from program_packages pp
       join programs p on p.id=pp.program_id
       left join package_economics e on e.package_id=pp.id
-      where pp.active=true and p.active=true and p.code <> '2x6'
+      where pp.active=true and p.active=true
+        and p.code <> '2x6'
+        and pp.code not like '2x6-%'
       order by p.sort_order, pp.sort_order
     `);
     res.json({ packages: r.rows, paymentConfigured: Boolean(env.paymentReceiverAddress) });
