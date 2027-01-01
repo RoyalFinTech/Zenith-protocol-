@@ -85,44 +85,9 @@ router.post('/demo-launch', async (req,res,next) => {
         `,[user.id,sponsorUser.id,sponsor.referralCode]);
       }
 
-      // Create a demo-only sponsor position where capacity permits. This gives the
-      // imported sponsor the first matrix-level credit without touching production.
-      for (const programCode of ['2x4','2x6']) {
-        const program = (await client.query<{id:string}>(`select id from programs where code=$1 limit 1`,[programCode])).rows[0];
-        if (!program) continue;
-        const membership = (await client.query(`select id from matrix_memberships where user_id=$1 and program_id=$2 and status='active' limit 1`,[sponsorUser.id,program.id])).rows[0];
-        if (membership) continue;
-        const starter = (await client.query<{id:string}>(`
-          select pp.id from program_packages pp
-          where pp.program_id=$1 and pp.tier='starter' and pp.active=true limit 1
-        `,[program.id])).rows[0];
-        if (!starter) continue;
-        const node = (await client.query<{id:string;position:number;level:number}>(`
-          select n.id,n.position,n.level from matrix_nodes n
-          where n.program_id=$1 and n.status='available'
-            and (n.position=1 or exists(
-              select 1 from matrix_nodes parent
-              where parent.program_id=n.program_id
-                and parent.position=floor(n.position/2)::int
-                and parent.status='active'
-            ))
-          order by n.position for update skip locked limit 1
-        `,[program.id])).rows[0];
-        if (!node) continue;
-        const parentNodeId = node.position===1 ? null : (await client.query<{id:string}>(`
-          select id from matrix_nodes where program_id=$1
-            and position=floor($2::numeric/2)::int and status='active' limit 1
-        `,[program.id,node.position])).rows[0]?.id ?? null;
-        if (node.position>1 && !parentNodeId) continue;
-        await client.query(`
-          update matrix_nodes set status='active',user_id=$1,referrer_user_id=null,activated_at=now() where id=$2
-        `,[sponsorUser.id,node.id]);
-        await client.query(`
-          insert into matrix_memberships(user_id,program_id,node_id,referrer_user_id,level,position,status,package_id,package_tier,parent_node_id)
-          values($1,$2,$3,null,$4,$5,'active',$6,'starter',$7)
-          on conflict(program_id,user_id) do nothing
-        `,[sponsorUser.id,program.id,node.id,node.level,node.position,starter.id,parentNodeId]);
-      }
+      // Only the direct referral relationship is mirrored from production.
+      // Matrix placement and higher-level matrix recipients remain demo-local so
+      // a live upline is never silently replaced by an unrelated demo member.
     }
 
     const sessionId = uuid();
