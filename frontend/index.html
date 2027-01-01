@@ -2778,7 +2778,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
 <script id="zenitPackageStatusController">
 (()=> {
   const api=window.location.origin;
-  const state={timer:0,countdownTimer:0,lastId:null,lastStatus:null,lastError:null,lastPaymentTxHash:null,dismissedId:null,lastPurchase:null};
+  const state={timer:0,countdownTimer:0,lastId:null,lastStatus:null,lastError:null,lastPaymentTxHash:null,dismissedId:null,lastPurchase:null};const popupKey="zenitDismissedPackageStatusesV1",hiddenStatuses=()=>{try{return new Set(JSON.parse(localStorage.getItem(popupKey)||"[]"))}catch{return new Set()}},hideStatus=id=>{const set=hiddenStatuses();set.add(id);localStorage.setItem(popupKey,JSON.stringify([...set]))},popupsDisabled=()=>localStorage.getItem("zenitHideTransactionPopupsV1")==="1";
   const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const short=v=>v?v.slice(0,8)+"…"+v.slice(-6):"—";
   const logo=()=>document.querySelector(".brand-mark img,.mobile-brand img,.onboard-brand img")?.getAttribute("src")||"";
