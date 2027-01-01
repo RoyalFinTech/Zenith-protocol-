@@ -35,7 +35,7 @@ assert.match(walletBridge,/Wallet connection is not the same as application auth
 assert.match(dashboardCss,/\.dash-/);
 
 assert.equal((html.match(/<style\b/gi)??[]).length,1);
-assert.match(html,/src="\/zenit-financial-workspace\.svg"/);
+assert.match(html,/src="\/IMG-20270101-WA0001\.jpg\?v=20270101"/);
 assert.match(html,/badge-mark[^>]*><img src="\/zenit-logo\.png/);
 assert.doesNotMatch(html,/Professional woman|photo-1494790108377-be9c29b29330|photo-1762341121210/);
 assert.match(html,/zenit:splash-ready/);
@@ -167,3 +167,8 @@ assert.match(walletBridge,/api\/deposits\/intents/, 'Wallet bridge must create a
 assert.match(walletBridge,/functionName:'transfer'[\s\S]*?args:\[intent\.receiver_address,parseUnits\(amount,intent\.decimals\)\]/, 'Wallet bridge must transfer exact USDT amount to the server-provided receiver');
 assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/submit/, 'Wallet bridge must submit the on-chain transaction hash');
 assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/confirm/, 'Wallet bridge must request server-side on-chain confirmation');
+
+assert.match(html,/onboardHeroImage[\\s\\S]*?IMG-20270101-WA0001\\.jpg/, 'Wallet welcome must use the uploaded ZENIT promo image');
+assert.match(html,/object-fit:\\s*contain/, 'Promo artwork must remain fully visible without cropping');
+assert.match(html,/aspect-ratio:\\s*3 \/ 2/, 'Promo artwork must preserve its native 3:2 aspect ratio');
+assert.match(html,/@media \\(max-width: 820px\\)[\\s\\S]*?\.onboard-art \\{[\\s\\S]*?display: flex !important/, 'Promo artwork must remain visible on mobile');
