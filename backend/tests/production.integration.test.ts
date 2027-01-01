@@ -1227,10 +1227,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
 
   it('expires only abandoned package activations and preserves submitted transaction attempts', async () => {
     const packageRows = (await database.pool.query<{id:string;code:string}>(
-      `select id,code from program_packages where code='2x4-starter' order by code`
+      `select id,code from program_packages where code in ('2x4-starter','2x4-growth') order by code`
     )).rows;
     const starter = packageRows.find(row => row.code === '2x4-starter');
+    const second = packageRows.find(row => row.code === '2x4-growth');
     expect(starter?.id).toBeTruthy();
+    expect(second?.id).toBeTruthy();
 
     const abandoned = await database.pool.query<{id:string}>(
       `insert into package_purchases(
@@ -1245,9 +1247,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
       `insert into package_purchases(
          user_id,package_id,amount,asset,status,payment_tx_hash,
          package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
-       ) values($1,$2,10,'USDT','pending',$3,'starter',20,70,10,'[]'::jsonb)
+       ) values($1,$2,25,'USDT','pending',$3,'growth',20,70,10,'[]'::jsonb)
        returning id`,
-      [userId,starter!.id,submittedHash]
+      [userId,second!.id,submittedHash]
     );
 
     try {
