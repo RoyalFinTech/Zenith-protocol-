@@ -156,7 +156,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
       `,[intentId]);
       expect(credits.rows[0]?.count).toBe('1');
     } finally {
-      await database.pool.query('delete from deposit_ledger_entries where deposit_intent_id=$1',[intentId]);
+      // Ledger rows are append-only in production. Disable the immutable trigger
+      // only for this disposable CI fixture cleanup, then restore it immediately.
+      await database.pool.query('alter table deposit_ledger_entries disable trigger deposit_ledger_entries_immutable');
+      try {
+        await database.pool.query('delete from deposit_ledger_entries where deposit_intent_id=$1',[intentId]);
+      } finally {
+        await database.pool.query('alter table deposit_ledger_entries enable trigger deposit_ledger_entries_immutable');
+      }
       await database.pool.query('delete from deposit_intents where id=$1',[intentId]);
     }
   });
