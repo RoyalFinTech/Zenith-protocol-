@@ -5,7 +5,7 @@ import { requireAuth } from '../middleware/auth.js';
 const router=Router(); router.use(requireAuth);
 router.get('/summary', async(req,res,next)=>{
   try{
-    const [programs,earnings,txs,activity,notifications] = await Promise.all([
+    const [programs,earnings,txs,activity,notifications,depositBalance] = await Promise.all([
       query(`select id,code,name,levels,capacity,description,active,
         coalesce((select json_agg(json_build_object(
           'id',pp.id,
@@ -22,9 +22,17 @@ router.get('/summary', async(req,res,next)=>{
       query(`select coalesce(sum(case when type='earned' and status='completed' then amount else 0 end),0) total,coalesce(sum(case when type='earned' and status='pending' then amount else 0 end),0) pending,coalesce(sum(case when type='withdrawal' and status='completed' then amount else 0 end),0) withdrawn,coalesce(sum(case when type='withdrawal' and status in ('pending','approved','processing','completed') then amount else 0 end),0) reserved from ledger_transactions where user_id=$1`,[req.auth!.userId]),
       query(`select occurred_at,type,program_code,amount,asset,status,reference from ledger_transactions where user_id=$1 order by occurred_at desc limit 50`,[req.auth!.userId]),
       query(`select icon,title,description,occurred_at,status from activity_events where user_id=$1 order by occurred_at desc limit 10`,[req.auth!.userId]),
-      query(`select id,title,message,created_at,read_at from notifications where user_id=$1 order by created_at desc limit 20`,[req.auth!.userId])
+      query(`select id,title,message,created_at,read_at from notifications where user_id=$1 order by created_at desc limit 20`,[req.auth!.userId]),
+      query(`
+        select
+          coalesce(sum(amount) filter(where entry_type='deposit_credit'),0)::text deposited,
+          coalesce(sum(amount) filter(where entry_type='activation_debit'),0)::text activation_spent,
+          '0'::text activation_refunded,
+          coalesce(sum(case when entry_type='deposit_credit' then amount when entry_type='activation_debit' then -amount else 0 end),0)::text available
+        from demo_deposit_ledger_entries where user_id=$1
+      `,[req.auth!.userId])
     ]);
-    res.json({programs:programs.rows, earnings:earnings.rows[0], transactions:txs.rows, activity:activity.rows, notifications:notifications.rows});
+    res.json({programs:programs.rows, earnings:earnings.rows[0], depositBalance:depositBalance.rows[0], transactions:txs.rows, activity:activity.rows, notifications:notifications.rows, simulated:env.demoMode});
   }catch(e){next(e)}
 });
 router.get('/team', async(req,res,next)=>{ try {
