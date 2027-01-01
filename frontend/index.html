@@ -2402,6 +2402,7 @@ function renderProfile() { const u=getUser(), r=ensureReferral(); return pageHea
     document.addEventListener("click",async e=>{
       const page=e.target.closest("[data-page]")?.dataset.page; if(page){navigate(page);return;}
       const el=e.target.closest("[data-action]"); const action=el?.dataset.action;
+      if(action==="profile-photo-pick"){const input=document.getElementById("profilePhotoInput");if(!input){toast("Photo upload unavailable","The profile photo selector is not available on this screen. Please reopen Profile and try again.","warning");return;}input.click();return;}
       if(action==="switch-demo"){
         const token=localStorage.getItem("zenitToken");
         if(!token){toast("Sign in required","Connect and authenticate your wallet on the live platform before switching to Zenith Demo.","warning");return;}
