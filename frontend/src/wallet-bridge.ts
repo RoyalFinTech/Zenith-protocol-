@@ -977,7 +977,7 @@ document.addEventListener('click', (event) => {
     if (target.closest('[data-action="disconnect"]')) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (isDemoBuild || localStorage.getItem('zenitAuthMode') === 'demo') {
+      if (isDemoBuild) {
         (window as any).zenitToast?.('Demo identity active', 'Your linked demo identity is not a live wallet-provider connection.', 'info');
         return;
       }
