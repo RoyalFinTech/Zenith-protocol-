@@ -453,6 +453,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
 
     const tx = await publicClient.getTransaction({ hash: txHash }).catch(() => null);
     if (!tx) throw new HttpError(400, 'Transaction was not found on BNB Smart Chain');
+    if (tx.value !== 0n) throw new HttpError(400, 'USDT package payment transactions must not include native BNB value');
     if (tx.chainId != null && Number(tx.chainId) !== env.chainId) throw new HttpError(400, 'Transaction is on the wrong network');
     if (!tx.from || tx.from.toLowerCase() !== req.auth!.walletAddress.toLowerCase()) throw new HttpError(403, 'Transaction sender does not match the authenticated wallet');
     if (!tx.to || tx.to.toLowerCase() !== token.toLowerCase()) throw new HttpError(400, 'Transaction is not a USDT token transfer');
@@ -506,6 +507,9 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       throw new HttpError(409, 'Purchase is already confirmed with a different transaction');
     }
     if (fresh.status !== 'pending') throw new HttpError(409, 'Purchase is no longer pending');
+    if (fresh.payment_tx_hash && fresh.payment_tx_hash.toLowerCase() !== txHash.toLowerCase()) {
+      throw new HttpError(409, 'A different transaction was registered for this purchase while confirmation was in progress');
+    }
 
     // Confirmation is also a public entry point; callers may skip /submit. Claim the
     // transaction inside this settlement transaction so a hash cannot fund both a
