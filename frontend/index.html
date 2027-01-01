@@ -2617,7 +2617,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
 <script id="zenitPackageStatusController">
 (()=> {
   const api=window.location.origin;
-  const state={timer:0,countdownTimer:0,lastId:null,lastStatus:null,lastError:null,lastPaymentTxHash:null,dismissedId:null,lastPurchase:null,autoConfirming:false,autoConfirmHash:null};
+  const state={timer:0,countdownTimer:0,lastId:null,lastStatus:null,lastError:null,lastPaymentTxHash:null,dismissedId:null,lastPurchase:null,autoConfirming:false,autoConfirmHash:null};const popupKey="zenitDismissedPackageStatusesV1",hiddenStatuses=()=>{try{return new Set(JSON.parse(localStorage.getItem(popupKey)||"[]"))}catch{return new Set()}},hideStatus=id=>{const set=hiddenStatuses();set.add(id);localStorage.setItem(popupKey,JSON.stringify([...set]))},popupsDisabled=()=>localStorage.getItem("zenitHideTransactionPopupsV1")==="1";
   const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const short=v=>v?v.slice(0,8)+"…"+v.slice(-6):"—";
   const logo=()=>document.querySelector(".brand-mark img,.mobile-brand img,.onboard-brand img")?.getAttribute("src")||"";
@@ -2627,7 +2627,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
   function formatRemaining(ms){const seconds=Math.max(0,Math.floor(ms/1000));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return [h,m,s].map(x=>String(x).padStart(2,"0")).join(":")}
   function render(p){
     state.lastPurchase=p;
-    const e=dock(),s=String(p.status||"pending").toLowerCase(),tx=p.payment_tx_hash||p.txHash||"",expires=p.activation_expires_at?Date.parse(p.activation_expires_at):NaN;
+    const e=dock(),s=String(p.status||"pending").toLowerCase(),tx=p.payment_tx_hash||p.txHash||"",expires=p.activation_expires_at?Date.parse(p.activation_expires_at):NaN;const statusKey=String(p.id)+":"+s;if(popupsDisabled()||hiddenStatuses().has(statusKey)){e.classList.add("hidden");return;}
     const hasTx=Boolean(tx),hasCountdown=s==="pending"&&!hasTx&&Number.isFinite(expires);
     const expired=s==="cancelled"||(hasCountdown&&Date.now()>=expires);
     const active=s==="confirmed"?3:1,l=logo();
@@ -2642,6 +2642,8 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
       ${(expired||s==="cancelled")?'<button class="package-retry" type="button">Start a new activation</button>':""}
       </div>`;
     e.classList.remove("hidden");
+    e.insertAdjacentHTML("beforeend",'<label class="package-status-preferences"><input type="checkbox" class="package-status-never"> Don’t show this package update again</label>');
+    e.querySelector(".package-status-never")?.addEventListener("change",event=>{if(event.target.checked){hideStatus(statusKey);e.classList.add("hidden")}});
     e.querySelector(".package-status-close")?.addEventListener("click",()=>{state.dismissedId=p.id;e.classList.add("hidden")});
     e.querySelector(".package-retry")?.addEventListener("click",async buttonEvent=>{
       const button=buttonEvent.currentTarget;button.disabled=true;button.textContent="Preparing new activation…";
@@ -2692,7 +2694,7 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
   function start(){clearInterval(state.timer);clearInterval(state.countdownTimer);void refresh(true);state.timer=setInterval(()=>void refresh(false),5000);state.countdownTimer=setInterval(tickCountdown,1000)}
   const nativeFetch=window.fetch.bind(window);
   window.fetch=async(...args)=>{const r=await nativeFetch(...args);try{const i=args[0],u=typeof i==="string"?i:i?.url||"",m=(args[1]?.method||(typeof i!=="string"&&i?.method)||"GET").toUpperCase();if(m==="POST"&&/\/api\/packages\/purchases(?:\/[^/]+\/(?:confirm|submit))?(?:$|\?)/.test(u))setTimeout(()=>void refresh(true),250)}catch(_){}return r};
-  window.addEventListener("zenit:authenticated",start);
+  window.addEventListener("zenit:transaction-popup-preference-changed",event=>{if(event.detail?.disabled)dock().classList.add("hidden");else void refresh(true)});window.addEventListener("zenit:authenticated",start);
   document.addEventListener("DOMContentLoaded",()=>{if(localStorage.getItem("zenitToken"))start()});
   window.zenitRefreshPackageStatus=()=>refresh(true);
 })();
