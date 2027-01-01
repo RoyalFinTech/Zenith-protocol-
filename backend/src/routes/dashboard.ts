@@ -32,7 +32,7 @@ router.get('/summary', async(req,res,next)=>{
         from demo_deposit_ledger_entries where user_id=$1
       `,[req.auth!.userId])
     ]);
-    res.json({programs:programs.rows, earnings:earnings.rows[0], depositBalance:depositBalance.rows[0], transactions:txs.rows, activity:activity.rows, notifications:notifications.rows, simulated:env.demoMode});
+    res.json({programs:programs.rows, earnings:earnings.rows[0], depositBalance:depositBalance.rows[0], transactions:txs.rows, activity:activity.rows, notifications:notifications.rows, simulated:true});
   }catch(e){next(e)}
 });
 router.get('/team', async(req,res,next)=>{ try {
