@@ -212,7 +212,7 @@ assert.match(html, /id="profilePhotoButton" data-action="profile-photo-pick"/);
 assert.match(html, /id="profilePhotoInput" accept="image\/png,image\/jpeg,image\/webp" hidden/);
 assert.match(dashboardCss, /dash-member-actions/);
 
-assert.match(html, /function usdt\(value\)\{return Number\.isFinite\(Number\(value\)\)\?Number\(value\)\.toFixed\(2\):"0\.00"\}/);
+assert.match(html, /function usdt\(value\)\{return Number\.isFinite\(Number\(value\)\)\?Number\(value\)\.toFixed\(2\):"0\.00";\}/);
 assert.match(html, /usdt\(appState\.earnings\.direct\)/);
 assert.match(html, /usdt\(appState\.earnings\.level\)/);
 assert.match(html, /usdt\(appState\.earnings\.total\)/);
