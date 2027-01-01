@@ -25,10 +25,10 @@ describe('demo and production financial mechanism parity', () => {
 
   it('returns the same dashboard principal-balance fields as production', () => {
     expect(dashboard).toContain('depositBalance:depositBalance.rows[0]');
-    expect(dashboard).toContain('as deposited');
-    expect(dashboard).toContain('as activation_spent');
-    expect(dashboard).toContain('as activation_refunded');
-    expect(dashboard).toContain('as available');
+    expect(dashboard).toContain('::text deposited');
+    expect(dashboard).toContain('::text activation_spent');
+    expect(dashboard).toContain('::text activation_refunded');
+    expect(dashboard).toContain('::text available');
     expect(dashboard).toContain('from demo_deposit_ledger_entries where user_id=$1');
   });
 });
