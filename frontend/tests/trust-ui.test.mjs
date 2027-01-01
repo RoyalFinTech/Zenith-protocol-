@@ -172,3 +172,23 @@ assert.match(html, /matrix-you-marker/);
 assert.match(dashboardCss, /current-position circle/);
 assert.match(html, /ownMatrixPosition=appState\.matrix\['2x4'\]\.find/);
 assert.match(html, /Your membership, your matrix, all in one clear view\./);
+
+
+// Dashboard identity, persisted profile photo rendering, and earnings split.
+const dashboardRoute = readFileSync(resolve(process.cwd(), "../backend/src/routes/dashboard.ts"), "utf8");
+assert.match(dashboardRoute, /direct_earned/);
+assert.match(dashboardRoute, /level_earned/);
+assert.match(dashboardRoute, /reference like '%:direct:%'/);
+assert.match(dashboardRoute, /reference like '%:matrix:%'/);
+assert.match(html, /DIRECT EARNINGS/);
+assert.match(html, /LEVEL EARNINGS/);
+assert.match(html, /TOTAL EARNINGS/);
+assert.match(html, /dash-member-identity/);
+assert.match(html, /ID No\./);
+assert.match(html, /avatarFace=u\.avatarData\?/);
+assert.match(html, /topAvatar\.innerHTML=avatarFace/);
+assert.match(html, /sideAvatar\.innerHTML=avatarFace/);
+assert.doesNotMatch(html, /topAvatar\.textContent=initials/);
+assert.doesNotMatch(html, /sideAvatar\.textContent=initials/);
+assert.match(dashboardCss, /dash-member-avatar img/);
+assert.match(dashboardCss, /dash-earnings-highlights/);
