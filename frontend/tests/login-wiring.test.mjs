@@ -125,3 +125,12 @@ assert.match(walletBridge,/zenitSubmitSuspensionReview/);
 assert.match(html,/Your account is suspended/);
 assert.match(html,/Submit account review/);
 assert.match(html,/within 24 hours/);
+
+
+// The live member hamburger/sidebar must expose the demo handoff immediately,
+// with copy that distinguishes the simulated workspace from the live account.
+assert.match(html, /<nav class="nav demo-entry-nav" aria-label="Demo workspace">/);
+assert.match(html, /data-action="switch-demo"[^>]*aria-label="Switch to Zenith Demo/);
+assert.match(html, /<strong>Switch to Zenith Demo<\\/strong>/);
+assert.match(html, /Open simulated workspace · no real funds/);
+assert.match(html, /Switching to Zenith Demo/);
