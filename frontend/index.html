@@ -2203,9 +2203,10 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     function walletModal(){openModal(`<div class="modal-head"><div><h2 id="modalTitle">Connect wallet</h2><p>Select a wallet provider to authenticate your account.</p></div><button class="icon-btn" data-action="close-modal" aria-label="Close">×</button></div><div class="modal-body"><div class="wallet-options">${["MetaMask","Trust Wallet","WalletConnect"].map((x,i)=>`<button class="wallet-option" data-wallet-select="${x}"><span class="wallet-symbol">${["M","T","W"][i]}</span><span><strong>${x}</strong><small>Connect and sign to authenticate</small></span><span style="margin-left:auto;color:var(--muted)">→</span></button>`).join("")}</div></div>`);}
     function bindTransactionFilters(){["txStatus","txProgram","txSearch"].forEach(id=>$("#"+id)?.addEventListener("input",()=>$("#txBody").innerHTML=transactionRows()));}
     async function downloadPdfStatement(){
- const source=Array.isArray(appState.transactions)?appState.transactions:[];
- const records=source.map(row=>Array.isArray(row)?row:[row.date||row.created_at||"",row.type||"",row.program_name||row.program||"—",row.amount??"",row.asset||"USDT",row.status||"",row.reference||row.tx_hash||"—"]);
- const headers=["DATE","TYPE","PROGRAM","AMOUNT","ASSET","STATUS","REFERENCE"];
+ const token=localStorage.getItem("zenitToken");if(!token)throw new Error("Connect your wallet to download your transaction statement.");
+ const source=[];let offset=0;for(let page=0;page<1000;page++){const response=await backendFetch("/api/transactions/statement?limit=500&offset="+offset,{headers:{Authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"The complete transaction history could not be loaded.");const rows=Array.isArray(payload.transactions)?payload.transactions:[];source.push(...rows);if(!payload.hasMore)break;const next=Number(payload.nextOffset);if(!Number.isSafeInteger(next)||next<=offset)throw new Error("The transaction statement returned an invalid page cursor.");offset=next;if(page===999)throw new Error("The transaction history is too large to export in one statement.");}
+ const records=source.map(row=>[new Date(row.occurred_at).toLocaleString(),row.type||"",row.program_code?("Zenit "+String(row.program_code).replace("2x","2×")):"—",row.amount??"",row.asset||"USDT",row.status||"",row.tx_hash||row.reference||"—",row.description||"—"]);
+ const headers=["DATE","TYPE","PROGRAM","AMOUNT","ASSET","STATUS","REFERENCE","DETAILS"];
  const money=v=>{const n=Number(v);return Number.isFinite(n)?n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):String(v??"—")};
  const clean=v=>String(v??"—").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7E]/g," ").replace(/\s+/g," ").trim();
  const esc=v=>clean(v).replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
@@ -2229,7 +2230,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
   let c=rect(0,770,595,72,"0.04 0.09 0.16")+rect(0,766,595,4,"0.78 0.62 0.28");
   if(logoBytes)c+="q 48 0 0 48 38 780 cm /Logo Do Q\n";
   c+=text(104,811,16,"ZENIT PROTOCOL",true,"1 1 1")+text(104,793,8,"OFFICIAL MEMBER TRANSACTION STATEMENT",false,"0.91 0.79 0.49");
-  c+=text(40,742,18,"Transaction statement",true)+text(40,725,9,"Generated "+new Date().toLocaleString(),false,"0.35 0.40 0.48");
+  c+=text(40,742,18,"Transaction statement",true)+text(40,725,9,"All recorded deposits, earnings, withdrawals and adjustments  |  Generated "+new Date().toLocaleString(),false,"0.35 0.40 0.48");
   if(page===0){
    c+=rect(40,660,160,43,"0.94 0.95 0.97")+rect(217,660,160,43,"0.94 0.95 0.97")+rect(394,660,160,43,"0.94 0.95 0.97");
    c+=text(52,687,8,"TRANSACTIONS",true,"0.38 0.42 0.49")+text(52,670,14,String(records.length),true);
@@ -2238,10 +2239,10 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
   }
   const top=page===0?632:724;
   c+=rect(40,top-4,515,25,"0.05 0.12 0.20");
-  const xs=[48,118,188,282,355,412,475], widths=[64,66,88,68,52,58,78];
+  const xs=[46,101,153,209,260,292,338,435];
   headers.forEach((h,i)=>c+=text(xs[i],top+5,7,h,true,"1 1 1"));
   const rows=records.slice(page*perPage,(page+1)*perPage);
-  rows.forEach((r,i)=>{const y=top-25-i*27;if(i%2===0)c+=rect(40,y-7,515,27,"0.96 0.97 0.98");const vals=[r[0],r[1],r[2],money(r[3]),r[4],r[5],r[6]];vals.forEach((v,j)=>c+=text(xs[j],y+4,7,clean(v).slice(0,j===6?19:14),false,j===5&&String(v).toLowerCase()==="completed"?"0.08 0.48 0.32":"0.15 0.19 0.25"));});
+  rows.forEach((r,i)=>{const y=top-25-i*27;if(i%2===0)c+=rect(40,y-7,515,27,"0.96 0.97 0.98");const vals=[r[0],r[1],r[2],money(r[3]),r[4],r[5],r[6],r[7]];const caps=[16,12,13,11,7,9,18,23];vals.forEach((v,j)=>c+=text(xs[j],y+4,6.3,clean(v).slice(0,caps[j]),false,j===5&&String(v).toLowerCase()==="completed"?"0.08 0.48 0.32":"0.15 0.19 0.25"));});
   c+=rect(40,38,515,1,"0.83 0.85 0.88")+text(40,23,7,"Zenit Protocol  |  Confidential member statement  |  Amounts shown in USDT",false,"0.42 0.46 0.52")+text(515,23,7,"Page "+(page+1)+" of "+pages,false,"0.42 0.46 0.52");
   set(pageId,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> ${logoBytes?"/XObject << /Logo 5 0 R >>":""} >> /Contents ${contentId} 0 R >>`);
   const bytes=enc(c);set(contentId,join([enc("<< /Length "+bytes.length+" >>\nstream\n"),bytes,enc("endstream")]));
