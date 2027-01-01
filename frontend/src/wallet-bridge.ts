@@ -961,7 +961,7 @@ document.addEventListener('click', (event) => {
     if (target.closest('[data-action="wallet"]')) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (isDemoBuild || localStorage.getItem('zenitAuthMode') === 'demo') {
+      if (isDemoBuild) {
         (window as any).zenitToast?.('Demo identity active', 'Wallet connection and signatures are disabled in this simulated environment.', 'info');
         return;
       }
