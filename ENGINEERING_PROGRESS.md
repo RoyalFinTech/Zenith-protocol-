@@ -2010,3 +2010,50 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - PR #91 wallet dependency upgrades remain blocked: its own audit reported nine high-severity findings still in Reown AppKit/Zod and explicitly said not to merge. Do not merge without a patched upstream release or separately tested compatibility remediation.
 - PRs #117 and #159 were closed as superseded by the current-main notification rebuild in PR #160. Earlier splash PRs #118/#119 are superseded by later merged wallet/splash fixes. Mandatory-PIN PRs #42/#45 conflict with the wallet-first direction.
 - No production member balances, ledger entries, purchases, withdrawals or wallet-auth security checks were changed by PRs #158–#161.
+
+
+## 2026-12-30 financial-system upgrade — deposit API foundation
+
+- PR #197 (feat/withdrawal-fee-accounting, head c6699c0f9a99d6714f944eb98d647c37ab4bba91) implements the fixed 1 USDT service-fee / net-payout split, reserves gross earnings, and records verified USDT service fees separately from actual BNB gas. Its backend and frontend CI checks pass. It remains a draft and is not merged or deployed.
+- PR #198 (feat/deposit-activation-ledger) adds the initial activation-only deposit schema and authenticated BNB Smart Chain USDT deposit API. The member API creates deposit intents, validates submitted transfer calldata against the authenticated wallet, token, exact amount and receiver, then confirms a successful receipt with the required confirmations and exactly one matching Transfer log before crediting the append-only deposit ledger.
+- Duplicate transaction hashes and duplicate deposit credits are protected by database unique indexes. Deposit credit transactions lock the member row so subsequent activation debits can serialize on the same lock. Historical direct package-payment rows are intentionally excluded from reusable deposit balance; an integration test verifies this.
+- CI for code commit 956d7c17cdb0c57456b8a9bd2a84e2f4cf4ee588 passed backend lint/build/unit/integration tests, migration application on the CI PostgreSQL database, and frontend build/UI tests. This is CI-only validation, not a hosted migration.
+- PR #198 remains draft/incomplete. Shared package settlement extraction, atomic activation debit/refund, dashboard/history separation, admin treasury and wallet-confirmed payout, demo simulation-only port, limits/failure handling and live E2E validation remain outstanding.
+- No production/demo Supabase migration or financial records were changed; no Render settings or deployments were changed; no real payout signer/action is enabled.
+
+
+## 2026-12-30 update — deposit activation implementation and verification
+
+- PR #198 branch `feat/deposit-activation-ledger` now includes authenticated arbitrary-amount BNB Smart Chain USDT deposits, exact transfer/receipt/confirmation verification, idempotent ledger credits, member balance/history APIs, and wallet-side recovery of submitted deposits after refresh or app switching.
+- A global `chain_transaction_claims` table claims BSC transaction hashes across both deposit intents and direct package purchases. Claims are inserted atomically with hash submission; migration backfill refuses to proceed if existing hashes overlap between flows.
+- Existing package settlement was extracted into a shared service. Wallet-direct and deposit-balance package activations now share the same referral, matrix, earnings and platform-revenue settlement path. Deposit-funded activation locks the member row, verifies available principal, writes one debit and settles the purchase in one transaction. Repeated requests are idempotent; insufficient balance is rejected.
+- Member dashboard separates deposit principal from earnings; member transaction history includes deposit credits and activation debits and renders withdrawals as debits. The package modal offers deposited-balance activation, while the separate Deposit action accepts an arbitrary amount and requests wallet approval.
+- Integration tests cover historical direct-payment exclusion, global transaction-claim uniqueness, deposit-funded activation, idempotent retry, insufficient-balance rejection, and dashboard/history accounting. PR #198 code head `761267458b586ac52ce63bfb14d06e4ecc2a82e0` passed backend and frontend CI, including migration application and integration tests.
+- PR #198 remains draft. No hosted database migration or financial data was changed; no Render deployment or environment change was made.
+
+
+## 2026-12-30 integrated financial-system checkpoint
+
+- Unified draft PR #200 is based on production main `06e5255fca2f11ce126e43908aab5651a263b16c`; integration branch head at this checkpoint is `e75f69a6c7a3d049cb1d5e8bf60633146a019c11`. It combines PR #198 deposit/activation ledger work and PR #197 withdrawal-fee/treasury work, including manually combined member UI and PostgreSQL integration tests.
+- Deposit principal remains separate from earnings and is activation-only. Verified deposits are credited to an append-only ledger; package activation debits are atomic with shared package settlement; historical direct package payments are not reusable deposits.
+- Withdrawals reserve gross eligible earnings, retain a fixed 1 USDT service fee after successful payout verification, and send the remaining net amount. Actual BNB gas is recorded separately.
+- Admin payout flow uses the existing configured shared treasury wallet and explicit wallet confirmation. The backend verifies chain, sender, token, recipient, exact net amount, reserved nonce, receipt status, confirmations and Transfer event. Per-payout/daily limits and USDT/BNB balance/gas checks are required. No backend private key is stored.
+- Safety review added unique nonce reservation across prepared/submitted intents, blocks premature manual failure/release after a payout has been broadcast, and records payout preparation/submission in the admin audit trail.
+- PR #197 latest safety-hardening head `edec507b69f3403be1e16f5206e8c7f3317f0dde` passed backend and frontend CI. PR #200 integrated branch CI is running; do not treat integration as validated until it passes.
+- PR #200 remains draft. No hosted Supabase migrations, financial record writes, Render setting changes or deployments have occurred. Production Render DATABASE_URL project identity remains unverified against the candidate production Supabase project. Demo remains separate and needs a selective simulation-only port.
+
+
+## 2026-12-30 follow-up safety review
+
+- Payout transaction-hash submission now updates the payout intent and writes the corresponding admin audit event in the same PostgreSQL transaction. This prevents a persisted submitted hash from being returned as successful when its audit write failed.
+- Follow-up commit: `62c4bf552088885e7f648d0bd68ebe7fb412ee18`; backend and frontend CI were queued at the time of this checkpoint. Earlier integrated head `bdad5d98477b92bb068997681586844f4a54e62c` passed both CI jobs.
+- Demo port is tracked separately in draft PR #201; it only adds simulated gross/fee/net withdrawal accounting and does not add a real treasury sender or real deposit route.
+
+
+## 2027-01-01 financial integration continuation
+
+- Financial integration branch reconciled with all nine commits that were on `main` after merge base `06e5255f`. The reconciliation includes the sponsor-placement bind correction (the refactored settlement service uses the sponsor node as parameter $2), clear package/deposit/withdrawal notifications, admin notification-composer guidance, numeric matrix-position casts, and the dashboard Buy / Activate Package entry point while keeping the wallet security notice off the dashboard.
+- Merge commit: `59eb5d75d0da550673ce8f78a489058154f46077`; branch ancestry is now zero commits behind `main`.
+- Added pure unit coverage for exact incoming-transfer matching, ambiguity handling, and intent expiry; added unit coverage for atomic deposit hash claim/link/audit/rollback; added API integration coverage for malformed and unsubmitted deposit-confirmation hashes.
+- CI on `28aeb1f` passed backend and frontend, including backend lint/build, migrations on isolated CI PostgreSQL, unit tests, integration tests, frontend build and UI tests. A fresh CI run on merge commit `59eb5d7` is running; do not treat it as passed until both jobs finish.
+- Production and demo databases/services were not changed or deployed by this work. The scanner links a deposit hash but does not credit balances; the existing receipt-verification confirmation path remains responsible for crediting.

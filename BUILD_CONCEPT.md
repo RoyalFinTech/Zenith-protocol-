@@ -444,3 +444,48 @@ The initial source-based trust-boundary and payment-evidence inventory is mainta
 ## Phase 1 settlement evidence foundation — 2026-12-05
 
 The proposed additive database foundation for Phase 1 is documented in [`docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md`](docs/PHASE1_SETTLEMENT_EVIDENCE_2026-12-05.md). It introduces a backend-only, RLS-protected evidence table for BNB Chain transaction, block and Transfer-log coordinates. This is schema groundwork only: the runtime settlement path remains unchanged, no historical evidence is backfilled, and no indexer or reorganisation watcher is active. Evidence ingestion must remain shadow-only until idempotency, independent RPC/canonical-block checks, reorg handling and reconciliation have passed review. No financial rules or production accounting are moved on chain by this phase.
+
+
+## Financial ledger separation — 2026-12-30 approved direction
+
+- Member USDT deposits are principal, not earnings. They are activation-only and must not be withdrawable.
+- Package activations may use either a direct wallet transfer or a previously verified deposit balance. Deposit-balance debits must be atomic and share the existing package settlement path so sponsor attribution, matrix placement, referral earnings and platform allocations remain unchanged.
+- Withdrawals are sourced only from eligible completed earnings. The approved fee model is a fixed 1 USDT service fee deducted from gross withdrawal; the member receives gross minus fee. Actual BNB network gas is a separate platform operating cost, not part of the member fee.
+- The user selected the existing PAYMENT_RECEIVER_ADDRESS wallet as both deposit receiver and future payout wallet for now. The future payout flow is wallet-confirmed: an authorized admin reviews the request and fee, initiates a transfer, approves it in the connected wallet, and the backend verifies the resulting BNB Smart Chain transaction. Never put a private key or recovery phrase in chat, frontend code, ordinary logs or an untrusted server setting.
+- Demo must use its own database and simulated deposits/activations/withdrawals only. It must never access production treasury or signing credentials.
+- Implementation status at this update: PR #197 has the withdrawal fee/accounting foundation; PR #198 has deposit intents, on-chain verification and verified-deposit ledger credits. Neither is merged or deployed. Atomic activation spending, dashboard separation, treasury operations, signer workflow, demo port and final operational limits remain future work.
+
+
+## Financial-system implementation checkpoint — 2026-12-30
+
+- Deposit principal is distinct from earnings and is activation-only. Historical direct package payments are not backfilled as reusable deposit balance.
+- PR #198 implements deposit intents, exact BSC USDT transfer verification, global transaction-hash claims across deposit/package payment flows, append-only deposit credits/debits, shared package settlement and atomic deposit-funded activation. Member dashboard and transaction history show principal, activation spend, remaining balance, package payments, earnings and withdrawals separately.
+- PR #198 integration tests verify the activation path, idempotent retry/no double debit, insufficient balance rejection, and balance/history reporting. Code head 761267458b586ac52ce63bfb14d06e4ecc2a82e0 passed backend and frontend CI. Draft only; no live deployment.
+- PR #197 implements the fixed 1 USDT service fee and net payout accounting, with actual BNB gas recorded separately. A read-only admin Treasury view/API has been added to that branch; it reports wallet balances, pending liabilities, completed payouts, service fees and gas, and deliberately disables sending until wallet-confirmed signer safeguards are ready. CI pending for its latest treasury commit.
+- Demo selective port, secure connected-wallet payout, final limits/failure recovery, production/demo DB identity cross-check, hosted migrations and independent deployments remain outstanding.
+
+
+## 2026-12-30 integrated financial-system checkpoint
+
+- Unified draft PR #200 is based on production main `06e5255fca2f11ce126e43908aab5651a263b16c`; integration branch head at this checkpoint is `e75f69a6c7a3d049cb1d5e8bf60633146a019c11`. It combines PR #198 deposit/activation ledger work and PR #197 withdrawal-fee/treasury work, including manually combined member UI and PostgreSQL integration tests.
+- Deposit principal remains separate from earnings and is activation-only. Verified deposits are credited to an append-only ledger; package activation debits are atomic with shared package settlement; historical direct package payments are not reusable deposits.
+- Withdrawals reserve gross eligible earnings, retain a fixed 1 USDT service fee after successful payout verification, and send the remaining net amount. Actual BNB gas is recorded separately.
+- Admin payout flow uses the existing configured shared treasury wallet and explicit wallet confirmation. The backend verifies chain, sender, token, recipient, exact net amount, reserved nonce, receipt status, confirmations and Transfer event. Per-payout/daily limits and USDT/BNB balance/gas checks are required. No backend private key is stored.
+- Safety review added unique nonce reservation across prepared/submitted intents, blocks premature manual failure/release after a payout has been broadcast, and records payout preparation/submission in the admin audit trail.
+- PR #197 latest safety-hardening head `edec507b69f3403be1e16f5206e8c7f3317f0dde` passed backend and frontend CI. PR #200 integrated branch CI is running; do not treat integration as validated until it passes.
+- PR #200 remains draft. No hosted Supabase migrations, financial record writes, Render setting changes or deployments have occurred. Production Render DATABASE_URL project identity remains unverified against the candidate production Supabase project. Demo remains separate and needs a selective simulation-only port.
+
+
+## 2026-12-30 follow-up safety review
+
+- Payout transaction-hash submission now updates the payout intent and writes the corresponding admin audit event in the same PostgreSQL transaction. This prevents a persisted submitted hash from being returned as successful when its audit write failed.
+- Follow-up commit: `62c4bf552088885e7f648d0bd68ebe7fb412ee18`; backend and frontend CI were queued at the time of this checkpoint. Earlier integrated head `bdad5d98477b92bb068997681586844f4a54e62c` passed both CI jobs.
+- Demo port is tracked separately in draft PR #201; it only adds simulated gross/fee/net withdrawal accounting and does not add a real treasury sender or real deposit route.
+
+
+## Financial integration safety notes — 2027-01-01
+
+- Automatic incoming USDT detection may associate a transfer only with one exact, time-valid pending request from the matching wallet to the configured receiver. If package and deposit requests both match, the scanner leaves the transfer unassigned for review.
+- For a deposit intent, chain transaction claim, intent hash link, and audit record are one database transaction. Scanner association is not balance credit: a member's deposited balance is credited only after the separate confirmation path verifies the transaction receipt, confirmation depth, and exact USDT Transfer event.
+- Withdrawal accounting uses gross request amount, fixed 1 USDT service fee, and net payout. The payout sender is required to be the same exact wallet as the configured payment receiver.
+- Demo and production are isolated environments. CI migrations run only against disposable test PostgreSQL; no hosted database migrations or live payout deployments are implied by CI success.

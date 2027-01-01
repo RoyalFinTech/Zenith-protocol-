@@ -161,9 +161,14 @@ describe('admin portal static application', () => {
     expect(script).toContain('const canRevenue=["super_admin","admin","finance","compliance"].includes(admin?.role)');
     expect(script).toContain('const canWithdrawals=["super_admin","admin","finance","compliance","operations"].includes(admin?.role)');
     expect(script).toContain('const revenuePanel=canRevenue?');
-    expect(script).toContain('const canMemberFinancial=["super_admin","admin","compliance"].includes(admin?.role)');
-    expect(script).toContain('canMemberPurchases=["super_admin","admin","support","finance","compliance","operations"].includes(admin?.role)');
-    expect(script).toContain('canMemberMatrix=["super_admin","admin","compliance","operations"].includes(admin?.role)');
+    expect(script).toContain('const canMemberFinancial=!!d.summary,canMemberPurchases=Array.isArray(d.purchases),canMemberMatrix=Array.isArray(d.matrix)');
+    expect(script).toContain('const principalPanel=canMemberFinancial&&d.principal?');
+    expect(adminRouteSource).toContain('principalHistory:principalHistory.rows');
+    expect(adminRouteSource).toContain('principal:principalSummary.rows[0]');
+    expect(adminRouteSource).toContain('principalAccounting:principalAccounting.rows[0]');
+    expect(adminRouteSource).toContain("entry_type='activation_refund'");
+    expect(script).toContain('["Verified member deposits",money(d.principalAccounting?.total_deposited)]');
+    expect(script).toContain('Member principal is tracked separately from platform revenue and treasury wallet balances.');
     expect(script).toContain('const financialPanels=canMemberFinancial?');
     expect(script).not.toContain('money(x.earned),esc(x.account_status');
   });

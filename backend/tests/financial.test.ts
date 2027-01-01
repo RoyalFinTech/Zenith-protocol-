@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules, referralCodeForPackage } from '../src/utils/financial.js';
+import { calculateWithdrawalAmounts, canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, isSameTreasuryWallet, normalizeMatrixDistributionRules, referralCodeForPackage } from '../src/utils/financial.js';
 import { HttpError, parseLimit } from '../src/utils/http.js';
 
 describe('package tier progression', () => {
@@ -14,6 +14,30 @@ describe('package tier progression', () => {
   it('treats unknown tiers as invalid progression', () => {
     expect(comparePackageTiers('unknown','growth')).toBe(2);
     expect(comparePackageTiers('elite','unknown')).toBe(-3);
+  });
+});
+
+describe('shared treasury wallet invariant', () => {
+  it('accepts only the same payment receiver and payout sender wallet', () => {
+    const receiver = '0x1234567890abcdef1234567890abcdef12345678';
+    expect(isSameTreasuryWallet(receiver, receiver)).toBe(true);
+    expect(isSameTreasuryWallet(receiver, receiver.toUpperCase())).toBe(true);
+    expect(isSameTreasuryWallet(receiver, '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd')).toBe(false);
+    expect(isSameTreasuryWallet(receiver, undefined)).toBe(false);
+    expect(isSameTreasuryWallet('', receiver)).toBe(false);
+  });
+});
+
+describe('withdrawal fee accounting', () => {
+  it('splits gross withdrawal into the fixed 1 USDT fee and net payout', () => {
+    expect(calculateWithdrawalAmounts('5')).toEqual({gross:'5',serviceFee:'1',payoutAmount:'4'});
+    expect(calculateWithdrawalAmounts('1.25')).toEqual({gross:'1.25',serviceFee:'1',payoutAmount:'0.25'});
+    expect(calculateWithdrawalAmounts('5.00000001')).toEqual({gross:'5.00000001',serviceFee:'1',payoutAmount:'4.00000001'});
+  });
+  it('rejects withdrawals that cannot cover the service fee', () => {
+    expect(() => calculateWithdrawalAmounts('1')).toThrow(/greater than the 1 USDT service fee/);
+    expect(() => calculateWithdrawalAmounts('0.99')).toThrow(/greater than the 1 USDT service fee/);
+    expect(() => calculateWithdrawalAmounts('1.000000001')).toThrow(/up to 8 places/);
   });
 });
 
