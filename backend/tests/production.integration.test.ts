@@ -1574,6 +1574,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
     );
     expect(trigger.rows).toHaveLength(2);
     expect(new Set(trigger.rows.map(row => row.event_manipulation))).toEqual(new Set(['UPDATE','DELETE']));
+
+    const claimTriggers=await database.pool.query<{event_manipulation:string}>(
+      `select event_manipulation from information_schema.triggers
+       where event_object_schema='public' and event_object_table='chain_transaction_claims'
+         and trigger_name='chain_transaction_claims_immutable'`
+    );
+    expect(new Set(claimTriggers.rows.map(row=>row.event_manipulation))).toEqual(new Set(['UPDATE','DELETE']));
   });
 
 
@@ -1597,6 +1604,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
       `select conname from pg_constraint where conrelid='public.platform_withdrawal_ledger'::regclass and contype='u'`
     );
     expect(unique.rows.some(row=>row.conname==='platform_withdrawal_ledger_withdrawal_request_id_kind_key')).toBe(true);
+    const immutableTriggers=await database.pool.query<{event_manipulation:string}>(
+      `select event_manipulation from information_schema.triggers
+       where event_object_schema='public' and event_object_table='platform_withdrawal_ledger'
+         and trigger_name='platform_withdrawal_ledger_immutable'`
+    );
+    expect(new Set(immutableTriggers.rows.map(row=>row.event_manipulation))).toEqual(new Set(['UPDATE','DELETE']));
   });
 
   it('creates backend-only wallet-confirmed payout intents with duplicate protection', async () => {
