@@ -118,6 +118,9 @@ export const env = {
   whatsappEnabled: Boolean((process.env.MAILERSEND_API_KEY ?? '') && mailersendWhatsAppFrom && mailersendWhatsAppPinResetTemplateId)
 };
 
+if (env.payoutSenderAddress && !env.paymentReceiverAddress) {
+  throw new Error('PAYMENT_RECEIVER_ADDRESS is required whenever payout operations are configured; the receiving wallet is the only permitted payout wallet.');
+}
 if (env.paymentReceiverAddress && env.payoutSenderAddress &&
     env.paymentReceiverAddress.toLowerCase() !== env.payoutSenderAddress.toLowerCase()) {
   throw new Error('PAYOUT_SENDER_ADDRESS must match PAYMENT_RECEIVER_ADDRESS while the shared treasury wallet is in use.');
