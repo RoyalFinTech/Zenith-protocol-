@@ -169,7 +169,7 @@ router.post('/intents/:intentId/confirm',async(req,res,next)=>{
       values($1,'deposit',$2,'USDT','completed',$3,$4,'USDT deposit verified on BNB Smart Chain',$5::jsonb) on conflict(reference) do nothing`,
       [req.auth!.userId,fresh.amount,`deposit:${id}:verified`,hash,JSON.stringify({depositIntentId:id,chainId:env.chainId,receiver:intent.receiver_address})]);
     await client.query(`insert into audit_logs(actor_user_id,action,entity_type,entity_id,metadata)
-      values($1,'deposit_verified','deposit_intent',$2,$3::jsonb)`,[req.auth!.userId,id,JSON.stringify({txHash:hash,amount:fresh.amount,confirmations})]);
+      values($1,'deposit_verified','deposit_intent',$2,$3::jsonb)`,[req.auth!.userId,id,JSON.stringify({txHash:hash,amount:fresh.amount,confirmations:verification.confirmations})]);
     await client.query('commit');
     res.json({status:'confirmed',depositId:id,amount:fresh.amount,asset:'USDT',confirmations:verification.confirmations});
   }catch(e){if(client)await client.query('rollback').catch(()=>{});next(e);}
