@@ -168,7 +168,7 @@ assert.match(walletBridge,/functionName:'transfer'[\s\S]*?args:\[intent\.receive
 assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/submit/, 'Wallet bridge must submit the on-chain transaction hash');
 assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/confirm/, 'Wallet bridge must request server-side on-chain confirmation');
 
-assert.match(html,/onboardHeroImage[\\s\\S]*?IMG-20270101-WA0001\\.jpg/, 'Wallet welcome must use the uploaded ZENIT promo image');
-assert.match(html,/object-fit:\\s*contain/, 'Promo artwork must remain fully visible without cropping');
-assert.match(html,/aspect-ratio:\\s*3 \/ 2/, 'Promo artwork must preserve its native 3:2 aspect ratio');
-assert.match(html,/@media \\(max-width: 820px\\)[\\s\\S]*?\.onboard-art \\{[\\s\\S]*?display: flex !important/, 'Promo artwork must remain visible on mobile');
+assert.ok(html.includes('id="onboardHeroImage" src="/IMG-20270101-WA0001.jpg?v=20270101"'), 'Wallet welcome must use the uploaded ZENIT promo image');
+assert.ok(html.includes('object-fit: contain;'), 'Promo artwork must remain fully visible without cropping');
+assert.ok(html.includes('aspect-ratio: 3 / 2;'), 'Promo artwork must preserve its native 3:2 aspect ratio');
+assert.ok(html.includes('.onboard-art {\n        display: flex !important;'), 'Promo artwork must remain visible on mobile');
