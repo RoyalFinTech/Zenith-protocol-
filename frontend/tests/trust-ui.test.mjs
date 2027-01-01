@@ -132,6 +132,7 @@ assert.match(html, /Don’t show this withdrawal update again/);
 assert.match(html, /async function downloadPdfStatement\(\)/);
 assert.match(html, /application\/pdf/);
 assert.match(html, /Zenit-Protocol-Transaction-Statement-/);
+assert.match(html, /\/Width "\+logoWidth\+" \/Height "\+logoHeight\+"/);
 assert.doesNotMatch(html, /zenit-transactions\.csv/);
 assert.match(html, /\/api\/me\/profile\/avatar/);
 for (const id of ["zenitWithdrawalStatusController", "zenitPackageStatusController"]) {
