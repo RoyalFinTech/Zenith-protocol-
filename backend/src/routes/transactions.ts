@@ -18,6 +18,13 @@ function verifyTransactionPin(pin:string,encoded:string){
 }
 
 router.get('/',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,50,200); const r=await query(`select id,occurred_at,type,program_code,amount,asset,status,reference,tx_hash,description from ledger_transactions where user_id=$1 order by occurred_at desc limit $2`,[req.auth!.userId,limit]);res.json({transactions:r.rows});}catch(e){next(e)}});
+router.get('/statement',async(req,res,next)=>{try{
+  const limit=parseLimit(req.query.limit,500,500);
+  const rawOffset=Number(req.query.offset??0);
+  if(!Number.isSafeInteger(rawOffset)||rawOffset<0||rawOffset>500000)throw new HttpError(400,'Invalid transaction statement page offset');
+  const r=await query(`select occurred_at,type,program_code,amount,asset,status,reference,tx_hash,description from ledger_transactions where user_id=$1 order by occurred_at desc,id desc limit $2 offset $3`,[req.auth!.userId,limit,rawOffset]);
+  res.json({transactions:r.rows,offset:rawOffset,limit,hasMore:r.rows.length===limit,nextOffset:rawOffset+r.rows.length});
+ }catch(e){next(e)}});
 router.get('/withdrawals',async(req,res,next)=>{try{const limit=parseLimit(req.query.limit,20,100);const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where user_id=$1 order by created_at desc limit $2`,[req.auth!.userId,limit]);res.json({withdrawals:r.rows});}catch(e){next(e)}});
 router.get('/withdrawals/:id',async(req,res,next)=>{try{const r=await query(`select id,amount,asset,destination_address,status,tx_hash,rejection_reason,created_at,updated_at from withdrawal_requests where id=$1 and user_id=$2`,[req.params.id,req.auth!.userId]);if(!r.rowCount)throw new HttpError(404,'Withdrawal not found');res.json({withdrawal:r.rows[0]});}catch(e){next(e)}});
 
