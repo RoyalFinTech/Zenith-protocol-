@@ -2477,8 +2477,9 @@ if(action==="profile-pin-save"){const token=localStorage.getItem("zenitToken"),p
       const input=e.target,file=input.files?.[0],button=$("#profilePhotoButton"),buttonText=$("#profilePhotoButtonText"),spinner=$("#profilePhotoSpinner"),status=$("#profilePhotoStatus");
       if(!file) return;
       const report=(title,message,type="info")=>{if(status)status.textContent=message;toast(title,message,type);};
-      if(!["image/png","image/jpeg","image/webp"].includes(file.type)){report("Unsupported photo","Choose a JPG, PNG or WebP image.","warning");input.value="";return;}
-      if(file.size>5*1024*1024){report("Photo too large","Choose an image no larger than 5 MB.","warning");input.value="";return;}
+      const allowedTypes=["image/png","image/jpeg","image/webp"],fileExtension=String(file.name||"").toLowerCase().split(".").pop(),supportedExtension=["png","jpg","jpeg","webp"].includes(fileExtension);
+      if((file.type&&!allowedTypes.includes(file.type))||(!file.type&&!supportedExtension)){report("Unsupported photo","Choose a JPG, PNG or WebP image. If your phone uses HEIC, export the photo as JPG first.","warning");input.value="";return;}
+      if(file.size>12*1024*1024){report("Photo too large","Choose an image no larger than 12 MB. It will be compressed before saving.","warning");input.value="";return;}
       const token=localStorage.getItem("zenitToken");
       if(!token){report("Wallet authentication required","Connect and authenticate your wallet before uploading a profile photo.","warning");input.value="";return;}
       const setBusy=busy=>{if(button){button.style.pointerEvents=busy?"none":"";button.style.opacity=busy?"1":"";button.setAttribute("aria-busy",String(busy));button.setAttribute("aria-disabled",String(busy));}if(buttonText)buttonText.textContent=busy?"Saving photo…":"Upload photo";if(spinner)spinner.classList.toggle("hidden",!busy);if(status){status.textContent=busy?"Your photo is being prepared and saved. Keep this page open.":"";status.style.color=busy?"var(--gold-bright)":"";}};
@@ -2495,7 +2496,7 @@ if(action==="profile-pin-save"){const token=localStorage.getItem("zenitToken"),p
             const canvas=document.createElement("canvas");canvas.width=420;canvas.height=420;
             const ctx=canvas.getContext("2d");if(!ctx) throw new Error("This browser could not prepare the image.");
             ctx.fillStyle="#0b1829";ctx.fillRect(0,0,420,420);
-            const scale=Math.min(420/image.naturalWidth,420/image.naturalHeight),w=Math.round(image.naturalWidth*scale),h=Math.round(image.naturalHeight*scale);
+            const scale=Math.max(420/image.naturalWidth,420/image.naturalHeight),w=Math.round(image.naturalWidth*scale),h=Math.round(image.naturalHeight*scale);
             ctx.drawImage(image,Math.round((420-w)/2),Math.round((420-h)/2),w,h);
             const avatarUrl=canvas.toDataURL("image/jpeg",.78);
             if(!avatarUrl.startsWith("data:image/jpeg;base64,")||avatarUrl.length>1024*1024) throw new Error("The prepared photo is too large. Choose a smaller image.");
