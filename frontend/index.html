@@ -1368,6 +1368,58 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
       }
     }
 
+  
+    /* Desktop welcome split: let the artwork panel use its full half of the viewport.
+       Keep the supplied 3:2 image proportional; do not crop, stretch, or enlarge the source. */
+    @media (min-width: 821px) {
+      #onboarding {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+        grid-template-rows: minmax(0, 1fr) !important;
+        height: 100dvh !important;
+        min-height: 100dvh !important;
+        overflow: hidden !important;
+      }
+      #onboarding .onboard-art {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        height: 100dvh !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding: clamp(12px, 1.5vw, 24px) !important;
+        overflow: hidden !important;
+        align-self: stretch !important;
+      }
+      #onboarding .onboard-human-scene {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        max-width: none !important;
+        max-height: none !important;
+        aspect-ratio: auto !important;
+        flex: 1 1 auto !important;
+        border-radius: 16px !important;
+      }
+      #onboarding .onboard-human-scene > img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: contain !important;
+        object-position: center !important;
+      }
+      #onboarding .onboard-copy {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        overflow-y: auto !important;
+        align-self: stretch !important;
+        justify-self: stretch !important;
+      }
+    }
+
   </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
