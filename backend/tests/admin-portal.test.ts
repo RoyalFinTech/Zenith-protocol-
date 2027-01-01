@@ -152,7 +152,7 @@ describe('admin portal static application', () => {
     expect(adminRouteSource).toContain("canFinancial?query(");
     expect(adminRouteSource).toContain("canPurchases?query(");
     expect(adminRouteSource).toContain("canMatrix?query(");
-    expect(adminRouteSource).toContain("p.active,count(n.id)");
+    expect(adminRouteSource).toContain("p.active as program_enabled,count(n.id)");
     expect(html).toContain("Locked · Coming soon");
     expect(html).toContain('<svg viewBox="0 0 24 24" width="16" height="16"');
     expect(adminRouteSource).toContain("canFinancial?query(`select icon,title,description,status,occurred_at from activity_events");
