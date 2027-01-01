@@ -22,6 +22,23 @@ The **2x6 Starter entry is 30 USDT**.
 
 Growth and Elite are not separate matrix positions. They upgrade the existing position in the same program and must follow the Starter → Growth → Elite sequence.
 
+## Canonical matrix structure
+
+Both programs use a virtual **YOU** root that is not stored as a paid matrix position.
+
+- Level 1: positions 1–2 (2 positions)
+- Level 2: positions 3–6 (4 positions)
+- Level 3: positions 7–14 (8 positions)
+- Level 4: positions 15–30 (16 positions)
+- 2x6 continues with Level 5: positions 31–62 (32 positions), and Level 6: positions 63–126 (64 positions).
+
+For every position n:
+- Positions 1 and 2 have the virtual YOU root as their parent.
+- For n >= 3, the parent position is floor((n - 1) / 2).
+- A position p has child positions 2p + 1 and 2p + 2.
+
+The virtual root is a diagram/placement reference only. It is not an account, cannot receive a member ledger credit, and does not create an extra package position. Direct referral attribution remains separate from matrix placement and matrix-level earnings.
+
 ## Settlement allocation
 
 Every confirmed package purchase uses:
