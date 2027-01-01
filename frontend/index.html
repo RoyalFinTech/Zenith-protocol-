@@ -1997,7 +1997,7 @@ function renderTransactions() { return pageHead("Ledger","Transactions","Your tr
       if(!input||!button)return;
       const available=Math.max(0,Number(appState.earnings.available||0));
       const raw=String(input.value||"").trim();
-      const syntax=/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(raw);
+      const syntax=/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(raw);
       const amount=syntax?Number(raw):NaN;
       const valid=syntax&&Number.isFinite(amount)&&amount>1&&amount<=available;
       const money=n=>"$"+(Number.isFinite(n)?n:0).toFixed(2)+" USDT";
