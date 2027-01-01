@@ -148,7 +148,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const requiredConfirmations=Number(process.env.PAYMENT_CONFIRMATIONS??2);
     const fakeClient={
       getTransactionReceipt:async()=>receipt,
-      getTransaction:async()=>({to:token,value:0n}),
+      getTransaction:async()=>({to:token,from:sender,value:0n,chainId:56}),
       getBlockNumber:async()=>100n+BigInt(requiredConfirmations-1),
       readContract:async({functionName}:{functionName:string})=>functionName==='decimals'?18:'USDT'
     };
