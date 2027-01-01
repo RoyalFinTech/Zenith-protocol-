@@ -895,13 +895,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
       // rejection/failure must not release its reservation until on-chain
       // reconciliation has resolved the payout intent.
       for (const scenario of [
-        { status:'prepared', nextStatus:'rejected', nonce:'9191' },
-        { status:'submitted', nextStatus:'failed', nonce:'9192' }
+        { status:'prepared', withdrawalStatus:'pending', nextStatus:'rejected', nonce:'9191' },
+        { status:'submitted', withdrawalStatus:'processing', nextStatus:'failed', nonce:'9192' }
       ] as const) {
         const guardedWithdrawal=(await database.pool.query<{id:string}>(`
           insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
-          values($1,1.25,1,0.25,'USDT',$2,'processing') returning id
-        `,[userId,testAddress])).rows[0]!;
+          values($1,1.25,1,0.25,'USDT',$2,$3) returning id
+        `,[userId,testAddress,scenario.withdrawalStatus])).rows[0]!;
         await database.pool.query(`
           insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
           values($1,'withdrawal',1.25,'USDT','pending',$2,'CI guarded payout reservation')
@@ -927,7 +927,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
           join ledger_transactions lt on lt.reference='withdrawal:'||w.id::text and lt.type='withdrawal'
           where w.id=$1 and pi.id=$2
         `,[guardedWithdrawal.id,payoutIntent.id])).rows[0];
-        expect(guardedState).toEqual({withdrawal_status:'processing',intent_status:scenario.status,ledger_status:'pending'});
+        expect(guardedState).toEqual({withdrawal_status:scenario.withdrawalStatus,intent_status:scenario.status,ledger_status:'pending'});
       }
 
       const rejected=await request(`/api/admin-portal/withdrawals/${withdrawal.rows[0]!.id}/status`,{
