@@ -5,6 +5,7 @@ import { completeTelegramLink } from '../src/services/telegram.js';
 import { adminLogin, hashAdminPassword } from '../src/services/admin-auth.js';
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync } from 'node:crypto';
 import { privateKeyToAccount } from 'viem/accounts';
+import { encodeAbiParameters, encodeEventTopics, erc20Abi, type TransactionReceipt } from 'viem';
 
 const integrationEnvironmentReady = Boolean(process.env.DATABASE_URL && process.env.JWT_SECRET);
 const describeProduction = integrationEnvironmentReady ? describe : describe.skip;
@@ -16,14 +17,16 @@ describeProduction('production API against a real PostgreSQL test database', () 
   let server: Server;
   let baseUrl: string;
   let database: typeof import('../src/db.js');
+  let setDepositChainClientForTests: typeof import('../src/routes/deposits.js').setDepositChainClientForTests;
   let token = '';
   let userId = '';
   const testAccount = () => ({ address: testAddress });
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
-    const [{ createApp }, db] = await Promise.all([import('../src/server.js'), import('../src/db.js')]);
+    const [{ createApp }, db, depositRoutes] = await Promise.all([import('../src/server.js'), import('../src/db.js'), import('../src/routes/deposits.js')]);
     database = db;
+    setDepositChainClientForTests = depositRoutes.setDepositChainClientForTests;
     await database.pool.query(`delete from withdrawal_payout_intents where withdrawal_request_id in (select id from withdrawal_requests where user_id in (select id from app_users where wallet_address=$1))`, [testAccount().address]);
     await database.pool.query('delete from app_users where wallet_address=$1', [testAccount().address]);
     const created = await database.pool.query<{id:string}>(
@@ -122,6 +125,74 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(credits.rows[0]?.count).toBe('0');
     } finally {
       await database.pool.query('delete from deposit_intents where id=$1', [intentId]);
+    }
+  });
+
+  it('verifies a successful BSC USDT receipt and credits the deposit ledger exactly once', async () => {
+    const intentId=randomUUID();
+    const txHash=`0x${randomBytes(32).toString('hex')}` as `0x${string}`;
+    const sender=privateKeyToAccount(`0x${'2'.repeat(64)}`).address;
+    const token=(process.env.USDT_CONTRACT_ADDRESS??'0x55d398326f99059ff775485246999027b3197955') as `0x${string}`;
+    const amountRaw=10_000_000_000_000_000_000n;
+    const blockHash=`0x${'b'.repeat(64)}` as `0x${string}`;
+    const topics=encodeEventTopics({abi:erc20Abi,eventName:'Transfer',args:{from:sender,to:testAddress}});
+    const receipt={
+      status:'success',transactionHash:txHash,transactionIndex:0,blockHash,blockNumber:100n,
+      from:sender,to:token,cumulativeGasUsed:21000n,gasUsed:21000n,contractAddress:null,
+      effectiveGasPrice:1n,logsBloom:`0x${'0'.repeat(512)}`,type:'legacy',
+      logs:[{
+        address:token,topics,data:encodeAbiParameters([{type:'uint256'}],[amountRaw]),
+        blockNumber:100n,transactionHash:txHash,transactionIndex:0,blockHash,logIndex:4,removed:false
+      }]
+    } as unknown as TransactionReceipt;
+    const fakeClient={
+      getTransactionReceipt:async()=>receipt,
+      getTransaction:async()=>({to:token,value:0n}),
+      getBlockNumber:async()=>101n,
+      readContract:async({functionName}:{functionName:string})=>functionName==='decimals'?18:'USDT'
+    } as unknown as typeof import('viem').createPublicClient extends (...args:never[])=>infer T ? T : never;
+    await database.pool.query(`
+      insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,tx_hash
+      ) values($1,$2,'10','USDT',56,$3,$4,$5,'pending',$6)
+    `,[intentId,userId,token,sender,testAddress,txHash]);
+    try {
+      setDepositChainClientForTests(fakeClient as never);
+      const headers={authorization:`Bearer ${token}`,'content-type':'application/json'};
+      const response=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash})
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({status:'confirmed',depositId:intentId,amount:'10',asset:'USDT',confirmations:2});
+      const persisted=await database.pool.query<{status:string;confirmations:number;tx_hash:string|null}>(`
+        select status,confirmations,tx_hash from deposit_intents where id=$1
+      `,[intentId]);
+      expect(persisted.rows[0]).toMatchObject({status:'confirmed',confirmations:2,tx_hash:txHash});
+      const credits=await database.pool.query<{count:string;amount:string}>(`
+        select count(*)::text as count,coalesce(sum(amount),0)::text as amount
+        from deposit_ledger_entries where deposit_intent_id=$1 and entry_type='verified_deposit'
+      `,[intentId]);
+      expect(credits.rows[0]).toEqual({count:'1',amount:'10'});
+      const repeated=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash})
+      });
+      expect(repeated.status).toBe(200);
+      const afterRepeat=await database.pool.query<{count:string}>(`
+        select count(*)::text as count from deposit_ledger_entries
+        where deposit_intent_id=$1 and entry_type='verified_deposit'
+      `,[intentId]);
+      expect(afterRepeat.rows[0]?.count).toBe('1');
+    } finally {
+      setDepositChainClientForTests();
+      await database.pool.query('alter table deposit_ledger_entries disable trigger deposit_ledger_entries_immutable');
+      try {
+        await database.pool.query('delete from deposit_ledger_entries where deposit_intent_id=$1',[intentId]);
+      } finally {
+        await database.pool.query('alter table deposit_ledger_entries enable trigger deposit_ledger_entries_immutable');
+      }
+      await database.pool.query('delete from ledger_transactions where reference=$1',[`deposit:${intentId}:verified`]);
+      await database.pool.query(`delete from audit_logs where entity_type='deposit_intent' and entity_id=$1`,[intentId]);
+      await database.pool.query('delete from deposit_intents where id=$1',[intentId]);
     }
   });
 
