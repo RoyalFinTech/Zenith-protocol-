@@ -87,12 +87,13 @@ router.get('/overview',async(req,res,next)=>{try{
   const canMembers=hasAdminPermission(role,'members.read'),canRevenue=hasAdminPermission(role,'revenue.read');
   const canWithdrawals=hasAdminPermission(role,'withdrawals.read'),canMatrix=hasAdminPermission(role,'matrix.read');
   const canAudit=hasAdminPermission(role,'audit.read');
-  const [users,purchases,revenue,liabilities,withdrawals,programs,activity]=await Promise.all([
+  const [users,purchases,revenue,liabilities,withdrawals,withdrawalAccounting,programs,activity]=await Promise.all([
     canMembers?query(`select count(*)::int as total,count(*) filter(where role='Member')::int as members,count(*) filter(where created_at>=now()-interval '30 days')::int as new_30d from app_users`):Promise.resolve(null),
     query(`select count(*)::int as total,count(*) filter(where status='confirmed')::int as confirmed,coalesce(sum(amount) filter(where status='confirmed'),0)::text as gross from package_purchases`),
     canRevenue?query(`select coalesce(sum(amount) filter(where kind='admin_revenue' and status='accrued'),0)::text as admin_revenue,coalesce(sum(amount) filter(where kind='unallocated_matrix' and status='accrued'),0)::text as unallocated_matrix,coalesce(sum(amount) filter(where kind='unallocated_direct' and status='accrued'),0)::text as unallocated_direct from platform_revenue_ledger`):Promise.resolve(null),
     canRevenue?query(`select coalesce(sum(amount) filter(where type='earned' and status='completed'),0)::text as earned,coalesce(sum(amount) filter(where type='withdrawal' and status in ('pending','approved','processing','completed')),0)::text as withdrawals from ledger_transactions`):Promise.resolve(null),
     canWithdrawals?query(`select count(*) filter(where status in ('pending','approved','processing'))::int as pending,count(*) filter(where status='completed')::int as completed,coalesce(sum(amount) filter(where status in ('pending','approved','processing')),0)::text as pending_amount from withdrawal_requests`):Promise.resolve(null),
+    canRevenue&&env.demoMode?query(`select coalesce(sum(amount) filter(where kind='service_fee'),0)::text as service_fees_collected,count(*) filter(where kind='service_fee')::int as simulated_payouts from demo_platform_withdrawal_ledger`):Promise.resolve(null),
     canMatrix?query(`select p.code,p.name,p.levels,p.capacity,count(n.id) filter(where n.status='active')::int as active,count(n.id) filter(where n.status='available')::int as available from programs p left join matrix_nodes n on n.program_id=p.id group by p.id order by p.sort_order`):Promise.resolve(null),
     canAudit?query(`select id,action,entity_type,created_at,metadata from audit_logs order by created_at desc limit 25`):Promise.resolve(null)
   ]);
@@ -100,7 +101,7 @@ router.get('/overview',async(req,res,next)=>{try{
     mode:env.demoMode?'demo-simulation':'live',
     ...(users?{users:users.rows[0]}:{}),purchases:purchases.rows[0],
     ...(revenue?{revenue:revenue.rows[0]}:{}),...(liabilities?{liabilities:liabilities.rows[0]}:{}),
-    ...(withdrawals?{withdrawals:withdrawals.rows[0]}:{}),...(programs?{programs:programs.rows}:{}),
+    ...(withdrawals?{withdrawals:withdrawals.rows[0]}:{}),...(withdrawalAccounting?{withdrawalAccounting:withdrawalAccounting.rows[0]}:{}),...(programs?{programs:programs.rows}:{}),
     ...(activity?{activity:activity.rows}:{})
   });
 }catch(e){next(e)}});
