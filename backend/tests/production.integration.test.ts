@@ -61,6 +61,21 @@ describeProduction('production API against a real PostgreSQL test database', () 
     }
   });
 
+  it('allows browser CORS preflight for the authenticated profile avatar PUT endpoint', async () => {
+    const allowedOrigin = (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',')[0]!.trim();
+    const response = await request('/api/me/profile/avatar', {
+      method: 'OPTIONS',
+      headers: {
+        Origin: allowedOrigin,
+        'Access-Control-Request-Method': 'PUT',
+        'Access-Control-Request-Headers': 'authorization,content-type'
+      }
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get('access-control-allow-origin')).toBe(allowedOrigin);
+    expect(response.headers.get('access-control-allow-methods')).toContain('PUT');
+  });
+
   it('retires the legacy member-token admin API while keeping the separate admin portal available', async () => {
     const response = await request('/api/admin/summary', { headers: { Authorization: `Bearer ${token}` } });
     expect(response.status).toBe(410);
