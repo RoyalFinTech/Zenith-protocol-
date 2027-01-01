@@ -74,7 +74,7 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
     const sender = getAddress(log.args.from);
     const txHash = log.transactionHash;
     const tx = await client.getTransaction({ hash: txHash }).catch(() => null);
-    if (!tx || !tx.from || getAddress(tx.from) !== sender || getAddress(tx.to ?? '0x0000000000000000000000000000000000000000') !== token) continue;
+    if (!tx || tx.value !== 0n || !tx.from || getAddress(tx.from) !== sender || getAddress(tx.to ?? '0x0000000000000000000000000000000000000000') !== token) continue;
 
     let decoded;
     try { decoded = decodeFunctionData({ abi: erc20Abi, data: tx.input }); } catch { continue; }
