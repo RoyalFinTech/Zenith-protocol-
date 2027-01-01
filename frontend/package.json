@@ -9,7 +9,9 @@
     "preview": "vite preview --host 0.0.0.0",
     "test:login": "node tests/login-wiring.test.mjs",
     "test:trust-ui": "node tests/trust-ui.test.mjs",
-    "test:telegram-ui": "node tests/telegram-navigation.test.mjs"
+    "test:telegram-ui": "node tests/telegram-navigation.test.mjs",
+    "postinstall": "node scripts/patch-reown-appkit-wallet.mjs",
+    "test:reown-wallet": "node tests/reown-wallet-zod4.test.mjs"
   },
   "dependencies": {
     "@reown/appkit": "1.8.24",
@@ -28,6 +30,7 @@
     "ws": "8.23.4",
     "source-map-js": "1.2.2",
     "es-toolkit": "1.53.1",
-    "semver": "7.8.6"
+    "semver": "7.8.6",
+    "zod": "4.6.7"
   }
 }
