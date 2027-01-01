@@ -2733,9 +2733,11 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         localStorage.setItem("zenitRegistrationVerified","1");
         finishSplash();
         hideReturningStartupLoading();
+        document.getElementById("zenitDemoEntryRequired")?.remove();
         document.body?.classList.remove("startup-pending");
         startApp();
         window.dispatchEvent(new CustomEvent("zenit:authenticated",{detail:user||{}}));
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
         await window.zenitLoadBackend?.(token);
       };
       const params=new URLSearchParams(window.location.search);
