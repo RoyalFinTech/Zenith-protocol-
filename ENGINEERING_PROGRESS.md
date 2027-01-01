@@ -2116,3 +2116,16 @@ Next: verify demo deployment Live and startup; perform authenticated demo deposi
 - PR #231 merged as 3da567a9994cdc5ca48f6c8c81c7ca3aa9e81e5d. The repository filename now matches the exact already-applied Supabase migration version: 20270101080807_demo_withdrawal_accounting.sql. SQL content is unchanged; no migration was re-applied.
 - Final live DB totals at this checkpoint: demo 450 USDT principal credits, 150 USDT activation debits, 300 USDT available; 6 confirmed demo package purchases (185 USDT) and 1 pending (10 USDT); 0 demo withdrawal requests and 0 fee-ledger rows. Production has 4 pending package purchases (40 USDT), 0 deposit-ledger entries, 0 withdrawal requests, and no demo-only withdrawal table. The demo and production records remain strictly isolated.
 - Demo API and admin static deployments are both Live. Production API and admin static deployments are both Live on commit 640d0ef8790d594c8532aab64464509781fbe2ed.
+
+
+## Production 2x4-only launch / 2x6 suspension — 2027-01-01
+
+- Production-only change merged in PR #236; main commit: `ccbf03881a427b8420b861f2c2522aa1bd44ada2`.
+- CI run #4200 passed (backend lint/build, database migrations, unit and PostgreSQL integration tests; frontend build and login/trust/Telegram UI tests).
+- Production Supabase project `fukvhfrqafudqwnnuimq`: migration `20270101130000_production_2x4_only_lock_2x6.sql` applied successfully. The 2x6 programme is inactive and all three 2x6 packages are inactive. A database trigger rejects 2x6 purchase inserts and confirmation transitions even if active flags are accidentally toggled later.
+- Production backend also hard-blocks 2x6 package catalogue exposure, package purchases, wallet/deposit-balance settlement, and 2x6 matrix API reads. Member and admin UIs show an inline SVG padlock and the message “2x6 Matrix — Coming Soon”; only 2x4 is offered for activation.
+- Production data after migration: 2x4 remains active with 3 active package tiers and 30 matrix positions; 2x6 has 3 preserved package definitions, 0 active packages, 126 preserved placeholder nodes, 0 memberships and 0 purchases.
+- Existing financial records were not rewritten: 5 package-purchase records (50 USDT total), 1 deposit intent (100 USDT), and no deposit-ledger entries, earnings, revenue, withdrawal requests or payout intents at this checkpoint. Existing package economics remain unchanged: 20% direct / 70% matrix / 10% administration.
+- Demo project `ctrnkxqobheuuuxuzsxl` was not changed; its 2x4 and 2x6 programmes both remain active with 3 active packages each.
+- Render production API deploy `dep-dcrqf9gjo6nc73bj4st0` and admin static deploy `dep-dcrqf9gjo6nc73bj4spg` are Live on the merged main commit. API startup logs showed normal service startup and no error-level logs after deployment.
+- Payout sender-wallet / payment-receiver-wallet identity requirement remains unchanged and must continue to be enforced.
