@@ -1617,7 +1617,7 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
         "2x6": { name: "ZENIT 2×6", levels: 6, capacity: 126, occupied: 0, position: null, participants: 0, progress: 0, description: "An extended binary matrix with six visible structural levels.", active: true }
       },
       wallet: { connected: false, address: "", networkOk: false, status: "Not connected", balance: "—" },
-      protocol: { apiHealthy: false, chainId: 56, chainName: "BNB Smart Chain", asset: "USDT", usdtContractAddress: "", paymentReceiverConfigured: false, demoMode:false },
+      protocol: { apiHealthy: false, chainId: 56, chainName: "BNB Smart Chain", asset: "USDT", usdtContractAddress: "", paymentReceiverConfigured: false, demoMode:true },
       economics: { directPercent: null, matrixPercent: null, adminPercent: null, distributions: { "2x4": [], "2x6": [] } },
       earnings: { total: "0.00", pending: "0.00", available: "0.00", withdrawn: "0.00" },
       deposits: { principalBalance: "0", totalDeposited: "0", totalActivated: "0", depositHistory: [], activationHistory: [] },
@@ -1692,6 +1692,7 @@ async function loadBackendState(token){
         const [me,summary]=await Promise.all([meR.json(),summaryR.json()]);
         if(!meR.ok||!summaryR.ok) throw new Error('Your account overview is temporarily unavailable');
         if(me.user){appState.currentUser={...appState.currentUser,name:me.user.display_name||me.user.full_name||'Zenit Member',displayName:me.user.display_name||'',fullName:me.user.full_name||'',username:me.user.username||'',email:me.user.email||'',whatsappNumber:me.user.whatsapp_number||'',whatsappUpdatesEnabled:me.user.whatsapp_updates_enabled!==false,hasPin:me.user.has_pin===true,id:me.user.id,role:me.user.role||'Member',joinedAt:new Date(me.user.created_at).toLocaleDateString(),avatarData:me.user.avatar_url||''};}
+        if(appState.protocol.demoMode&&/^0x[a-fA-F0-9]{40}$/.test(String(me.user.wallet_address||''))){appState.wallet={connected:true,address:me.user.wallet_address,networkOk:true,status:'Demo identity linked',balance:'—'};}
         const headline=summary.earnings||{total:'0',pending:'0',withdrawn:'0'};
         appState.earnings={total:String(headline.total||'0'),pending:String(headline.pending||'0'),available:String(Math.max(0,Number(headline.total||0)-Number(headline.reserved||headline.withdrawn||0))),withdrawn:String(headline.withdrawn||'0'),reserved:String(headline.reserved||headline.withdrawn||'0')};
         appState.backendLoaded=true; appState.backendError=''; render();
@@ -2283,7 +2284,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
       if(action==="existing-wallet-login"){localStorage.setItem("zenitAuthMode","existing");const openReturning=window.zenitOpenReturningLogin;if(typeof openReturning==="function"){openReturning();}else{toast("Login is still loading","Please wait a moment and try again.","warning");}return;}
             if(action==="copy-ref-code"){copyText(ensureReferral().code,"Referral code");return;} if(action==="copy-ref-link"){copyText(ensureReferral().link,"Referral link");return;} if(action==="share-referral"){const r=ensureReferral(), text=`You’re invited to experience ZENIT Protocol — a wallet-first blockchain ecosystem by Royal FinTech, bringing together secure wallet access, BNB Smart Chain payment verification, member programs and a roadmap toward transparent smart-contract infrastructure. Continue with my invitation code ${r.code}: ${r.link}`; if(navigator.share){navigator.share({title:"Welcome to ZENIT Protocol | Wallet-first Blockchain Ecosystem",text,url:r.link}).catch(()=>{});} else copyText(text,"ZENIT Protocol invitation"); return;} if(action==="regenerate-referral"){const token=localStorage.getItem("zenitToken");if(!token){toast("Connect wallet","Authentication is required.","warning");return;}backendFetch("/api/referral/regenerate",{method:"POST",headers:{Authorization:`Bearer ${token}`}}).then(async r=>{if(!r.ok) throw new Error("Unable to regenerate referral code"); const d=await r.json(); appState.referral={code:d.referralCode,link:"",generatedAt:new Date().toISOString()};ensureReferral();render();toast("Referral code updated","Your new code is stored on the backend.","success");}).catch(e=>toast("Update failed",e.message,"error"));return;} if(action==="theme-toggle"){const next=document.documentElement.dataset.theme==="light"?"dark":"light";applyTheme(next,true);render();return;} if(action==="compact-toggle"){appState.preferences.compactDensity=!appState.preferences.compactDensity;savePreferences().then(()=>{render();toast("Preference saved","Compact data density updated.","success");}).catch(e=>{appState.preferences.compactDensity=!appState.preferences.compactDensity;toast("Save failed",e.message,"error");});return;} if(action==="enable-push"){void enablePushNotifications();return;} if(action==="test-push"){void testPushNotification();return;} if(action==="disable-push"){void disablePushNotifications();return;} if(action==="activity-toggle"){appState.preferences.activityNotifications=!appState.preferences.activityNotifications;savePreferences().then(()=>{render();toast("Preference saved","Activity notifications updated.","success");}).catch(e=>{appState.preferences.activityNotifications=!appState.preferences.activityNotifications;toast("Save failed",e.message,"error");});return;} if(action==="transaction-popup-toggle"){const disabled=localStorage.getItem("zenitHideTransactionPopupsV1")!=="1";localStorage.setItem("zenitHideTransactionPopupsV1",disabled?"1":"0");window.dispatchEvent(new CustomEvent("zenit:transaction-popup-preference-changed",{detail:{disabled}}));render();toast("Notification display preference saved",disabled?"Transaction status pop-ups are off. Updates remain in Notifications and the unread count.":"Transaction status pop-ups are on.","success");return;} if(action==="motion-toggle"){appState.preferences.reducedMotion=!appState.preferences.reducedMotion;document.documentElement.dataset.reducedMotion=appState.preferences.reducedMotion?"true":"false";savePreferences().then(()=>{render();toast("Preference saved","Reduced motion setting updated.","success");}).catch(e=>{appState.preferences.reducedMotion=!appState.preferences.reducedMotion;document.documentElement.dataset.reducedMotion=appState.preferences.reducedMotion?"true":"false";toast("Save failed",e.message,"error");});return;} if(action==="package-preview"){const program=el?.dataset.purchaseProgram||"2x4";if(!appState.wallet.connected){toast("Connect wallet","Connect and authenticate your BNB Smart Chain wallet before reviewing packages.","warning");window.zenitOpenWallet?.().catch(()=>{});return;}purchaseModal(program);return;} if(action==="deposit"){depositModal();return;}
       if(action==="deposit-create"){await createDemoDeposit(el);return;}
-      if(action==="deposit-confirm"){await confirmDemoDeposit(el);return;} if(action==="wallet"){if(typeof window.zenitOpenWallet==="function"){window.zenitOpenWallet().catch(e=>toast("Wallet unavailable",e?.message||String(e),"error"));}else{walletModal();}return;} if(action==="disconnect"){if(typeof window.zenitDisconnectWallet==="function"){window.zenitDisconnectWallet().catch(e=>toast("Disconnect failed",e?.message||String(e),"error"));}else{appState.wallet.connected=false;render();toast("Wallet disconnected","Your wallet session has been disconnected.","info");}return;} if(action==="copy"){if(!appState.wallet.connected||!/^0x[a-fA-F0-9]{40}$/.test(appState.wallet.address)){toast("No wallet connected","Connect your wallet before copying the address.","warning");return;}copyText(appState.wallet.address,"Wallet address");return;} if(action==="withdraw"){withdrawalModal();return;} if(action==="withdraw-submit"){
+      if(action==="deposit-confirm"){await confirmDemoDeposit(el);return;} if(action==="wallet"){if(appState.protocol.demoMode){toast("Demo identity active","Your live member wallet is represented by this demo session. No wallet app or signature is requested in the simulation.","info");return;}if(typeof window.zenitOpenWallet==="function"){window.zenitOpenWallet().catch(e=>toast("Wallet unavailable",e?.message||String(e),"error"));}else{walletModal();}return;} if(action==="disconnect"){if(appState.protocol.demoMode){toast("Demo identity active","The demo session is linked to your live member account and cannot disconnect or change your real wallet.","info");return;}if(typeof window.zenitDisconnectWallet==="function"){window.zenitDisconnectWallet().catch(e=>toast("Disconnect failed",e?.message||String(e),"error"));}else{appState.wallet.connected=false;render();toast("Wallet disconnected","Your wallet session has been disconnected.","info");}return;} if(action==="copy"){if(!appState.wallet.connected||!/^0x[a-fA-F0-9]{40}$/.test(appState.wallet.address)){toast("No wallet connected","Connect your wallet before copying the address.","warning");return;}copyText(appState.wallet.address,"Wallet address");return;} if(action==="withdraw"){withdrawalModal();return;} if(action==="withdraw-submit"){
         const token=localStorage.getItem("zenitToken");if(!token){toast("Connect wallet","Authentication is required for withdrawals.","warning");return;}
         const amount=($("#withdrawalAmount")?.value||"").trim(),address=($("#withdrawalAddress")?.value||"").trim(),pin=($("#withdrawalPin")?.value||"").trim();
         if(!/^(?:0|[1-9]\d*)(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=1){toast("Invalid amount","Enter more than 1 USDT. The fixed service fee is 1 USDT.","warning");return;}
@@ -2663,36 +2664,75 @@ window.addEventListener("zenit:authenticated",async()=>{ localStorage.setItem("z
         finishSplash();
         window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
       };
-      // Wallet-first entry: registration handoffs and login PIN challenges are retired.
-      // Always reveal a usable wallet entry immediately. Session restoration is
-      // an enhancement and must never own or block the initial screen transition.
-      showWalletWelcome();
+      // The demo build accepts only a one-time handoff issued by the authenticated live platform.
+      // No wallet provider, wallet signature or production JWT is used in this environment.
+      const showDemoEntryRequired=()=>{
+        finishSplash();
+        hideReturningStartupLoading();
+        document.getElementById("onboarding")?.classList.add("hidden-screen");
+        document.getElementById("registrationScreen")?.classList.add("hidden-screen");
+        document.getElementById("appShell")?.classList.add("hidden");
+        document.body?.classList.remove("startup-pending");
+        let panel=document.getElementById("zenitDemoEntryRequired");
+        if(!panel){
+          panel=document.createElement("section");
+          panel.id="zenitDemoEntryRequired";
+          panel.setAttribute("role","status");
+          panel.style.cssText="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 12%,rgba(202,166,82,.15),transparent 38%),#07111f;color:#f2f7fd;font:14px system-ui";
+          panel.innerHTML='<div style="width:min(100%,520px);padding:34px;border:1px solid rgba(240,207,114,.32);border-radius:22px;background:#0b1829;text-align:center"><div style="color:#f0cf72;font-weight:900;letter-spacing:.16em">ZENITH PROTOCOL · DEMO</div><h1 style="font-size:28px;margin:22px 0 10px">Open the demo from your live account</h1><p style="color:#a9b8ca;line-height:1.75;margin:0 0 22px">Sign in to your regular Zenith Protocol account first, then choose <strong style="color:#f0cf72">Switch to Zenith Demo</strong> from the menu. Your member identity and original referrer will be carried into a separate simulated workspace. No second wallet connection is needed.</p><a href="https://zenith-protocol-qvfe.onrender.com" style="display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;border:1px solid rgba(240,207,114,.5);border-radius:10px;background:linear-gradient(180deg,#f0d17a,#b68e3d);color:#1b160b;text-decoration:none;font-weight:900">RETURN TO LIVE ZENITH PROTOCOL</a><p style="margin:22px 0 0;color:#718195;font-size:9px;letter-spacing:.12em">SIMULATED DATA ONLY · NO REAL FUNDS</p></div>';
+          document.body.appendChild(panel);
+        }
+        window.dispatchEvent(new CustomEvent("zenit:startup-route-ready"));
+      };
+      const finishDemoSession=async(token,user)=>{
+        localStorage.setItem("zenitToken",token);
+        localStorage.setItem("zenitAuthMode","demo");
+        localStorage.setItem("zenitRegistrationVerified","1");
+        finishSplash();
+        hideReturningStartupLoading();
+        document.body?.classList.remove("startup-pending");
+        startApp();
+        window.dispatchEvent(new CustomEvent("zenit:authenticated",{detail:user||{}}));
+        await window.zenitLoadBackend?.(token);
+      };
+      const params=new URLSearchParams(window.location.search);
+      const demoTicket=params.get("demo_ticket")||"";
+      if(demoTicket){
+        history.replaceState({},document.title,location.pathname+location.hash);
+        showReturningStartupLoading();
+        const loading=document.getElementById("zenitReturningStartupLoading");
+        if(loading){const heading=loading.querySelector("h1"),copy=loading.querySelector("p");if(heading)heading.textContent="Opening Zenith Demo";if(copy)copy.textContent="Verifying your one-time live-member handoff and preparing your isolated simulated account…";}
+        try{
+          const response=await fetch(`${backendBase()}/api/auth/demo-launch`,{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},body:JSON.stringify({ticket:demoTicket}),cache:"no-store"});
+          const data=await response.json().catch(()=>({}));
+          if(!response.ok||!data.token)throw new Error(data.error||"This demo link has expired. Return to your live account and try again.");
+          await finishDemoSession(data.token,data.user||{});
+        }catch(error){
+          try{localStorage.removeItem("zenitToken");localStorage.removeItem("zenitAuthMode");}catch(_){}
+          showDemoEntryRequired();
+          console.warn("Zenith Demo handoff could not be completed",error);
+        }
+        return;
+      }
       let token="";
       try { token=localStorage.getItem("zenitToken") || ""; } catch (_) {}
-      if(!token)return;
-      const controller=new AbortController();
-      const timeout=setTimeout(()=>controller.abort(),4500);
-      try{
-        const response=await fetch(`${backendBase()}/api/me`,{
-          headers:{Authorization:"Bearer "+token,accept:"application/json"},
-          cache:"no-store",
-          signal:controller.signal
-        });
-        if(!response.ok)throw new Error("Saved session is no longer valid");
-        const data=await response.json();
-        // Only the backend-validated token may promote a returning member.
-        startApp();
-        window.dispatchEvent(new CustomEvent("zenit:authenticated",{detail:data.user||{}}));
-      }catch(error){
-        if(error?.name!=="AbortError")console.warn("Returning wallet session was not restored; wallet sign-in remains available.",error);
+      if(token){
+        showReturningStartupLoading();
+        const controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),4500);
         try{
-          localStorage.removeItem("zenitToken");
-          localStorage.removeItem("zenitRegistrationVerified");
-          localStorage.removeItem("zenitAuthMode");
-        }catch(_){}
-      }finally{
-        clearTimeout(timeout);
+          const response=await fetch(`${backendBase()}/api/me`,{headers:{Authorization:"Bearer "+token,accept:"application/json"},cache:"no-store",signal:controller.signal});
+          if(!response.ok)throw new Error("Saved demo session is no longer valid");
+          const data=await response.json();
+          await finishDemoSession(token,data.user||{});
+          return;
+        }catch(error){
+          if(error?.name!=="AbortError")console.warn("Saved demo session could not be restored",error);
+          try{localStorage.removeItem("zenitToken");localStorage.removeItem("zenitRegistrationVerified");localStorage.removeItem("zenitAuthMode");}catch(_){}
+        }finally{clearTimeout(timeout);}
       }
+      showDemoEntryRequired();
+      return;
     }
     window.addEventListener("zenit:splash-ready", runSplashRouter, { once: true });
     if(window.__zenitSplashReady) runSplashRouter();
