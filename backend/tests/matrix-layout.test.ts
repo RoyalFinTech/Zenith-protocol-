@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 describe('canonical virtual-root matrix layout', () => {
-  const source = readFileSync(resolve(process.cwd(), 'src/routes/packages.ts'), 'utf8');
+  const source = readFileSync(resolve(process.cwd(), 'src/services/package-settlement.ts'), 'utf8');
 
   const levelFor = (position: number) => Math.floor(Math.log2(position + 1));
   const parentFor = (position: number) => position <= 2 ? null : Math.floor((position - 1) / 2);

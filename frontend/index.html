@@ -1754,6 +1754,15 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
       return nodes;
     }
     function getMatrix(programKey=appState.selectedProgram) { return appState.matrix[programKey] || (appState.matrix[programKey]=makeNodes(programKey)); }
+    function applyDepositBalance(summary){
+      const d=summary?.depositBalance||{};
+      appState.deposits={
+        ...(appState.deposits||{}),
+        principalBalance:String(d.available||"0"),
+        totalDeposited:String(d.deposited||"0"),
+        totalActivated:String(d.activation_spent||"0")
+      };
+    }
     function getUser() { return appState.currentUser; } function getPrograms() { return appState.programs; } function getTeam() { return appState.team; } function getEarnings() { return appState.earnings; } function getTransactions() { return appState.transactions; } function getWallet() { return appState.wallet; } function getNotifications() { return appState.notifications; }
     function loadReferralState(){ try { const saved=JSON.parse(localStorage.getItem("zenitReferral")||"null"); if(saved&&saved.code){ appState.referral={...appState.referral,...saved}; } const profile=JSON.parse(localStorage.getItem("zenitProfile")||"null"); if(profile){ appState.currentUser={...appState.currentUser,...profile}; } } catch(e){} }
     function saveReferralState(){ try { localStorage.setItem("zenitReferral",JSON.stringify(appState.referral)); } catch(e){} }
@@ -1793,6 +1802,7 @@ async function loadBackendState(token){
         if(meR.status===401||summaryR.status===401) throw new Error('Session expired; please reconnect your wallet');
         const [me,summary]=await Promise.all([meR.json(),summaryR.json()]);
         if(!meR.ok||!summaryR.ok) throw new Error('Your account overview is temporarily unavailable');
+        applyDepositBalance(summary);
         if(me.user){appState.currentUser={...appState.currentUser,name:me.user.display_name||me.user.full_name||'Zenit Member',displayName:me.user.display_name||'',fullName:me.user.full_name||'',username:me.user.username||'',email:me.user.email||'',whatsappNumber:me.user.whatsapp_number||'',whatsappUpdatesEnabled:me.user.whatsapp_updates_enabled!==false,hasPin:me.user.has_pin===true,id:me.user.id,role:me.user.role||'Member',joinedAt:new Date(me.user.created_at).toLocaleDateString(),avatarData:me.user.avatar_url||''};}
         if(appState.protocol.demoMode&&/^0x[a-fA-F0-9]{40}$/.test(String(me.user.wallet_address||''))){appState.wallet={connected:true,address:me.user.wallet_address,networkOk:true,status:'Demo identity linked',balance:'—'};}
         const headline=summary.earnings||{total:'0',pending:'0',withdrawn:'0'};
@@ -2012,7 +2022,7 @@ function renderPrograms() { return pageHead("Programs","Explore the architecture
       const matrixPool=hasPrice&&Number.isFinite(matrixPercent)?starterPrice*matrixPercent/100:null;
       const distribution=Array.isArray(starter?.matrix_distribution)?starter.matrix_distribution:[];
       const distributionForLevel=level=>distribution.find(r=>Number(r.level)===level);
-      return pageHead("Matrix structure","My matrix","See your place in the matrix, who is above you, and the positions connected below you.",`<button class="btn" data-action="deposit">Deposit USDT</button><button class="btn" data-action="center">Center matrix</button><button class="btn primary" data-action="refresh-matrix">Refresh structure</button>`) +
+      return pageHead("Matrix structure","My matrix","See your place in the matrix, who is above you, and the positions connected below you.",`<button class="btn" data-action="deposit">Deposit / Buy Package</button><button class="btn" data-action="center">Center matrix</button><button class="btn primary" data-action="refresh-matrix">Refresh structure</button>`) +
       `<section class="matrix-command card"><div class="matrix-command-main"><div class="eyebrow">${esc(p.name)} · STRUCTURAL OVERVIEW</div><h2>2×${p.levels} Matrix Architecture</h2><p>Every circle is one place in the matrix. Your position glows gold. Select any circle to see its level and connection details.</p></div><div class="matrix-command-stats"><div><span>Capacity</span><strong>${p.capacity}</strong></div><div><span>Levels</span><strong>${p.levels}</strong></div><div><span>Filled</span><strong>${m.occupied}</strong></div><div><span>Available</span><strong>${m.available}</strong></div></div></div>
       <div class="matrix-toolbar"><select class="select" id="programSelect" aria-label="Program"><option value="2x4" ${appState.selectedProgram==="2x4"?"selected":""}>Zenit 2×4</option><option value="2x6" ${appState.selectedProgram==="2x6"?"selected":""}>Zenit 2×6</option></select><select class="select" id="levelSelect" aria-label="Level"><option value="all">All levels</option>${Array.from({length:p.levels},(_,i)=>`<option value="${i+1}">Level ${i+1}</option>`).join("")}</select><select class="select" id="statusSelect" aria-label="Status"><option value="all">All statuses</option><option>ACTIVE</option><option>PENDING</option><option>AVAILABLE</option><option>COMPLETED</option></select><input class="field" id="nodeSearch" placeholder="Search position…" aria-label="Search position"><span class="grow"></span><div class="matrix-flow-legend"><span class="matrix-flow-arrow"></span> Placement flow</div><button class="icon-btn" data-action="zoom-out" aria-label="Zoom out">−</button><button class="icon-btn" data-action="zoom-in" aria-label="Zoom in">+</button></div>
       <div class="matrix-metrics">${[["Total positions",m.total],["Occupied",m.occupied],["Available",m.available],["Active nodes",m.active],["Pending nodes",m.pending],["Completed",m.completed],["Current level",`Level ${m.level}`],["Progress",`${m.progress}%`]].map(x=>`<div class="matrix-metric"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join("")}</div>
