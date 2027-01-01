@@ -35,7 +35,7 @@ assert.match(walletBridge,/Wallet connection is not the same as application auth
 assert.match(dashboardCss,/\.dash-/);
 
 assert.equal((html.match(/<style\b/gi)??[]).length,1);
-assert.match(html,/src="\/zenit-financial-workspace\.svg"/);
+assert.match(html,/src="\/IMG-20270101-WA0001\.jpg\?v=20270101"/);
 assert.match(html,/badge-mark[^>]*><img src="\/zenit-logo\.png/);
 assert.doesNotMatch(html,/Professional woman|photo-1494790108377-be9c29b29330|photo-1762341121210/);
 assert.match(html,/zenit:splash-ready/);
@@ -156,7 +156,8 @@ assert.ok(html.includes("background-image:linear-gradient(112deg,#fff0a8 0%,#ffd
 assert.ok(html.includes("forced-color-adjust:none"));
 assert.ok(html.includes("demo-switch-nav:active"));
 
-assert.match(html,/walletSafetyNotice\(\) \+ walletPrincipalMarkup\(\)/, 'production wallet page must display the verified principal balance panel');
+assert.match(html,/walletPrincipalMarkup\(\) \+ walletSafetyNotice\(\)/, 'production wallet page must place principal and security notices after wallet actions and history');
+assert.ok(html.includes('Available principal can be used for package activation; it is not included in your withdrawable earnings balance.'), 'principal wording must distinguish activation funds from withdrawable earnings');
 
 assert.match(html,/function depositModal\(\)/, 'The production member workspace must expose a dedicated USDT deposit modal');
 assert.match(html,/data-action="deposit">Deposit USDT/, 'Production navigation must expose a clearly labelled Deposit USDT action');
@@ -167,3 +168,8 @@ assert.match(walletBridge,/api\/deposits\/intents/, 'Wallet bridge must create a
 assert.match(walletBridge,/functionName:'transfer'[\s\S]*?args:\[intent\.receiver_address,parseUnits\(amount,intent\.decimals\)\]/, 'Wallet bridge must transfer exact USDT amount to the server-provided receiver');
 assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/submit/, 'Wallet bridge must submit the on-chain transaction hash');
 assert.match(walletBridge,/api\/deposits\/intents\/\$\{intent\.id\}\/confirm/, 'Wallet bridge must request server-side on-chain confirmation');
+
+assert.ok(html.includes('id="onboardHeroImage" src="/IMG-20270101-WA0001.jpg?v=20270101"'), 'Wallet welcome must use the uploaded ZENIT promo image');
+assert.ok(html.includes('object-fit: contain;'), 'Promo artwork must remain fully visible without cropping');
+assert.ok(html.includes('aspect-ratio: 3 / 2;'), 'Promo artwork must preserve its native 3:2 aspect ratio');
+assert.ok(html.includes('.onboard-art {\n        display: flex !important;'), 'Promo artwork must remain visible on mobile');
