@@ -148,3 +148,10 @@ assert.match(html,/demo-switch-gold-glow/);
 assert.match(html,/0 0 38px rgba\(255,174,24,\.48\)/);
 assert.match(html,/\.demo-switch-nav:active\{transform:translateY\(0\) scale\(\.985\)!important/);
 assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.demo-switch-nav/);
+
+// Regression guard: explicitly pin the gold background image and colour over generic hover styles.
+assert.ok(html.includes("html body #appShell .sidebar .nav .demo-switch-nav:hover"));
+assert.ok(html.includes("background-color:#f4bd36!important"));
+assert.ok(html.includes("background-image:linear-gradient(112deg,#fff0a8 0%,#ffdc68 44%,#f2b52a 100%)!important"));
+assert.ok(html.includes("forced-color-adjust:none"));
+assert.ok(html.includes("demo-switch-nav:active"));
