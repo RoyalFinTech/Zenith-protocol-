@@ -9,7 +9,14 @@ import { bsc } from 'viem/chains';
 
 const router=Router();
 router.use(requireAuth);
-const chainClient=createPublicClient({chain:bsc,transport:http(env.bscRpcUrl)});
+const defaultChainClient=createPublicClient({chain:bsc,transport:http(env.bscRpcUrl)});
+let chainClient=defaultChainClient;
+
+/** Inject a deterministic chain client only from the isolated test environment. */
+export function setDepositChainClientForTests(client?: typeof defaultChainClient) {
+  if(env.nodeEnv!=='test') throw new Error('Deposit chain-client injection is test-only');
+  chainClient=client??defaultChainClient;
+}
 
 function idParam(value:string){if(!/^[0-9a-f-]{36}$/i.test(value))throw new HttpError(400,'Invalid deposit intent ID');return value;}
 function amountParam(value:unknown){
