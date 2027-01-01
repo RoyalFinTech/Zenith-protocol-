@@ -1369,6 +1369,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
       expect(finalPrincipal.depositHistory[0]).toMatchObject({amount:'50.00000000',status:'confirmed',ledger_status:'confirmed'});
       expect(finalPrincipal.activationHistory).toHaveLength(1);
       expect(finalPrincipal.activationHistory[0]).toMatchObject({amount:'50.00000000',activation_status:'confirmed',package_code:'2x4-elite'});
+      expect(Number(finalPrincipal.totalDeposited)).toBeCloseTo(
+        Number(finalPrincipal.totalActivated)+Number(finalPrincipal.principalBalance)
+      );
+      const activatedMembership=await database.pool.query<{package_tier:string}>(
+        `select package_tier from matrix_memberships where user_id=$1 and program_id=(select id from programs where code='2x4')`,
+        [userId]
+      );
+      expect(activatedMembership.rows[0]?.package_tier).toBe('elite');
       const earnings = await database.pool.query<{earned:string}>(
         `select coalesce(sum(amount),0)::text as earned from ledger_transactions
          where user_id=$1 and type='earned' and status='completed'`,
