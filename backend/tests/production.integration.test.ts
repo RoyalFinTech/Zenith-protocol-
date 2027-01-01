@@ -76,6 +76,27 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(response.headers.get('access-control-allow-methods')).toContain('PUT');
   });
 
+  it('creates a short-lived demo launch ticket and allows it to be redeemed only once', async () => {
+    const unauthenticated = await request('/api/auth/demo-launch', { method: 'POST' });
+    expect(unauthenticated.status).toBe(401);
+    const issued = await request('/api/auth/demo-launch', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    expect(issued.status).toBe(201);
+    const issuedBody = await issued.json() as {launchUrl:string;expiresInSeconds:number};
+    expect(issuedBody.expiresInSeconds).toBe(90);
+    const ticket = new URL(issuedBody.launchUrl).searchParams.get('demo_ticket');
+    expect(ticket).toMatch(/^[A-Za-z0-9_-]{40,60}$/);
+    const redeem = () => request('/api/auth/demo-launch/redeem', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticket })
+    });
+    const first = await redeem();
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({member:{walletAddress:testAccount().address,displayName:'CI Integration Member',sponsor:null}});
+    const replay = await redeem();
+    expect(replay.status).toBe(401);
+  });
+
   it('retires the legacy member-token admin API while keeping the separate admin portal available', async () => {
     const response = await request('/api/admin/summary', { headers: { Authorization: `Bearer ${token}` } });
     expect(response.status).toBe(410);

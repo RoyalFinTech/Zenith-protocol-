@@ -413,6 +413,10 @@
     .nav-link { display: flex; align-items: center; gap: 11px; min-height: 39px; padding: 0 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); text-align: left; font-size: 12px; font-weight: 650; }
     .nav-link:hover { color: var(--text); background: rgba(255,255,255,.035); }
     .nav-link.active { color: var(--gold-bright); border-color: rgba(202,166,82,.19); background: var(--gold-dim); }
+    .demo-switch-nav { border-color:rgba(240,207,114,.34); background:linear-gradient(100deg,rgba(202,166,82,.16),rgba(202,166,82,.045)); color:var(--gold-bright); }
+    .demo-switch-nav:hover { border-color:rgba(240,207,114,.62); background:rgba(202,166,82,.2); color:#fff0bf; }
+    .demo-switch-nav:disabled { opacity:.68; cursor:wait; }
+    .demo-switch-tag { margin-left:auto; color:#f0cf72; font-size:8px; font-weight:900; letter-spacing:.1em; }
     .nav-icon { display: inline-grid; place-items: center; width: 18px; color: currentColor; }
     .sidebar-spacer { flex: 1; }
     .sidebar-note { padding: 13px 12px; border: 1px solid rgba(202,166,82,.16); border-radius: 11px; background: rgba(202,166,82,.06); }
@@ -1550,6 +1554,9 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
         <button class="nav-link" data-page="transactions"><span class="nav-icon">≡</span>Transactions</button>
         <button class="nav-link" data-page="wallet"><span class="nav-icon">◈</span>Wallet</button>
       </nav>
+      <nav class="nav" aria-label="Simulation workspace">
+        <button class="nav-link demo-switch-nav" type="button" data-action="switch-demo"><span class="nav-icon">◉</span><span>Switch to Zenith Demo</span><small class="demo-switch-tag">SIMULATED</small></button>
+      </nav>
       <div class="nav-label">Account</div>
       <nav class="nav">
         <button class="nav-link" data-page="profile"><span class="nav-icon">◎</span>Profile</button>
@@ -2160,6 +2167,24 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
     document.addEventListener("click",async e=>{
       const page=e.target.closest("[data-page]")?.dataset.page; if(page){navigate(page);return;}
       const el=e.target.closest("[data-action]"); const action=el?.dataset.action;
+      if(action==="switch-demo"){
+        const token=localStorage.getItem("zenitToken");
+        if(!token){toast("Sign in required","Connect and authenticate your wallet on the live platform before switching to Zenith Demo.","warning");return;}
+        el.disabled=true;el.setAttribute("aria-busy","true");
+        toast("Opening Zenith Demo","Your member identity and original referrer will be carried into a separate simulated environment.","info");
+        try{
+          const response=await fetch(`${backendBase()}/api/auth/demo-launch`,{method:"POST",headers:{Authorization:`Bearer ${token}`,accept:"application/json"},cache:"no-store"});
+          const data=await response.json().catch(()=>({}));
+          if(!response.ok||!data.launchUrl)throw new Error(data.error||"Unable to create a secure demo session");
+          const launchUrl=new URL(data.launchUrl);
+          if(launchUrl.origin!=="https://zenith-protocol-demo-api.onrender.com")throw new Error("The demo launch destination could not be verified");
+          window.location.assign(launchUrl.toString());
+        }catch(error){
+          el.disabled=false;el.removeAttribute("aria-busy");
+          toast("Demo could not be opened",error instanceof Error?error.message:String(error),"error");
+        }
+        return;
+      }
       if(action==="suspension-review-submit"){
         const button=el,reason=$("#suspensionReviewReason")?.value||"",details=($("#suspensionReviewDetails")?.value||"").trim();
         if(details.length<20){toast("More information needed","Please provide at least 20 characters so the team can review your request.","warning");return;}

@@ -61,6 +61,7 @@ app.get('/health',async(_req,res,next)=>{try{res.json({ok:await healthcheck(),se
 app.get('/config/public',(_req,res)=>res.json({chainId:env.chainId,chainName:env.chainName,primaryAsset:env.primaryAsset,appOrigin:env.appOrigin,walletConnectProjectId:env.walletConnectProjectId,usdtContractAddress:env.usdtContractAddress,paymentReceiverAddress:env.paymentReceiverAddress || null,whatsappPinRecoveryEnabled:env.whatsappEnabled,push:{enabled:env.pushEnabled,publicKey:env.pushEnabled?env.vapidPublicKey:null},metadata:{name:env.walletConnectMetadataName,description:env.walletConnectMetadataDescription,url:env.appOrigin,icons:[`${env.appOrigin.replace(/\/$/,'')}/zenit-logo.png?v=zenit-official-20260922`]}}));
 app.use('/api/auth/register/request', limitAuth(registrationRateLimiter));
 app.use('/api/auth/register/check', limitAuth(availabilityRateLimiter));
+app.use('/api/auth/demo-launch', limitAuth(authRateLimiter));
 app.use('/api/auth/nonce', limitAuth(authRateLimiter));
 app.use('/api/auth/review-nonce', limitAuth(authRateLimiter));
 app.use('/api/auth/suspension-review', limitAuth(verifyRateLimiter));
