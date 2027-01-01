@@ -889,6 +889,45 @@ describeProduction('production API against a real PostgreSQL test database', () 
       });
       expect(processing.status).toBe(200);
 
+      // A prepared or submitted payout may already have been broadcast. Admin
+      // rejection/failure must not release its reservation until on-chain
+      // reconciliation has resolved the payout intent.
+      for (const scenario of [
+        { status:'prepared', nextStatus:'rejected', nonce:'9191' },
+        { status:'submitted', nextStatus:'failed', nonce:'9192' }
+      ] as const) {
+        const guardedWithdrawal=(await database.pool.query<{id:string}>(`
+          insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+          values($1,1.25,1,0.25,'USDT',$2,'processing') returning id
+        `,[userId,testAddress])).rows[0]!;
+        await database.pool.query(`
+          insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
+          values($1,'withdrawal',1.25,'USDT','pending',$2,'CI guarded payout reservation')
+        `,[userId,`withdrawal:${guardedWithdrawal.id}`]);
+        const payoutIntent=(await database.pool.query<{id:string}>(`
+          insert into withdrawal_payout_intents(
+            withdrawal_request_id,admin_user_id,sender_address,recipient_address,chain_id,nonce,
+            token_address,token_decimals,amount,amount_raw,calldata,gas_estimate,gas_price_wei,status
+          ) values($1,$2,$3,$3,56,$4,$3,18,0.25,250000000000000000,
+            '0xa9059cbb',21000,1000000000,$5) returning id
+        `,[guardedWithdrawal.id,adminId,testAddress,scenario.nonce,scenario.status])).rows[0]!;
+
+        const blockedTransition=await request(`/api/admin-portal/withdrawals/${guardedWithdrawal.id}/status`,{
+          method:'PATCH',headers:{authorization:`Bearer ${adminToken}`,'content-type':'application/json'},
+          body:JSON.stringify({status:scenario.nextStatus,reason:'CI payout intent safety guard'})
+        });
+        expect(blockedTransition.status).toBe(409);
+        expect((await blockedTransition.json()).error).toMatch(/payout intent is prepared or submitted/i);
+        const guardedState=(await database.pool.query<{withdrawal_status:string;intent_status:string;ledger_status:string}>(`
+          select w.status as withdrawal_status,pi.status as intent_status,lt.status as ledger_status
+          from withdrawal_requests w
+          join withdrawal_payout_intents pi on pi.withdrawal_request_id=w.id
+          join ledger_transactions lt on lt.reference='withdrawal:'||w.id::text and lt.type='withdrawal'
+          where w.id=$1 and pi.id=$2
+        `,[guardedWithdrawal.id,payoutIntent.id])).rows[0];
+        expect(guardedState).toEqual({withdrawal_status:'processing',intent_status:scenario.status,ledger_status:'pending'});
+      }
+
       const rejected=await request(`/api/admin-portal/withdrawals/${withdrawal.rows[0]!.id}/status`,{
         method:'PATCH',headers:{authorization:`Bearer ${adminToken}`,'content-type':'application/json'},
         body:JSON.stringify({status:'rejected',reason:'CI test rejection'})
