@@ -94,6 +94,16 @@ async function scanRange(fromBlock: bigint, toBlock: bigint) {
         and pp.asset=$2
     `, [sender, env.primaryAsset]);
 
+    const pendingDeposits = await query<PendingDepositIntent>(`
+      select id,user_id,amount,created_at,expires_at
+      from deposit_intents
+      where status='pending' and tx_hash is null
+        and chain_id=$3 and asset=$4
+        and lower(sender_wallet_address)=lower($1)
+        and lower(receiver_address)=lower($2)
+        and created_at >= now() - interval '3 hours'
+    `, [sender, receiver, env.chainId, env.primaryAsset]);
+
     const match = matchExactIncomingTransfer(
       pending.rows,
       pendingDeposits.rows,
