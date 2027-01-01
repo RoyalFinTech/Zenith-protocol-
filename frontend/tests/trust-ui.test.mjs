@@ -192,3 +192,16 @@ assert.doesNotMatch(html, /topAvatar\.textContent=initials/);
 assert.doesNotMatch(html, /sideAvatar\.textContent=initials/);
 assert.match(dashboardCss, /dash-member-avatar img/);
 assert.match(dashboardCss, /dash-earnings-highlights/);
+
+
+// Profile photo upload is persisted by the authenticated member endpoint and
+// must remain visible in the dashboard, profile card, and navigation avatars.
+const memberRoute = readFileSync(resolve(process.cwd(), "../backend/src/routes/me.ts"), "utf8");
+assert.match(memberRoute, /router\.put\('\/profile\/avatar'/);
+assert.match(memberRoute, /update app_users set avatar_url=\$1/);
+assert.match(html, /avatarData:me\.user\.avatar_url\|\|''/);
+assert.match(html, /avatarData:data\.user\.avatar_url/);
+assert.match(html, /file\.size>12\*1024\*1024/);
+assert.match(html, /Choose a JPG, PNG or WebP image/);
+assert.match(html, /ctx\.drawImage\(image,Math\.round\(\(420-w\)\/2\)/);
+assert.match(html, /Photo has been saved to your account/);
