@@ -43,8 +43,13 @@ assert.match(html, /\/api\/packages\/catalog/);
 assert.match(html, /Backend package catalog/);
 assert.doesNotMatch(html, /packages\.starter\?\.price\?\?\(/);
 assert.doesNotMatch(html, /const starterPrice=p\.levels===4\?10:30/);
-assert.match(html, /const starter=\(p\.packages\|\|\[\]\)\.find/);
+assert.match(html, /const packageRows=\(p\.packages\|\|\[\]\)\.filter/);
+assert.match(html, /packageBreakdownMarkup/);
 assert.match(html, /matrix_distribution/);
+assert.match(html, /\["starter","growth","elite"\]/);
+assert.match(html, /LEVEL DISTRIBUTION/);
+assert.match(html, /package-tier-breakdown/);
+assert.doesNotMatch(html, /starterPrice|distributionForLevel/);
 
 assert.doesNotMatch(html, /\b20% direct referral, 70% matrix pool and 10% platform administration\b/);
 
