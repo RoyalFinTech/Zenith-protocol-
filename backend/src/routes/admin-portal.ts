@@ -292,7 +292,7 @@ router.get('/treasury',async(req,res,next)=>{try{
   }
   res.json({
     treasuryAddress,payoutWalletAddress:treasuryAddress,
-    signerConfigured:false,walletConfirmationRequired:true,sendEnabled:Boolean(env.paymentReceiverAddress&&env.payoutSenderAddress&&Number(env.treasuryMaxPayoutUsdt)>0&&Number(env.treasuryDailyPayoutLimitUsdt)>0&&env.treasuryDailyPayoutCountLimit>0),
+    signerConfigured:false,walletConfirmationRequired:true,sendEnabled:Boolean(isSameTreasuryWallet(env.paymentReceiverAddress,env.payoutSenderAddress)&&Number(env.treasuryMaxPayoutUsdt)>0&&Number(env.treasuryDailyPayoutLimitUsdt)>0&&env.treasuryDailyPayoutCountLimit>0),
     payoutLimits:{maxPerPayoutUsdt:env.treasuryMaxPayoutUsdt,dailyPayoutLimitUsdt:env.treasuryDailyPayoutLimitUsdt,dailyPayoutCountLimit:env.treasuryDailyPayoutCountLimit},
     chain, rpcError,
     pendingLiabilitiesUsdt:liabilities.rows[0]?.pending_liabilities??'0',
