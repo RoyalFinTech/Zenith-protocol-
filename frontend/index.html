@@ -414,6 +414,7 @@
     .nav-link:hover { color: var(--text); background: rgba(255,255,255,.035); }
     .nav-link.active { color: var(--gold-bright); border-color: rgba(202,166,82,.19); background: var(--gold-dim); }
     .demo-switch-nav { border-color:rgba(240,207,114,.34); background:linear-gradient(100deg,rgba(202,166,82,.16),rgba(202,166,82,.045)); color:var(--gold-bright); }
+    .demo-entry-nav{margin:0 0 12px}.demo-switch-nav{min-height:54px;align-items:center}.demo-switch-copy{display:grid;gap:3px;min-width:0}.demo-switch-copy strong{font-size:11px;color:var(--gold-bright)}.demo-switch-copy small{font-size:9px;font-weight:500;color:var(--muted);white-space:normal;line-height:1.35}
     .demo-switch-nav:hover { border-color:rgba(240,207,114,.62); background:rgba(202,166,82,.2); color:#fff0bf; }
     .demo-switch-nav:disabled { opacity:.68; cursor:wait; }
     .demo-switch-tag { margin-left:auto; color:#f0cf72; font-size:8px; font-weight:900; letter-spacing:.1em; }
@@ -1543,6 +1544,9 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
   <div class="app-shell hidden" id="appShell">
     <aside class="sidebar" id="sidebar" aria-label="Main navigation">
       <div class="brand"><div class="brand-mark logo-image-wrap"><img data-logo alt="Zenit Protocol logo"></div><div class="brand-copy"><div class="brand-name">ZENIT</div><div class="brand-sub">Protocol</div></div></div>
+      <nav class="nav demo-entry-nav" aria-label="Demo workspace">
+        <button class="nav-link demo-switch-nav" type="button" data-action="switch-demo" aria-label="Switch to Zenith Demo. Opens a separate simulated workspace."><span class="nav-icon">◉</span><span class="demo-switch-copy"><strong>Switch to Zenith Demo</strong><small>Open simulated workspace · no real funds</small></span><small class="demo-switch-tag">DEMO</small></button>
+      </nav>
       <div class="nav-label">Workspace</div>
       <nav class="nav">
         <button class="nav-link active" data-page="dashboard"><span class="nav-icon">⌂</span>Dashboard</button>
@@ -1553,9 +1557,6 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
         <button class="nav-link" data-page="earnings"><span class="nav-icon">↗</span>Earnings</button>
         <button class="nav-link" data-page="transactions"><span class="nav-icon">≡</span>Transactions</button>
         <button class="nav-link" data-page="wallet"><span class="nav-icon">◈</span>Wallet</button>
-      </nav>
-      <nav class="nav" aria-label="Simulation workspace">
-        <button class="nav-link demo-switch-nav" type="button" data-action="switch-demo"><span class="nav-icon">◉</span><span>Switch to Zenith Demo</span><small class="demo-switch-tag">SIMULATED</small></button>
       </nav>
       <div class="nav-label">Account</div>
       <nav class="nav">
@@ -2171,7 +2172,7 @@ function renderWallet() { return pageHead("Wallet","Wallet","Your wallet command
         const token=localStorage.getItem("zenitToken");
         if(!token){toast("Sign in required","Connect and authenticate your wallet on the live platform before switching to Zenith Demo.","warning");return;}
         el.disabled=true;el.setAttribute("aria-busy","true");
-        toast("Opening Zenith Demo","Your member identity and original referrer will be carried into a separate simulated environment.","info");
+        toast("Switching to Zenith Demo","Opening your separate simulated dashboard. Demo balances and activity are simulated only; your live account and funds stay separate.","info");
         try{
           const response=await fetch(`${backendBase()}/api/auth/demo-launch`,{method:"POST",headers:{Authorization:`Bearer ${token}`,accept:"application/json"},cache:"no-store"});
           const data=await response.json().catch(()=>({}));
