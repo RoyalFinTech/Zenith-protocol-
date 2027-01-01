@@ -24,6 +24,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     process.env.NODE_ENV = 'test';
     const [{ createApp }, db] = await Promise.all([import('../src/server.js'), import('../src/db.js')]);
     database = db;
+    await database.pool.query(`delete from withdrawal_payout_intents where withdrawal_request_id in (select id from withdrawal_requests where user_id in (select id from app_users where wallet_address=$1))`, [testAccount().address]);
     await database.pool.query('delete from app_users where wallet_address=$1', [testAccount().address]);
     const created = await database.pool.query<{id:string}>(
       `insert into app_users(wallet_address,username,display_name,role,referral_code)
@@ -56,6 +57,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
   afterAll(async () => {
     if (server) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     if (database) {
+      await database.pool.query(`delete from withdrawal_payout_intents where withdrawal_request_id in (select id from withdrawal_requests where user_id in (select id from app_users where wallet_address=$1))`, [testAccount().address]);
       await database.pool.query('delete from app_users where wallet_address=$1', [testAccount().address]);
       await database.pool.end();
     }
@@ -938,6 +940,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     } finally {
       await database.pool.query(`delete from ledger_transactions where user_id=$1 and reference like 'withdrawal:%'`,[userId]);
       await database.pool.query('delete from notifications where user_id=$1',[userId]);
+      await database.pool.query('delete from withdrawal_payout_intents where withdrawal_request_id in (select id from withdrawal_requests where user_id=$1)',[userId]);
       await database.pool.query('delete from withdrawal_requests where user_id=$1',[userId]);
       await database.pool.query('delete from admin_users where id=$1',[adminId]);
     }
