@@ -414,6 +414,14 @@
     .nav-link { display: flex; align-items: center; gap: 11px; min-height: 39px; padding: 0 11px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); text-align: left; font-size: 12px; font-weight: 650; }
     .nav-link:hover { color: var(--text); background: rgba(255,255,255,.035); }
     .nav-link.active { color: var(--gold-bright); border-color: rgba(202,166,82,.19); background: var(--gold-dim); }
+    .demo-switch-nav{position:relative;min-height:58px;align-items:center;gap:10px;border:1px solid rgba(255,207,74,.92);background:linear-gradient(112deg,#ffe27a 0%,#f4bd36 48%,#e9a91d 100%);color:#241904;box-shadow:0 9px 24px rgba(190,132,13,.25),inset 0 1px 0 rgba(255,255,255,.72);transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+    .demo-entry-nav{margin:0 0 14px}.demo-switch-copy{display:grid;gap:4px;min-width:0}.demo-switch-copy strong{font-size:11px;font-weight:900;letter-spacing:.01em;color:#241904}.demo-switch-copy small{font-size:9px;font-weight:650;color:rgba(36,25,4,.82);white-space:normal;line-height:1.35}.demo-switch-tag{margin-left:auto;padding:5px 7px;border-radius:6px;background:rgba(36,25,4,.13);color:#241904;font-size:8px;font-weight:950;letter-spacing:.1em}
+    .demo-switch-nav .nav-icon{color:#241904}.demo-switch-nav:hover{border-color:#fff0ae;background:linear-gradient(112deg,#ffedaa 0%,#ffd45d 48%,#f3b72d 100%);color:#171004;transform:translateY(-1px);box-shadow:0 12px 28px rgba(190,132,13,.34),inset 0 1px 0 rgba(255,255,255,.8)}
+    .demo-switch-nav:focus-visible{outline:3px solid #8a5a00;outline-offset:3px}
+    html.theme-light .demo-switch-nav{border-color:#bd7b00;background:linear-gradient(112deg,#ffdf68 0%,#f6bd31 52%,#e6a018 100%);color:#211600;box-shadow:0 8px 22px rgba(143,91,0,.24),inset 0 1px 0 rgba(255,255,255,.78)}
+    html.theme-light .demo-switch-copy strong,html.theme-light .demo-switch-nav .nav-icon,html.theme-light .demo-switch-tag{color:#211600}
+    html.theme-light .demo-switch-copy small{color:rgba(33,22,0,.84)}
+    html.theme-light .demo-switch-nav:hover{background:linear-gradient(112deg,#ffea94 0%,#ffd052 52%,#f1b42a 100%);box-shadow:0 11px 26px rgba(143,91,0,.3)}
     .nav-icon { display: inline-grid; place-items: center; width: 18px; color: currentColor; }
     .sidebar-spacer { flex: 1; }
     .sidebar-note { padding: 13px 12px; border: 1px solid rgba(202,166,82,.16); border-radius: 11px; background: rgba(202,166,82,.06); }
@@ -1581,6 +1589,9 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
   <div class="app-shell hidden" id="appShell">
     <aside class="sidebar" id="sidebar" aria-label="Main navigation">
       <div class="brand"><div class="brand-mark logo-image-wrap"><img data-logo alt="Zenit Protocol logo"></div><div class="brand-copy"><div class="brand-name">ZENIT</div><div class="brand-sub">Protocol</div></div></div>
+      <nav class="nav demo-entry-nav" aria-label="Live production workspace">
+        <a class="nav-link demo-switch-nav" href="https://zenith-protocol-qvfe.onrender.com/" aria-label="Return to Live Production. Opens your real Zenith Protocol account."><span class="nav-icon">↗</span><span class="demo-switch-copy"><strong>Return to Live Production</strong><small>Open your real account · live platform</small></span><small class="demo-switch-tag">LIVE</small></a>
+      </nav>
       <div class="nav-label">Workspace</div>
       <nav class="nav">
         <button class="nav-link active" data-page="dashboard"><span class="nav-icon">⌂</span>Dashboard</button>

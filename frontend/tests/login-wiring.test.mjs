@@ -129,3 +129,12 @@ assert.match(walletBridge,/zenitSubmitSuspensionReview/);
 assert.match(html,/Your account is suspended/);
 assert.match(html,/Submit account review/);
 assert.match(html,/within 24 hours/);
+
+
+// Demo workspace must provide a prominent, direct route back to the real production app.
+assert.match(html, /<nav class="nav demo-entry-nav" aria-label="Live production workspace">/);
+assert.match(html, /href="https:\/\/zenith-protocol-qvfe\.onrender\.com\//);
+assert.ok(html.includes("<strong>Return to Live Production</strong>"));
+assert.match(html, /Open your real account · live platform/);
+assert.match(html, />LIVE<\/small>/);
+assert.match(html, /html\.theme-light \.demo-switch-nav/);
