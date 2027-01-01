@@ -548,7 +548,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
       void sendUserPushNotification(
         req.auth!.userId,
         'Package activated',
-        `${purchase.package_code} activation was confirmed and your matrix position was activated at position #${settled.node.position}.`,
+        `Your ${purchase.package_code} payment has been verified on BNB Smart Chain. Your matrix position is now active at position #${settled.node.position}.`,
         settled.notificationId
       ).catch(error => console.warn('package activation push notification failed', error));
     }
