@@ -122,7 +122,8 @@ jobs:
           console.log('Verified exact locked tarball:', packed.filename, packed.integrity);
           NODE
           mkdir -p /tmp/reown-wallet-package
-          tar -xzf appkit-wallet-1.8.24.tgz -C /tmp/reown-wallet-package
+          TARBALL="$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/reown-pack.json','utf8'))[0].filename)")"
+          tar -xzf "$TARBALL" -C /tmp/reown-wallet-package
           test -f /tmp/reown-wallet-package/package/package.json
           test -d /tmp/reown-wallet-package/package/dist
           find /tmp/reown-wallet-package/package/dist -type f -maxdepth 5 | sort > /tmp/reown-dist-files.txt
