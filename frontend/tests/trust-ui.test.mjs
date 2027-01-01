@@ -180,5 +180,5 @@ assert.match(html, /ctx\.drawImage\(image,Math\.round\(\(420-w\)\/2\)/);
 assert.match(html, /id="tierSelect"/);
 assert.match(html, /tierFilter=String\(\$\("#tierSelect"\)/);
 assert.match(html, /matrix-you-marker/);
-assert.match(css, /dash-earnings-highlights/);
-assert.match(css, /matrix-tier-summary/);
+assert.match(dashboardCss, /dash-earnings-highlights/);
+assert.match(dashboardCss, /matrix-tier-summary/);
