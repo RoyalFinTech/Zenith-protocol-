@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 describe('demo withdrawal accounting parity', () => {
   const service = readFileSync(resolve(process.cwd(), 'src/services/admin-withdrawals.ts'), 'utf8');
   const adminRoute = readFileSync(resolve(process.cwd(), 'src/routes/admin-portal.ts'), 'utf8');
-  const migration = readFileSync(resolve(process.cwd(), '../supabase/migrations/20270101080300_demo_withdrawal_accounting.sql'), 'utf8');
+  const migration = readFileSync(resolve(process.cwd(), '../supabase/migrations/20270101080807_demo_withdrawal_accounting.sql'), 'utf8');
   const adminUi = readFileSync(resolve(process.cwd(), '../admin-portal/index.html'), 'utf8');
 
   it('uses the same gross, fixed fee and net payout calculation as production', () => {
