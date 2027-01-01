@@ -1584,6 +1584,23 @@ describeProduction('production API against a real PostgreSQL test database', () 
   });
 
 
+  it('indexes foreign keys on financial transaction and payout tables', async () => {
+    const indexes=await database.pool.query<{indexname:string}>(
+      `select indexname from pg_indexes where schemaname='public'
+       and indexname=any($1::text[])`,
+      [[
+        'idx_chain_transaction_claims_user_id',
+        'idx_withdrawal_payout_intents_admin_user_id',
+        'idx_withdrawal_payout_intents_submitted_by_admin_id'
+      ]]
+    );
+    expect(new Set(indexes.rows.map(row=>row.indexname))).toEqual(new Set([
+      'idx_chain_transaction_claims_user_id',
+      'idx_withdrawal_payout_intents_admin_user_id',
+      'idx_withdrawal_payout_intents_submitted_by_admin_id'
+    ]));
+  });
+
   it('creates the separate withdrawal service-fee and network-gas ledger with backend-only access', async () => {
     const columns = await database.pool.query<{column_name:string}>(`
       select column_name from information_schema.columns
