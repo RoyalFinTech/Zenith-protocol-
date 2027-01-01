@@ -155,3 +155,5 @@ assert.ok(html.includes("background-color:#f4bd36!important"));
 assert.ok(html.includes("background-image:linear-gradient(112deg,#fff0a8 0%,#ffdc68 44%,#f2b52a 100%)!important"));
 assert.ok(html.includes("forced-color-adjust:none"));
 assert.ok(html.includes("demo-switch-nav:active"));
+
+assert.match(html,/walletSafetyNotice\(\) \+ walletPrincipalMarkup\(\)/, 'production wallet page must display the verified principal balance panel');
