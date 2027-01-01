@@ -1,0 +1,35 @@
+name: Inspect published Reown wallet package
+on:
+  push:
+    branches:
+      - security/inspect-reown-wallet-dist
+permissions:
+  contents: read
+  actions: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download exact published package
+        run: |
+          mkdir -p /tmp/reown-inspect
+          cd /tmp/reown-inspect
+          npm pack @reown/appkit-wallet@1.8.24 --json > pack.json
+          tar -xzf reown-appkit-wallet-1.8.24.tgz
+          echo "Package files:"
+          find package -maxdepth 5 -type f | sort | head -200
+          echo "Schema files:"
+          find package -type f -iname '*W3mFrameSchema*' -print
+          echo "Dependency metadata:"
+          node -e "const p=require('./package/package.json'); console.log(JSON.stringify({version:p.version,main:p.main,module:p.module,exports:p.exports,dependencies:p.dependencies},null,2))"
+      - name: Upload exact published package for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: reown-appkit-wallet-1.8.24-published
+          path: /tmp/reown-inspect/package/
+          if-no-files-found: error
+          retention-days: 3
