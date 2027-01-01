@@ -14,7 +14,7 @@ let chainClient=defaultChainClient;
 
 /** Inject a deterministic chain client only from the isolated test environment. */
 export function setDepositChainClientForTests(client?: typeof defaultChainClient) {
-  if(env.nodeEnv!=='test') throw new Error('Deposit chain-client injection is test-only');
+  if(process.env.NODE_ENV!=='test') throw new Error('Deposit chain-client injection is test-only');
   chainClient=client??defaultChainClient;
 }
 
