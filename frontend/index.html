@@ -1420,6 +1420,69 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
       }
     }
 
+
+    /* Mobile/tablet welcome stack: use a full-width artwork section above wallet access.
+       Keep the complete supplied 3:2 image visible and let the content below scroll naturally. */
+    @media (max-width: 820px) {
+      #onboarding {
+        box-sizing: border-box !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: auto auto !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 100dvh !important;
+        max-height: none !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        align-content: start !important;
+      }
+      #onboarding .onboard-art {
+        box-sizing: border-box !important;
+        display: flex !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding: 18px 16px 0 !important;
+        overflow: visible !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+      #onboarding .onboard-human-scene {
+        box-sizing: border-box !important;
+        width: min(100%, 720px) !important;
+        height: auto !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        max-width: 720px !important;
+        max-height: none !important;
+        aspect-ratio: 3 / 2 !important;
+        flex: 0 0 auto !important;
+        border-radius: 16px !important;
+      }
+      #onboarding .onboard-human-scene > img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: contain !important;
+        object-position: center !important;
+      }
+      #onboarding .onboard-copy {
+        box-sizing: border-box !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+        align-self: stretch !important;
+      }
+    }
+    @media (max-width: 560px) {
+      #onboarding .onboard-art { padding: 14px 12px 0 !important; }
+      #onboarding .onboard-human-scene { border-radius: 12px !important; }
+    }
+
   </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
