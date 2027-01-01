@@ -481,3 +481,11 @@ The proposed additive database foundation for Phase 1 is documented in [`docs/PH
 - Payout transaction-hash submission now updates the payout intent and writes the corresponding admin audit event in the same PostgreSQL transaction. This prevents a persisted submitted hash from being returned as successful when its audit write failed.
 - Follow-up commit: `62c4bf552088885e7f648d0bd68ebe7fb412ee18`; backend and frontend CI were queued at the time of this checkpoint. Earlier integrated head `bdad5d98477b92bb068997681586844f4a54e62c` passed both CI jobs.
 - Demo port is tracked separately in draft PR #201; it only adds simulated gross/fee/net withdrawal accounting and does not add a real treasury sender or real deposit route.
+
+
+## Financial integration safety notes — 2027-01-01
+
+- Automatic incoming USDT detection may associate a transfer only with one exact, time-valid pending request from the matching wallet to the configured receiver. If package and deposit requests both match, the scanner leaves the transfer unassigned for review.
+- For a deposit intent, chain transaction claim, intent hash link, and audit record are one database transaction. Scanner association is not balance credit: a member's deposited balance is credited only after the separate confirmation path verifies the transaction receipt, confirmation depth, and exact USDT Transfer event.
+- Withdrawal accounting uses gross request amount, fixed 1 USDT service fee, and net payout. The payout sender is required to be the same exact wallet as the configured payment receiver.
+- Demo and production are isolated environments. CI migrations run only against disposable test PostgreSQL; no hosted database migrations or live payout deployments are implied by CI success.
