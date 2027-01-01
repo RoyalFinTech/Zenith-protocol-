@@ -33,6 +33,13 @@ assert.match(walletBridge,/signMessage\(adapter\.wagmiConfig, \{ message \}\)/);
 assert.doesNotMatch(walletBridge,/zenitAuthMode|walletHandoffToken|zenitWalletHandoffToken|zenitPendingRegistration/, "Wallet authentication must not depend on retired registration handoff state");
 assert.match(walletBridge,/Wallet connection is not the same as application authentication/);
 assert.match(dashboardCss,/\.dash-/);
+assert.match(html,/function matrixLockSvg\(/);
+assert.match(html,/function show2x6ComingSoon\(/);
+assert.match(html,/2×6 Matrix — Coming Soon/);
+assert.match(html,/2×6 · Coming soon/);
+assert.doesNotMatch(html,/api\/dashboard\/matrix\/2x6/);
+assert.match(html,/packageCode\.startsWith\("2x6-"\)/);
+assert.match(html,/Only the 2×4 Matrix is currently available/);
 
 assert.equal((html.match(/<style\b/gi)??[]).length,1);
 assert.match(html,/src="\/IMG-20270101-WA0001\.jpg\?v=20270101"/);
