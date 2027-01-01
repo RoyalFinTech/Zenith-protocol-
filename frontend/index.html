@@ -1868,14 +1868,14 @@ async function loadBackendState(token){
       const recent=appState.activity.slice(0,5),leaders=appState.leaderboard.slice(0,5);
       const rate=v=>Number.isFinite(Number(v))?Number(v).toFixed(0):"—";
       const packageRows=["2x4","2x6"].flatMap(key=>appState.programs[key]?.packages||[]);
-      return pageHead("Dashboard",`Hello, ${esc(u.name||"Zenit Member")}`,`<span class="dash-page-handle">${esc(identityHandle())}</span> · Live account workspace`,`<button class="btn primary" data-action="deposit">${appState.protocol.demoMode?"Deposit USDT":"Buy package"}</button><button class="btn" data-page="profile">Profile</button><button class="btn" data-page="matrix">Matrix</button><button class="btn" data-action="wallet">${walletReady?"Wallet connected":"Connect wallet"}</button>`) +
+      return pageHead("Dashboard",`Hello, ${esc(u.name||"Zenit Member")}`,`<span class="dash-page-handle">${esc(identityHandle())}</span> · Live account workspace`,`<button class="btn primary" data-action="withdraw" style="border:1px solid rgba(240,207,114,.65);box-shadow:0 0 0 2px rgba(240,207,114,.10)">Withdraw earnings</button><button class="btn primary" data-action="deposit">${appState.protocol.demoMode?"Deposit USDT":"Buy package"}</button><button class="btn" data-page="profile">Profile</button><button class="btn" data-page="matrix">Matrix</button><button class="btn" data-action="wallet">${walletReady?"Wallet connected":"Connect wallet"}</button>`) +
       `<div class="dash-shell">
         <section class="dash-hero">
           <div class="dash-hero-copy"><div class="eyebrow">ZENIT PROTOCOL</div><div class="dash-brand-line"><img src="${ZENIT_LOGO}" alt="ZENIT Protocol official logo"><span>MEMBER COMMAND CENTER</span></div><h2>Build your network. Track your matrix. Review every settlement.</h2><p>Your display name and username stay tied to the authenticated member record. Package prices, matrix state, ledger activity and status cards are loaded from the backend.</p><div class="dash-hero-status"><span class="pill ${walletReady?"green":"gold"}"><i class="status-dot ${walletReady?"status-dot-live":""}"></i>${walletReady?"WALLET CONNECTED":"WALLET NOT CONNECTED"}</span><span class="pill ${backendReady?"green":"gold"}"><i class="status-dot ${backendReady?"status-dot-live":""}"></i>${backendReady?"BACKEND SYNCED":"SYNCING BACKEND"}</span><span class="pill">BNB SMART CHAIN</span><span class="pill">USDT</span></div><div class="dash-hero-actions"><button class="btn primary" data-page="programs">View packages <span>→</span></button><button class="btn" data-page="matrix">Explore matrix <span>→</span></button></div></div>
           <div class="dash-hero-visual">${dashHeroVisual()}</div>
         </section>
         <section class="dash-overview-grid">
-          <article class="dash-balance-card"><div class="dash-card-kicker">YOUR EARNINGS</div><div class="dash-balance-value">$${esc(appState.earnings.total)} <small>USDT</small></div><p>Completed earnings returned by your backend member ledger.</p><div class="dash-earnings-meta"><span><strong>$${esc(appState.earnings.available)}</strong> Available</span><span><strong>$${esc(appState.earnings.pending)}</strong> Pending</span></div><div class="dash-mini-chart">${dashPulseMarkup()}</div></article>
+          <article class="dash-balance-card"><div class="dash-card-kicker">YOUR EARNINGS</div><div class="dash-balance-value">$${esc(appState.earnings.total)} <small>USDT</small></div><p>Completed earnings returned by your backend member ledger.</p><div class="dash-earnings-meta"><span><strong>$${esc(appState.earnings.available)}</strong> Available</span><span><strong>$${esc(appState.earnings.pending)}</strong> Pending</span></div><div class="dash-mini-chart">${dashPulseMarkup()}</div><button class="btn primary" data-action="withdraw" style="margin-top:14px;width:100%;border:1px solid rgba(240,207,114,.65)">Withdraw earnings →</button></article>
           ${appState.protocol.demoMode?'<article class="dash-balance-card"><div class="dash-card-kicker">DEPOSITED PRINCIPAL · DEMO</div><div class="dash-balance-value">$'+esc(appState.deposits.principalBalance)+' <small>USDT</small></div><p>Your activation balance is kept separate from earnings and is available for eligible package activations.</p><div class="dash-earnings-meta"><span><strong>$'+esc(appState.deposits.totalDeposited)+'</strong> Deposited</span><span><strong>$'+esc(appState.deposits.totalActivated)+'</strong> Used for packages</span></div><div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-action="deposit">Deposit USDT</button><button class="btn primary" data-action="package-preview" data-purchase-program="2x4">Activate package →</button></div></article>':''}
           <article class="dash-trust-card"><div class="dash-card-kicker">ACCOUNT STATUS</div><div class="dash-trust-main"><span class="dash-live-dot ${walletReady?"on":""}"></span><strong>${walletReady?"Connected":"Not connected"}</strong><span class="muted">·</span><span>${esc(identityHandle())}</span></div><div class="dash-trust-list"><div><span>BNB Smart Chain</span><strong class="${walletReady?"green":"muted"}">${walletReady?"Connected":"Not connected"}</strong></div><div><span>USDT contract</span><strong class="${appState.protocol.usdtContractAddress?"green":"muted"}">${appState.protocol.usdtContractAddress?"Configured":"Not configured"}</strong></div><div><span>Package destination</span><strong class="${appState.protocol.paymentReceiverConfigured?"green":"muted"}">${appState.protocol.demoMode?"Simulation":appState.protocol.paymentReceiverConfigured?"Configured":"Not configured"}</strong></div></div></article>
           <article class="dash-metrics-card"><div class="dash-card-kicker">NETWORK SNAPSHOT</div><div class="dash-metric-big">${appState.team.length}</div><span>Direct referrals</span><div class="dash-metric-row"><div><strong>${esc(appState.programs["2x4"].packageTier||"—")}</strong><span>2×4 tier</span></div><div><strong>${esc(appState.programs["2x6"].packageTier||"—")}</strong><span>2×6 tier</span></div></div></article>
@@ -1968,14 +1968,54 @@ function renderTransactions() { return pageHead("Ledger","Transactions","Your tr
             <div><strong>${active?"Eligible member state detected":"Active membership required"}</strong><small>${active?"An active matrix position is present in the data loaded for your account.":"The backend requires at least one active matrix membership before a withdrawal can be requested."}</small></div>
           </div>
           <div class="withdrawal-modal-grid">
-            <div class="form-field"><label for="withdrawalAmount">Amount (USDT)</label><input class="field" id="withdrawalAmount" inputmode="decimal" autocomplete="off" placeholder="0.00"><small class="muted">Eligible earnings available: ${esc(appState.earnings.available)} USDT. A fixed 1 USDT service fee applies. Review your net payout before submitting.</small></div>
+            <div class="form-field"><label for="withdrawalAmount">Amount (USDT)</label><input class="field" id="withdrawalAmount" inputmode="decimal" autocomplete="off" placeholder="0.00"><small class="muted">Available eligible earnings: ${esc(appState.earnings.available)} USDT. Enter the gross request; the fixed $1.00 USDT platform fee is deducted from it.</small>
+            <div id="withdrawalBreakdown" aria-live="polite" style="margin-top:12px;padding:14px;border:1px solid rgba(240,207,114,.28);border-radius:12px;background:rgba(240,207,114,.06)">
+              <div style="display:flex;justify-content:space-between;gap:12px"><span class="muted">Available earnings</span><strong id="withdrawAvailablePreview">${Number(appState.earnings.available||0).toFixed(2)} USDT</strong></div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:8px"><span class="muted">Gross withdrawal request</span><strong id="withdrawGrossPreview">—</strong></div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:8px"><span class="muted">Platform service fee</span><strong id="withdrawFeePreview">$1.00 USDT</strong></div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:8px"><span class="muted">You receive (net)</span><strong id="withdrawNetPreview" class="gold">—</strong></div>
+              <div style="display:flex;justify-content:space-between;gap:12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)"><span class="muted">Earnings remaining after request</span><strong id="withdrawRemainingPreview">—</strong></div>
+              <p id="withdrawAmountError" role="alert" style="display:none;color:#ff7b86;font-size:12px;font-weight:700;margin:10px 0 0"></p>
+            </div></div>
             <div class="form-field"><label for="withdrawalAddress">Destination BNB Smart Chain address</label><input class="field mono" id="withdrawalAddress" inputmode="text" autocomplete="off" value="${esc(current)}" placeholder="0x…"><small class="muted">The backend accepts a valid EVM address. Check it carefully before submitting.</small></div>
             <div class="form-field"><label for="withdrawalPin">Withdrawal PIN</label><input class="field mono" id="withdrawalPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" placeholder="4-digit PIN"><small class="muted">This PIN protects withdrawals only. It is not needed to open your dashboard.</small><button type="button" class="btn" style="margin-top:8px" data-action="profile-pin-forgot">Forgot PIN? Send code to linked Telegram</button></div>
           </div>
           <div class="withdrawal-modal-note"><strong>Before you submit</strong><span>Withdrawals are calculated from eligible earnings. The fixed 1 USDT service fee is deducted from the amount requested; the remaining balance is your net payout. Review the amount carefully before you submit. Demo requests are simulated; no funds are transferred.</span></div>
         </div>
-        <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" data-action="withdraw-submit" ${active&&available>0?"":"disabled"}>Submit withdrawal</button></div>
+        <div class="modal-foot"><button class="btn" data-action="close-modal">Cancel</button><button class="btn primary" id="withdrawSubmitButton" data-action="withdraw-submit" data-withdraw-eligible="${active?"true":"false"}" ${active&&available>1?"":"disabled"}>Submit withdrawal</button></div>
       `);
+      const amountInput=document.getElementById("withdrawalAmount");
+      amountInput?.addEventListener("input",updateWithdrawalPreview);
+      updateWithdrawalPreview();
+    }
+
+    function updateWithdrawalPreview(){
+      const input=document.getElementById("withdrawalAmount");
+      const button=document.getElementById("withdrawSubmitButton");
+      if(!input||!button)return;
+      const available=Math.max(0,Number(appState.earnings.available||0));
+      const raw=String(input.value||"").trim();
+      const syntax=/^(?:0|[1-9]\\d*)(?:\\.\\d{1,8})?$/.test(raw);
+      const amount=syntax?Number(raw):NaN;
+      const valid=syntax&&Number.isFinite(amount)&&amount>1&&amount<=available;
+      const money=n=>"$"+(Number.isFinite(n)?n:0).toFixed(2)+" USDT";
+      const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+      set("withdrawAvailablePreview",money(available));
+      set("withdrawGrossPreview",syntax?money(amount):"—");
+      set("withdrawFeePreview","$1.00 USDT");
+      set("withdrawNetPreview",syntax&&amount>1?money(amount-1):"—");
+      set("withdrawRemainingPreview",syntax&&amount<=available?money(available-amount):"—");
+      const error=document.getElementById("withdrawAmountError");
+      let message="";
+      if(raw&&(!syntax||!Number.isFinite(amount)))message="Enter a valid amount with up to 8 decimal places.";
+      else if(raw&&amount<=1)message="The gross request must be greater than $1.00 because the $1.00 fee is deducted from it.";
+      else if(raw&&amount>available)message="Amount exceeds available earnings by "+money(amount-available)+". Reduce the amount to continue.";
+      else if(!raw)message="Enter an amount to see your net payout.";
+      if(error){error.textContent=message;error.style.display=message?"block":"none";}
+      input.setAttribute("aria-invalid",raw&&!valid?"true":"false");
+      input.style.borderColor=raw&&!valid?"#ef4444":"";
+      input.style.boxShadow=raw&&!valid?"0 0 0 2px rgba(239,68,68,.16)":"";
+      button.disabled=!valid||button.dataset.withdrawEligible!=="true";
     }
     
 function wallet3DVisual(){
