@@ -138,3 +138,10 @@ assert.ok(html.includes("<strong>Return to Live Production</strong>"));
 assert.match(html, /Open your real account · live platform/);
 assert.match(html, />LIVE<\/small>/);
 assert.match(html, /html\.theme-light \.demo-switch-nav/);
+
+// Both live/demo workspace-switch links must brighten and glow on hover, focus and press.
+assert.match(html,/\.demo-switch-nav:hover,\.demo-switch-nav:focus,\.demo-switch-nav:focus-visible,\.demo-switch-nav:active/);
+assert.match(html,/demo-switch-gold-glow/);
+assert.match(html,/0 0 38px rgba\(255,174,24,\.48\)/);
+assert.match(html,/\.demo-switch-nav:active\{transform:translateY\(0\) scale\(\.985\)!important/);
+assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\.demo-switch-nav/);
