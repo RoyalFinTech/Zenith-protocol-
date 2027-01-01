@@ -87,11 +87,11 @@ if (!pwaManifest.includes('"name": "Zenith Protocol"') || !pwaManifest.includes(
   throw new Error('PWA branding contract failed: install name and raster app icon must use Zenith Protocol branding');
 }
 const financialHeroPath = path.join(frontendDir, 'public', 'zenit-financial-workspace.svg');
-if (!existsSync(financialHeroPath)) {
-  throw new Error('Onboarding artwork contract failed: local financial workspace asset is missing');
-}
-if (!indexHtml.includes('/zenit-financial-workspace.svg') || /Professional woman|photo-1494790108377-be9c29b29330|photo-1762341121210/.test(indexHtml)) {
-  throw new Error('Onboarding artwork contract failed: local finance hero must replace the woman-focused external image');
+const suppliedWelcomeImagePath = path.join(frontendDir, 'public', 'IMG-20270101-WA0001.jpg');
+const hasLocalHero = existsSync(financialHeroPath) && indexHtml.includes('/zenit-financial-workspace.svg');
+const hasSuppliedWelcomeImage = existsSync(suppliedWelcomeImagePath) && indexHtml.includes('/IMG-20270101-WA0001.jpg');
+if ((!hasLocalHero && !hasSuppliedWelcomeImage) || /Professional woman|photo-1494790108377-be9c29b29330|photo-1762341121210/.test(indexHtml)) {
+  throw new Error('Onboarding artwork contract failed: a bundled local welcome artwork must be used');
 }
 if (!indexHtml.includes('<span class="badge-mark" aria-hidden="true"><img src="/zenit-logo.png')) {
   throw new Error('Onboarding artwork contract failed: real ZENIT logo must replace the decorative star badge');
