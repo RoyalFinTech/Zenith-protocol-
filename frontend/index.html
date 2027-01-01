@@ -1275,6 +1275,47 @@ html.theme-light #onboarding .welcome-footer a{color:#76520a!important}
 }
 
 .notification-count-badge{position:absolute;right:-7px;top:-7px;min-width:19px;height:19px;padding:0 5px;border:2px solid #0b1829;border-radius:999px;background:#dc2626;color:#fff;font:800 10px/15px system-ui;text-align:center;box-shadow:0 2px 8px #0005;z-index:3}.public-notification-bell .notification-count-badge{right:-8px;top:-7px}.notification-count-badge[hidden]{display:none!important}.package-status-preferences,.withdrawal-status-preferences{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid rgba(240,207,114,.18);border-radius:10px;background:rgba(255,255,255,.025);font-size:11px;color:#cbd5e1}.package-status-preferences input,.withdrawal-status-preferences input{accent-color:#d7b45d;width:15px;height:15px;flex:0 0 auto}
+
+    /* Lock the workspace switch to a gold surface in every interactive state.
+       The higher-specificity selectors prevent generic button/nav hover themes from
+       replacing the gold background (including browser forced-colour adjustments). */
+    html body #appShell .sidebar .nav button.demo-switch-nav,
+    html body #appShell .sidebar .nav button.demo-switch-nav:hover,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus-visible,
+    html body #appShell .sidebar .nav button.demo-switch-nav:active {
+      -webkit-appearance:none!important;appearance:none!important;forced-color-adjust:none;
+      background-color:#f4bd36!important;
+      background-image:linear-gradient(112deg,#fff0a8 0%,#ffdc68 44%,#f2b52a 100%)!important;
+      color:#211500!important;opacity:1!important;filter:none!important;
+      border-color:#fff0b8!important;text-decoration:none!important;
+    }
+    html body #appShell .sidebar .nav button.demo-switch-nav:hover,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus-visible {
+      box-shadow:0 0 0 2px rgba(255,224,128,.55),0 0 20px rgba(255,190,45,.82),0 0 42px rgba(255,174,24,.58),0 14px 32px rgba(150,92,0,.36),inset 0 1px 0 #fff!important;
+    }
+    html body #appShell .sidebar .nav button.demo-switch-nav:active {
+      box-shadow:0 0 0 3px rgba(255,222,126,.6),0 0 26px rgba(255,184,35,.92),0 0 48px rgba(255,174,24,.62),inset 0 2px 7px rgba(125,76,0,.18)!important;
+    }
+    html body #appShell .sidebar .nav button.demo-switch-nav .demo-switch-copy strong,
+    html body #appShell .sidebar .nav button.demo-switch-nav .demo-switch-copy small,
+    html body #appShell .sidebar .nav button.demo-switch-nav .nav-icon,
+    html body #appShell .sidebar .nav button.demo-switch-nav .demo-switch-tag,
+    html body #appShell .sidebar .nav button.demo-switch-nav:hover .demo-switch-copy strong,
+    html body #appShell .sidebar .nav button.demo-switch-nav:hover .demo-switch-copy small,
+    html body #appShell .sidebar .nav button.demo-switch-nav:hover .nav-icon,
+    html body #appShell .sidebar .nav button.demo-switch-nav:hover .demo-switch-tag,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus .demo-switch-copy strong,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus .demo-switch-copy small,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus .nav-icon,
+    html body #appShell .sidebar .nav button.demo-switch-nav:focus .demo-switch-tag,
+    html body #appShell .sidebar .nav button.demo-switch-nav:active .demo-switch-copy strong,
+    html body #appShell .sidebar .nav button.demo-switch-nav:active .demo-switch-copy small,
+    html body #appShell .sidebar .nav button.demo-switch-nav:active .nav-icon,
+    html body #appShell .sidebar .nav button.demo-switch-nav:active .demo-switch-tag {
+      color:#211500!important;
+    }
 </style>
 <link rel="stylesheet" href="/src/dashboard-experience.css"></head>
 <body>
