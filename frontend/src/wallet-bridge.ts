@@ -16,8 +16,11 @@ let initPromise: Promise<void> | null = null;
 let lastAddress = '';
 let authInFlightAddress = '';
 let purchaseInFlight = false;
+let depositInFlight = false;
 let packageSettlementRecoveryTimer: ReturnType<typeof setInterval> | null = null;
 let packageSettlementRecoveryInFlight = false;
+let depositRecoveryTimer: ReturnType<typeof setInterval> | null = null;
+let depositRecoveryInFlight = false;
 let syncInFlight: Promise<void> | null = null;
 let authRetryAt = 0;
 // True only after this tab has completed a valid session restore/authentication
@@ -216,6 +219,7 @@ window.addEventListener('zenit:authenticated', (event: Event) => {
   pinChallengePending = false;
   appHandoffComplete = true;
   startPackageSettlementRecovery();
+  startDepositRecovery();
 });
 
 async function restoreSession(address: `0x${string}`) {
@@ -847,6 +851,40 @@ async function reconcileSubmittedPackagePurchases() {
   }
 }
 
+
+async function reconcileSubmittedDeposits() {
+  if(depositRecoveryInFlight||!authToken)return;
+  depositRecoveryInFlight=true;
+  try{
+    const base=API||window.location.origin;
+    const response=await fetch(`${base}/api/deposits/intents?limit=50`,{headers:{Authorization:`Bearer ${authToken}`,accept:'application/json'},cache:'no-store'});
+    if(!response.ok)return;
+    const data=await response.json().catch(()=>({})) as {deposits?:Array<{id:string;status:string;tx_hash?:string|null;amount:string}>};
+    let changed=false;
+    for(const deposit of data.deposits||[]){
+      if(deposit.status!=='pending'||!deposit.tx_hash)continue;
+      const confirm=await fetch(`${base}/api/deposits/intents/${deposit.id}/confirm`,{
+        method:'POST',headers:{'content-type':'application/json',accept:'application/json',Authorization:`Bearer ${authToken}`},
+        body:JSON.stringify({txHash:deposit.tx_hash})
+      });
+      if(confirm.ok){
+        const result=await confirm.json().catch(()=>({})) as {status?:string};
+        if(result.status==='confirmed'){
+          changed=true;
+          (window as any).zenitToast?.('Deposit verified',`${deposit.amount} USDT deposit was confirmed on BNB Smart Chain.`,'success');
+        }
+      }
+    }
+    if(changed)await (window as any).zenitLoadBackend?.(authToken);
+  }catch(error){console.warn('Deposit settlement recovery check failed',error);}
+  finally{depositRecoveryInFlight=false;}
+}
+function startDepositRecovery(){
+  if(depositRecoveryTimer)return;
+  void reconcileSubmittedDeposits();
+  depositRecoveryTimer=setInterval(()=>{void reconcileSubmittedDeposits();},15000);
+}
+
 function startPackageSettlementRecovery() {
   if (packageSettlementRecoveryTimer) return;
   void reconcileSubmittedPackagePurchases();
@@ -944,6 +982,86 @@ async function buyPackage(packageCode: string, referralCode = '') {
   }
 }
 
+
+async function depositUSDT(amountInput: string) {
+  if (depositInFlight) throw new Error('A deposit is already in progress');
+  const amount=String(amountInput||'').trim();
+  if(!/^(?:0|[1-9]\d{0,11})(?:\.\d{1,8})?$/.test(amount)||Number(amount)<=0) {
+    throw new Error('Enter a positive USDT deposit amount with up to 8 decimal places');
+  }
+  depositInFlight=true;
+  try {
+    await init();
+    if(!adapter) throw new Error('Wallet adapter unavailable');
+    let account=getAccount(adapter.wagmiConfig);
+    if(!account.isConnected||!account.address) {
+      await openWallet();
+      account=getAccount(adapter.wagmiConfig);
+    }
+    if(!account.isConnected||!account.address) throw new Error('Connect your wallet before making a deposit');
+    if(!account.chainId||Number(account.chainId)!==BSC_CHAIN_ID) throw new Error('Switch your wallet to BNB Smart Chain');
+    if(!(await waitForConnectorReady(account.address))) throw new Error('Wallet provider is still initializing; please try again');
+    if(!authToken||!lastAddress||lastAddress.toLowerCase()!==account.address.toLowerCase()){
+      const restored=authToken?await restoreSession(account.address):false;
+      if(!restored)await authenticate(account.address);
+    }
+    if(!authToken||lastAddress.toLowerCase()!==account.address.toLowerCase())throw new Error('The connected wallet does not match the authenticated member session');
+
+    const base=API||window.location.origin;
+    const intentR=await fetch(`${base}/api/deposits/intents`,{
+      method:'POST',headers:{'content-type':'application/json',accept:'application/json',Authorization:`Bearer ${authToken}`},
+      body:JSON.stringify({amount})
+    });
+    const intentData=await intentR.json().catch(()=>({})) as {deposit?:{id:string;token_address:`0x${string}`;receiver_address:`0x${string}`;decimals:number;requiredConfirmations:number};error?:string};
+    if(!intentR.ok||!intentData.deposit)throw new Error(intentData.error||'Unable to prepare your USDT deposit');
+    const intent=intentData.deposit;
+    (window as any).zenitToast?.('Deposit ready',`Confirm ${amount} USDT to the Zenith deposit wallet.`,'info');
+    const hash=await writeContract(adapter.wagmiConfig,{
+      account:account.address,address:intent.token_address,abi:erc20Abi,functionName:'transfer',
+      args:[intent.receiver_address,parseUnits(amount,intent.decimals)],chainId:BSC_CHAIN_ID
+    });
+
+    let submitError:Error|null=null;
+    for(let attempt=0;attempt<3;attempt++){
+      try{
+        const submitted=await fetch(`${base}/api/deposits/intents/${intent.id}/submit`,{
+          method:'POST',headers:{'content-type':'application/json',accept:'application/json',Authorization:`Bearer ${authToken}`},
+          body:JSON.stringify({txHash:hash})
+        });
+        const data=await submitted.json().catch(()=>({})) as {error?:string};
+        if(!submitted.ok)throw new Error(data.error||'Unable to register the deposit transaction');
+        submitError=null;break;
+      }catch(error){
+        submitError=error instanceof Error?error:new Error(String(error));
+        if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
+      }
+    }
+    if(submitError)throw new Error(`Your wallet broadcast deposit transaction ${hash}, but the site could not save its reference. Do not send another payment. Keep this hash and contact Zenith Protocol support: ${submitError.message}`);
+
+    startDepositRecovery();
+    (window as any).zenitToast?.('Deposit submitted','Your transaction reference is saved. Waiting for BNB Smart Chain confirmations.','info');
+    try{
+      await waitForTransactionReceipt(adapter.wagmiConfig,{hash,chainId:BSC_CHAIN_ID,confirmations:intent.requiredConfirmations});
+    }catch(error){console.warn('Wallet-side deposit receipt wait ended before confirmation; server recovery will continue',error);}
+    const confirmR=await fetch(`${base}/api/deposits/intents/${intent.id}/confirm`,{
+      method:'POST',headers:{'content-type':'application/json',accept:'application/json',Authorization:`Bearer ${authToken}`},
+      body:JSON.stringify({txHash:hash})
+    });
+    const confirmed=await confirmR.json().catch(()=>({})) as {status?:string;error?:string};
+    if(!confirmR.ok){
+      if(confirmR.status===400)throw new Error(confirmed.error||'The deposit transaction failed on-chain verification');
+      (window as any).zenitToast?.('Deposit submitted','Your transaction hash is saved. Confirmation is still pending; do not send the deposit again. Zenith will retry verification automatically.','info');
+      return {status:'pending',depositId:intent.id,txHash:hash};
+    }
+    if(confirmed.status!=='confirmed')throw new Error(confirmed.error||'The deposit has not yet passed the on-chain verification checks');
+    await (window as any).zenitLoadBackend?.(authToken);
+    (window as any).zenitToast?.('Deposit verified',`${amount} USDT was added to your activation-only deposit balance.`,'success');
+    return confirmed;
+  } finally {
+    depositInFlight=false;
+  }
+}
+
 async function submitSuspensionReview(reasonCode: string, details: string) {
   await init();
   if (!adapter) throw new Error('Wallet adapter unavailable');
@@ -969,6 +1087,7 @@ async function submitSuspensionReview(reasonCode: string, details: string) {
 
 
 (window as any).zenitBuyPackage = (packageCode: string, referralCode = '') => buyPackage(packageCode, referralCode);
+(window as any).zenitDepositUSDT = (amount: string) => depositUSDT(amount);
 (window as any).zenitSubmitSuspensionReview = (reasonCode: string, details: string) => submitSuspensionReview(reasonCode, details);
 
 (window as any).zenitOpenWallet = (onNeedWalletSelector?: () => void) => openWallet(onNeedWalletSelector);

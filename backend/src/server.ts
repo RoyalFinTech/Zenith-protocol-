@@ -15,6 +15,7 @@ import { startTelegramIntegration } from './services/telegram.js';
 import { renderReferralPreviewHtml } from './utils/referral-preview.js';
 import mutationRoutes from './routes/mutations.js';
 import packageRoutes from './routes/packages.js';
+import depositRoutes from './routes/deposits.js';
 import { env } from './config.js';
 import { healthcheck } from './db.js';
 import { HttpError } from './utils/http.js';
@@ -75,7 +76,7 @@ app.use('/api/auth',authRoutes); app.use('/api/public',publicRoutes); app.use('/
 // Retire the legacy member-JWT admin API. All administration must use the separate
 // admin_users/admin_sessions portal with server-enforced staff permissions.
 app.use('/api/admin',(_req,res)=>res.status(410).json({error:'Legacy admin API retired. Use the separate admin portal.'}));
-app.use('/api/admin-portal',adminPortalRoutes); app.use('/api/packages',packageRoutes); app.use('/api',mutationRoutes);
+app.use('/api/admin-portal',adminPortalRoutes); app.use('/api/packages',packageRoutes); app.use('/api/deposits',depositRoutes); app.use('/api',mutationRoutes);
 const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const frontend=path.resolve(__dirname,'../frontend-dist');
 // Referral URLs must enter through the same application shell as every other
