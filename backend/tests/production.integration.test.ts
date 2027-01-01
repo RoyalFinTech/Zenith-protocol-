@@ -5,6 +5,7 @@ import { completeTelegramLink } from '../src/services/telegram.js';
 import { adminLogin, hashAdminPassword } from '../src/services/admin-auth.js';
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync } from 'node:crypto';
 import { privateKeyToAccount } from 'viem/accounts';
+import { encodeAbiParameters, encodeEventTopics, erc20Abi, type TransactionReceipt } from 'viem';
 
 const integrationEnvironmentReady = Boolean(process.env.DATABASE_URL && process.env.JWT_SECRET);
 const describeProduction = integrationEnvironmentReady ? describe : describe.skip;
@@ -16,14 +17,17 @@ describeProduction('production API against a real PostgreSQL test database', () 
   let server: Server;
   let baseUrl: string;
   let database: typeof import('../src/db.js');
+  let setDepositChainClientForTests: typeof import('../src/routes/deposits.js').setDepositChainClientForTests;
   let token = '';
   let userId = '';
   const testAccount = () => ({ address: testAddress });
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'test';
-    const [{ createApp }, db] = await Promise.all([import('../src/server.js'), import('../src/db.js')]);
+    const [{ createApp }, db, depositRoutes] = await Promise.all([import('../src/server.js'), import('../src/db.js'), import('../src/routes/deposits.js')]);
     database = db;
+    setDepositChainClientForTests = depositRoutes.setDepositChainClientForTests;
+    await database.pool.query(`delete from withdrawal_payout_intents where withdrawal_request_id in (select id from withdrawal_requests where user_id in (select id from app_users where wallet_address=$1))`, [testAccount().address]);
     await database.pool.query('delete from app_users where wallet_address=$1', [testAccount().address]);
     const created = await database.pool.query<{id:string}>(
       `insert into app_users(wallet_address,username,display_name,role,referral_code)
@@ -56,6 +60,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
   afterAll(async () => {
     if (server) await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     if (database) {
+      await database.pool.query(`delete from withdrawal_payout_intents where withdrawal_request_id in (select id from withdrawal_requests where user_id in (select id from app_users where wallet_address=$1))`, [testAccount().address]);
       await database.pool.query('delete from app_users where wallet_address=$1', [testAccount().address]);
       await database.pool.end();
     }
@@ -65,11 +70,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const allowedOrigin = (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',')[0]!.trim();
     const response = await request('/api/me/profile/avatar', {
       method: 'OPTIONS',
-      headers: {
-        Origin: allowedOrigin,
-        'Access-Control-Request-Method': 'PUT',
-        'Access-Control-Request-Headers': 'authorization,content-type'
-      }
+      headers: { Origin: allowedOrigin, 'Access-Control-Request-Method': 'PUT', 'Access-Control-Request-Headers': 'authorization,content-type' }
     });
     expect(response.status).toBe(204);
     expect(response.headers.get('access-control-allow-origin')).toBe(allowedOrigin);
@@ -85,11 +86,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(issuedBody.expiresInSeconds).toBe(90);
     const ticket = new URL(issuedBody.launchUrl).searchParams.get('demo_ticket');
     expect(ticket).toMatch(/^[A-Za-z0-9_-]{40,60}$/);
-    const redeem = () => request('/api/auth/demo-launch/redeem', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ticket })
-    });
+    const redeem = () => request('/api/auth/demo-launch/redeem', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket }) });
     const first = await redeem();
     expect(first.status).toBe(200);
     expect(await first.json()).toMatchObject({member:{walletAddress:testAccount().address,displayName:'CI Integration Member',sponsor:null}});
@@ -106,6 +103,290 @@ describeProduction('production API against a real PostgreSQL test database', () 
   async function request(path: string, init: RequestInit = {}) {
     return fetch(`${baseUrl}${path}`, init);
   }
+
+  it('returns a complete member transaction statement through bounded pagination', async () => {
+    const page=await request('/api/transactions/statement?limit=1&offset=0',{headers:{Authorization:`Bearer ${token}`}});
+    expect(page.status).toBe(200);
+    const payload=await page.json() as {transactions:Array<{reference:string;amount:string;status:string}>;hasMore:boolean;nextOffset:number};
+    expect(payload.transactions).toHaveLength(1);
+    expect(payload.transactions[0]).toMatchObject({reference:`ci:opening-balance:${userId}`,status:'completed'});
+    expect(Number(payload.transactions[0].amount)).toBe(5);
+    const invalid=await request('/api/transactions/statement?limit=1&offset=-1',{headers:{Authorization:`Bearer ${token}`}});
+    expect(invalid.status).toBe(400);
+  });
+
+  it('saves a validated profile avatar independently and returns it from the member profile API', async () => {
+    const avatarDataUrl='data:image/jpeg;base64,/9j/AA==';
+    const saved=await request('/api/me/profile/avatar',{method:'PUT',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({avatarDataUrl})});
+    expect(saved.status).toBe(200);
+    const payload=await saved.json() as {saved:boolean;user:{id:string;avatar_url:string}};
+    expect(payload.saved).toBe(true);
+    expect(payload.user).toMatchObject({id:userId,avatar_url:avatarDataUrl});
+    const persisted=await database.pool.query<{avatar_url:string}>('select avatar_url from app_users where id=$1',[userId]);
+    expect(persisted.rows[0]?.avatar_url).toBe(avatarDataUrl);
+    const invalid=await request('/api/me/profile/avatar',{method:'PUT',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({avatarDataUrl:'data:image/png;base64,iVBORw0KGgo='})});
+    expect(invalid.status).toBe(400);
+  });
+
+  it('keeps historic direct package-payment ledger rows out of reusable deposit balance', async () => {
+    await database.pool.query(
+      `insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
+       values($1,'deposit',25,'USDT','completed',$2,'Historical direct package payment')`,
+      [userId,`ci:historic-package-payment:${userId}`]
+    );
+    const balanceResponse = await request('/api/deposits/balance', { headers: { Authorization: `Bearer ${token}` } });
+    expect(balanceResponse.status).toBe(200);
+    expect(await balanceResponse.json()).toMatchObject({
+      balance: { deposited: '0', spent: '0', refunded: '0', available: '0' }
+    });
+    const historyResponse = await request('/api/deposits/intents', { headers: { Authorization: `Bearer ${token}` } });
+    expect(historyResponse.status).toBe(200);
+    expect(await historyResponse.json()).toMatchObject({ deposits: [] });
+  });
+
+
+  it('requires a submitted transaction hash before deposit confirmation and rejects malformed hashes', async () => {
+    const intentId = randomUUID();
+    await database.pool.query(`
+      insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status
+      ) values($1,$2,'10','USDT',56,$3,$4,$5,'pending')
+    `, [intentId,userId,'0x'+'2'.repeat(40),testAddress,'0x'+'3'.repeat(40)]);
+    try {
+      const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+      const malformed = await request(`/api/deposits/intents/${intentId}/confirm`, {
+        method: 'POST', headers, body: JSON.stringify({ txHash: 'not-a-transaction-hash' })
+      });
+      expect(malformed.status).toBe(400);
+
+      const unsubmitted = await request(`/api/deposits/intents/${intentId}/confirm`, {
+        method: 'POST', headers, body: JSON.stringify({ txHash: `0x${'a'.repeat(64)}` })
+      });
+      expect(unsubmitted.status).toBe(409);
+      expect(await unsubmitted.json()).toMatchObject({
+        error: 'Submit the matching transaction hash before confirmation'
+      });
+      const state = await database.pool.query<{status:string;tx_hash:string|null}>(
+        `select status,tx_hash from deposit_intents where id=$1`, [intentId]
+      );
+      expect(state.rows[0]).toMatchObject({ status: 'pending', tx_hash: null });
+      const credits = await database.pool.query<{count:string}>(
+        `select count(*)::text as count from deposit_ledger_entries where deposit_intent_id=$1 and entry_type='verified_deposit'`,
+        [intentId]
+      );
+      expect(credits.rows[0]?.count).toBe('0');
+    } finally {
+      await database.pool.query('delete from deposit_intents where id=$1', [intentId]);
+    }
+  });
+
+  it('verifies a successful BSC USDT receipt and credits the deposit ledger exactly once', async () => {
+    const intentId=randomUUID();
+    const txHash=`0x${randomBytes(32).toString('hex')}` as `0x${string}`;
+    const sender=testAddress;
+    const tokenContractAddress=(process.env.USDT_CONTRACT_ADDRESS??'0x55d398326f99059ff775485246999027b3197955') as `0x${string}`;
+    const amountRaw=10_000_000_000_000_000_000n;
+    const blockHash=`0x${'b'.repeat(64)}` as `0x${string}`;
+    const topics=encodeEventTopics({abi:erc20Abi,eventName:'Transfer',args:{from:sender,to:testAddress}});
+    const receipt={
+      status:'success',transactionHash:txHash,transactionIndex:0,blockHash,blockNumber:100n,
+      from:sender,to:tokenContractAddress,cumulativeGasUsed:21000n,gasUsed:21000n,contractAddress:null,
+      effectiveGasPrice:1n,logsBloom:`0x${'0'.repeat(512)}`,type:'legacy',
+      logs:[{
+        address:tokenContractAddress,topics,data:encodeAbiParameters([{type:'uint256'}],[amountRaw]),
+        blockNumber:100n,transactionHash:txHash,transactionIndex:0,blockHash,logIndex:4,removed:false
+      }]
+    } as unknown as TransactionReceipt;
+    const requiredConfirmations=Number(process.env.PAYMENT_CONFIRMATIONS??2);
+    const fakeClient={
+      getTransactionReceipt:async()=>receipt,
+      getTransaction:async()=>({to:tokenContractAddress,from:sender,value:0n,chainId:56}),
+      getBlockNumber:async()=>100n+BigInt(requiredConfirmations-1),
+      readContract:async({functionName}:{functionName:string})=>functionName==='decimals'?18:'USDT'
+    };
+    await database.pool.query(`
+      insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,tx_hash
+      ) values($1,$2,'10','USDT',56,$3,$4,$5,'pending',$6)
+    `,[intentId,userId,tokenContractAddress,sender,testAddress,txHash]);
+    try {
+      setDepositChainClientForTests(fakeClient as never);
+      const headers={authorization:`Bearer ${token}`,'content-type':'application/json'};
+      const response=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash})
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({status:'confirmed',depositId:intentId,amount:'10.00000000',asset:'USDT',confirmations:requiredConfirmations});
+      const persisted=await database.pool.query<{status:string;confirmations:number;tx_hash:string|null}>(`
+        select status,confirmations,tx_hash from deposit_intents where id=$1
+      `,[intentId]);
+      expect(persisted.rows[0]).toMatchObject({status:'confirmed',confirmations:requiredConfirmations,tx_hash:txHash});
+      const credits=await database.pool.query<{count:string;amount:string}>(`
+        select count(*)::text as count,coalesce(sum(amount),0)::text as amount
+        from deposit_ledger_entries where deposit_intent_id=$1 and entry_type='verified_deposit'
+      `,[intentId]);
+      expect(credits.rows[0]).toEqual({count:'1',amount:'10.00000000'});
+      const repeated=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash})
+      });
+      expect(repeated.status).toBe(200);
+      const afterRepeat=await database.pool.query<{count:string}>(`
+        select count(*)::text as count from deposit_ledger_entries
+        where deposit_intent_id=$1 and entry_type='verified_deposit'
+      `,[intentId]);
+      expect(afterRepeat.rows[0]?.count).toBe('1');
+    } finally {
+      setDepositChainClientForTests();
+      await database.pool.query('alter table deposit_ledger_entries disable trigger deposit_ledger_entries_immutable');
+      try {
+        await database.pool.query('delete from deposit_ledger_entries where deposit_intent_id=$1',[intentId]);
+      } finally {
+        await database.pool.query('alter table deposit_ledger_entries enable trigger deposit_ledger_entries_immutable');
+      }
+      await database.pool.query('delete from ledger_transactions where reference=$1',[`deposit:${intentId}:verified`]);
+      await database.pool.query(`delete from audit_logs where entity_type='deposit_intent' and entity_id=$1`,[intentId]);
+      await database.pool.query('delete from deposit_intents where id=$1',[intentId]);
+    }
+  });
+
+  it('makes repeated confirmation of an already credited deposit idempotent', async () => {
+    const intentId=randomUUID();
+    const txHash=`0x${randomBytes(32).toString('hex')}`;
+    await database.pool.query(`
+      insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,
+        status,tx_hash,transfer_log_index,block_number,confirmations,verified_at
+      ) values($1,$2,'10','USDT',56,$3,$4,$5,'confirmed',$6,2,123456,2,now())
+    `,[intentId,userId,'0x'+'2'.repeat(40),testAddress,'0x'+'3'.repeat(40),txHash]);
+    await database.pool.query(`
+      insert into deposit_ledger_entries(
+        user_id,deposit_intent_id,entry_type,direction,amount,asset,reference,metadata
+      ) values($1,$2,'verified_deposit','credit',10,'USDT',$3,'{}'::jsonb)
+    `,[userId,intentId,`deposit:${intentId}:credit`]);
+    try {
+      const headers={authorization:`Bearer ${token}`,'content-type':'application/json'};
+      const repeated=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash})
+      });
+      expect(repeated.status).toBe(200);
+      expect(await repeated.json()).toMatchObject({status:'confirmed',depositId:intentId});
+      const conflicting=await request(`/api/deposits/intents/${intentId}/confirm`,{
+        method:'POST',headers,body:JSON.stringify({txHash:`0x${'f'.repeat(64)}`})
+      });
+      expect(conflicting.status).toBe(409);
+      const credits=await database.pool.query<{count:string}>(`
+        select count(*)::text as count from deposit_ledger_entries
+        where deposit_intent_id=$1 and entry_type='verified_deposit' and direction='credit'
+      `,[intentId]);
+      expect(credits.rows[0]?.count).toBe('1');
+    } finally {
+      // Ledger rows are append-only in production. Disable the immutable trigger
+      // only for this disposable CI fixture cleanup, then restore it immediately.
+      await database.pool.query('alter table deposit_ledger_entries disable trigger deposit_ledger_entries_immutable');
+      try {
+        await database.pool.query('delete from deposit_ledger_entries where deposit_intent_id=$1',[intentId]);
+      } finally {
+        await database.pool.query('alter table deposit_ledger_entries enable trigger deposit_ledger_entries_immutable');
+      }
+      await database.pool.query('delete from deposit_intents where id=$1',[intentId]);
+    }
+  });
+
+  it('activates a package atomically from verified deposits and prevents a second spend', async () => {
+    const program=(await database.pool.query<{id:string}>(
+      `select id from programs where code='2x4' limit 1`
+    )).rows[0];
+    const packages=(await database.pool.query<{id:string;program_id:string;tier:string;price:string}>(
+      `select id,program_id,tier,price from program_packages where program_id=$1 and tier in ('starter','growth','elite') and active=true order by case tier when 'starter' then 1 when 'growth' then 2 else 3 end`,
+      [program!.id]
+    )).rows;
+    const starter=packages.find(x=>x.tier==='starter'),growth=packages.find(x=>x.tier==='growth'),elite=packages.find(x=>x.tier==='elite');
+    expect(starter?.id).toBeTruthy();expect(growth?.id).toBeTruthy();expect(elite?.id).toBeTruthy();
+    const oldMembership=(await database.pool.query<{package_id:string|null;package_tier:string|null;status:string}>(
+      `select package_id,package_tier,status from matrix_memberships where user_id=$1 and program_id=$2 limit 1`,[userId,program!.id]
+    )).rows[0];
+    expect(oldMembership).toBeTruthy();
+    const intentId=randomUUID(),purchaseIds:string[]=[];
+    const txHash=`0x${randomBytes(32).toString('hex')}`;
+    const authorization={authorization:`Bearer ${token}`,'content-type':'application/json'};
+    try{
+      await database.pool.query(`update matrix_memberships set package_id=$3,package_tier='starter',status='active'
+        where user_id=$1 and program_id=$2`,[userId,program!.id,starter!.id]);
+      await database.pool.query(`insert into deposit_intents(
+        id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,
+        tx_hash,transfer_log_index,block_number,confirmations,verified_at
+      ) values($1,$2,$3,'USDT',56,$4,$5,$6,'confirmed',$7,0,123456,2,now())`,
+      [intentId,userId,growth!.price,'0x'+'2'.repeat(40),testAddress,'0x'+'3'.repeat(40),txHash]);
+      await database.pool.query(`insert into deposit_ledger_entries(user_id,deposit_intent_id,entry_type,direction,amount,asset,reference,metadata)
+        values($1,$2,'verified_deposit','credit',$3,'USDT',$4,$5::jsonb)`,
+        [userId,intentId,growth!.price,`ci:deposit-credit:${intentId}`,JSON.stringify({txHash})]);
+
+      const createPending=async(packageId:string)=>{
+        const result=await database.pool.query<{id:string}>(`insert into package_purchases(
+          user_id,package_id,amount,asset,status,package_tier,direct_percent,matrix_percent,admin_percent,
+          matrix_distribution_rules,funding_source
+        )
+        select $1,pp.id,pp.price,pp.asset,'pending',pp.tier,e.direct_percent,e.matrix_percent,e.admin_percent,
+          coalesce((select jsonb_agg(jsonb_build_object('level',r.level,'percentOfMatrixPool',r.percent_of_matrix_pool) order by r.level)
+            from matrix_distribution_rules r where r.package_id=pp.id),'[]'::jsonb),'deposit_balance'
+        from program_packages pp join package_economics e on e.package_id=pp.id where pp.id=$2 returning id`,
+        [userId,packageId]);
+        purchaseIds.push(result.rows[0]!.id);return result.rows[0]!.id;
+      };
+      const growthPurchase=await createPending(growth!.id);
+      const activated=await request(`/api/packages/purchases/${growthPurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
+      expect(activated.status).toBe(200);
+      expect(await activated.json()).toMatchObject({status:'confirmed',fundingSource:'deposit_balance'});
+      const settled=(await database.pool.query<{status:string;funding_source:string;deposit_balance_debit_entry_id:string|null}>(
+        `select status,funding_source,deposit_balance_debit_entry_id from package_purchases where id=$1`,[growthPurchase]
+      )).rows[0];
+      expect(settled).toMatchObject({status:'confirmed',funding_source:'deposit_balance'});
+      expect(settled?.deposit_balance_debit_entry_id).toBeTruthy();
+
+      const retry=await request(`/api/packages/purchases/${growthPurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
+      expect(retry.status).toBe(200);
+      const counts=await database.pool.query<{debits:string;available:string}>(
+        `select count(*) filter(where entry_type='package_activation')::text as debits,
+          coalesce(sum(case when direction='credit' then amount else -amount end),0)::text as available
+         from deposit_ledger_entries where user_id=$1`,[userId]
+      );
+      expect(counts.rows[0]?.debits).toBe('1');
+      expect(Number(counts.rows[0]?.available)).toBe(0);
+
+      const historyResponse=await request('/api/deposits/ledger',{headers:authorization});
+      expect(historyResponse.status).toBe(200);
+      const history=(await historyResponse.json()).entries as Array<{type:string;amount:string;tx_hash:string|null}>;
+      expect(history.some(row=>row.type==='verified_deposit'&&row.tx_hash===txHash)).toBe(true);
+      expect(history.some(row=>row.type==='package_activation'&&Number(row.amount)<0)).toBe(true);
+      const dashboardResponse=await request('/api/dashboard/summary',{headers:authorization});
+      expect(dashboardResponse.status).toBe(200);
+      const dashboard=await dashboardResponse.json();
+      expect(Number(dashboard.depositBalance.available)).toBe(0);
+      expect(Number(dashboard.depositBalance.deposited)).toBe(Number(growth!.price));
+      expect(Number(dashboard.depositBalance.activation_spent)).toBe(Number(growth!.price));
+
+      const elitePurchase=await createPending(elite!.id);
+      const insufficient=await request(`/api/packages/purchases/${elitePurchase}/activate-from-deposit`,{method:'POST',headers:authorization,body:'{}'});
+      expect(insufficient.status).toBe(409);
+      const eliteState=await database.pool.query<{status:string;debit_count:string}>(
+        `select pp.status,(select count(*)::text from deposit_ledger_entries d where d.package_purchase_id=pp.id and d.entry_type='package_activation') debit_count
+         from package_purchases pp where pp.id=$1`,[elitePurchase]
+      );
+      expect(eliteState.rows[0]).toMatchObject({status:'pending',debit_count:'0'});
+    }finally{
+      await database.pool.query(`update matrix_memberships set package_id=$3,package_tier=$4,status=$5
+        where user_id=$1 and program_id=$2`,[userId,program!.id,oldMembership?.package_id??null,oldMembership?.package_tier??null,oldMembership?.status??'active']);
+      if(purchaseIds.length){
+        await database.pool.query(`update package_purchases set deposit_balance_debit_entry_id=null where id=any($1::uuid[])`,[purchaseIds]);
+        await database.pool.query(`delete from platform_revenue_ledger where package_purchase_id=any($1::uuid[])`,[purchaseIds]);
+      }
+      await database.pool.query('alter table deposit_ledger_entries disable trigger deposit_ledger_entries_immutable');
+      await database.pool.query(`delete from deposit_ledger_entries where user_id=$1 and (deposit_intent_id=$2 or package_purchase_id=any($3::uuid[]))`,[userId,intentId,purchaseIds]);
+      await database.pool.query('alter table deposit_ledger_entries enable trigger deposit_ledger_entries_immutable');
+      await database.pool.query(`delete from deposit_intents where id=$1`,[intentId]);
+      if(purchaseIds.length)await database.pool.query(`delete from package_purchases where id=any($1::uuid[])`,[purchaseIds]);
+    }
+  });
 
   it('redirects referral links into the splash-first application route while preserving the code', async () => {
     const response = await request('/r/a1b2c3d4e5f6', { redirect: 'manual' });
@@ -135,30 +416,6 @@ describeProduction('production API against a real PostgreSQL test database', () 
       body: JSON.stringify({ address, nonce: nonceData.nonce, signature, walletHandoffToken, referralCode })
     });
   }
-
-  it('returns a complete member transaction statement through bounded pagination', async () => {
-    const page=await request('/api/transactions/statement?limit=1&offset=0',{headers:{Authorization:`Bearer ${token}`}});
-    expect(page.status).toBe(200);
-    const payload=await page.json() as {transactions:Array<{reference:string;amount:string;status:string}>;hasMore:boolean;nextOffset:number};
-    expect(payload.transactions).toHaveLength(1);
-    expect(payload.transactions[0]).toMatchObject({reference:`ci:opening-balance:${userId}`,status:'completed'});
-    expect(Number(payload.transactions[0].amount)).toBe(5);
-    const invalid=await request('/api/transactions/statement?limit=1&offset=-1',{headers:{Authorization:`Bearer ${token}`}});
-    expect(invalid.status).toBe(400);
-  });
-
-  it('saves a validated profile avatar independently and returns it from the member profile API', async () => {
-    const avatarDataUrl='data:image/jpeg;base64,/9j/AA==';
-    const saved=await request('/api/me/profile/avatar',{method:'PUT',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({avatarDataUrl})});
-    expect(saved.status).toBe(200);
-    const payload=await saved.json() as {saved:boolean;user:{id:string;avatar_url:string}};
-    expect(payload.saved).toBe(true);
-    expect(payload.user).toMatchObject({id:userId,avatar_url:avatarDataUrl});
-    const persisted=await database.pool.query<{avatar_url:string}>('select avatar_url from app_users where id=$1',[userId]);
-    expect(persisted.rows[0]?.avatar_url).toBe(avatarDataUrl);
-    const invalid=await request('/api/me/profile/avatar',{method:'PUT',headers:{'content-type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({avatarDataUrl:'data:image/png;base64,iVBORw0KGgo='})});
-    expect(invalid.status).toBe(400);
-  });
 
   it('allows only an authenticated Super Admin to suspend and reactivate a member with audit and session revocation', async () => {
     const adminId = randomUUID();
@@ -548,7 +805,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const noPinWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress})
+        body:JSON.stringify({amount:'1.5',address:testAddress})
       });
       expect(noPinWithdrawal.status).toBe(428);
       expect(await noPinWithdrawal.json()).toMatchObject({code:'PIN_SETUP_REQUIRED'});
@@ -561,13 +818,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
       const rejectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'0000'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'0000'})
       });
       expect(rejectedWithdrawal.status).toBe(401);
       const protectedWithdrawal = await request('/api/transactions/withdrawals', {
         method:'POST',
         headers:{authorization:`Bearer ${data.token}`,'content-type':'application/json'},
-        body:JSON.stringify({amount:'0.5',address:testAddress,pin:'4826'})
+        body:JSON.stringify({amount:'1.5',address:testAddress,pin:'4826'})
       });
       expect(protectedWithdrawal.status).toBe(201);
       const after = await database.pool.query<{count:number}>('select count(*)::int as count from user_sessions where user_id=$1', [userId]);
@@ -792,12 +1049,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
     const adminId = admin.rows[0]!.id;
     try {
       const withdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,1.25,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,1.25,1,0.25,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       const reservedWithdrawal = await database.pool.query<{id:string}>(`
-        insert into withdrawal_requests(user_id,amount,asset,destination_address,status)
-        values($1,0.75,'USDT',$2,'pending') returning id
+        insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+        values($1,0.75,0,0.75,'USDT',$2,'pending') returning id
       `, [userId,testAddress]);
       await database.pool.query(`
         insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
@@ -836,6 +1093,45 @@ describeProduction('production API against a real PostgreSQL test database', () 
       });
       expect(processing.status).toBe(200);
 
+      // A prepared or submitted payout may already have been broadcast. Admin
+      // rejection/failure must not release its reservation until on-chain
+      // reconciliation has resolved the payout intent.
+      for (const scenario of [
+        { status:'prepared', withdrawalStatus:'pending', nextStatus:'rejected', nonce:'9191' },
+        { status:'submitted', withdrawalStatus:'processing', nextStatus:'failed', nonce:'9192' }
+      ] as const) {
+        const guardedWithdrawal=(await database.pool.query<{id:string}>(`
+          insert into withdrawal_requests(user_id,amount,service_fee,payout_amount,asset,destination_address,status)
+          values($1,1.25,1,0.25,'USDT',$2,$3) returning id
+        `,[userId,testAddress,scenario.withdrawalStatus])).rows[0]!;
+        await database.pool.query(`
+          insert into ledger_transactions(user_id,type,amount,asset,status,reference,description)
+          values($1,'withdrawal',1.25,'USDT','pending',$2,'CI guarded payout reservation')
+        `,[userId,`withdrawal:${guardedWithdrawal.id}`]);
+        const payoutIntent=(await database.pool.query<{id:string}>(`
+          insert into withdrawal_payout_intents(
+            withdrawal_request_id,admin_user_id,sender_address,recipient_address,chain_id,nonce,
+            token_address,token_decimals,amount,amount_raw,calldata,gas_estimate,gas_price_wei,status
+          ) values($1,$2,$3,$3,56,$4,$3,18,0.25,250000000000000000,
+            '0xa9059cbb',21000,1000000000,$5) returning id
+        `,[guardedWithdrawal.id,adminId,testAddress,scenario.nonce,scenario.status])).rows[0]!;
+
+        const blockedTransition=await request(`/api/admin-portal/withdrawals/${guardedWithdrawal.id}/status`,{
+          method:'PATCH',headers:{authorization:`Bearer ${adminToken}`,'content-type':'application/json'},
+          body:JSON.stringify({status:scenario.nextStatus,reason:'CI payout intent safety guard'})
+        });
+        expect(blockedTransition.status).toBe(409);
+        expect((await blockedTransition.json()).error).toMatch(/payout intent is prepared or submitted/i);
+        const guardedState=(await database.pool.query<{withdrawal_status:string;intent_status:string;ledger_status:string}>(`
+          select w.status as withdrawal_status,pi.status as intent_status,lt.status as ledger_status
+          from withdrawal_requests w
+          join withdrawal_payout_intents pi on pi.withdrawal_request_id=w.id
+          join ledger_transactions lt on lt.reference='withdrawal:'||w.id::text and lt.type='withdrawal'
+          where w.id=$1 and pi.id=$2
+        `,[guardedWithdrawal.id,payoutIntent.id])).rows[0];
+        expect(guardedState).toEqual({withdrawal_status:scenario.withdrawalStatus,intent_status:scenario.status,ledger_status:'pending'});
+      }
+
       const rejected=await request(`/api/admin-portal/withdrawals/${withdrawal.rows[0]!.id}/status`,{
         method:'PATCH',headers:{authorization:`Bearer ${adminToken}`,'content-type':'application/json'},
         body:JSON.stringify({status:'rejected',reason:'CI test rejection'})
@@ -846,6 +1142,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     } finally {
       await database.pool.query(`delete from ledger_transactions where user_id=$1 and reference like 'withdrawal:%'`,[userId]);
       await database.pool.query('delete from notifications where user_id=$1',[userId]);
+      await database.pool.query('delete from withdrawal_payout_intents where withdrawal_request_id in (select id from withdrawal_requests where user_id=$1)',[userId]);
       await database.pool.query('delete from withdrawal_requests where user_id=$1',[userId]);
       await database.pool.query('delete from admin_users where id=$1',[adminId]);
     }
@@ -1107,7 +1404,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(summaryAfterWithdrawal.status).toBe(200);
     expect((await summaryAfterWithdrawal.json()).earnings.pending).toBe('0');
     await database.pool.query(`update matrix_memberships set status='completed' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
-    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '0.5', address: testAccount().address, pin: '4826' }) });
+    const inactiveWithdrawal = await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) });
     expect(inactiveWithdrawal.status).toBe(409);
     await database.pool.query(`update matrix_memberships set status='active' where user_id=$1 and program_id=(select id from programs where code='2x4')`, [userId]);
     const overdraw = await request('/api/transactions/withdrawals', {
@@ -1192,6 +1489,137 @@ describeProduction('production API against a real PostgreSQL test database', () 
        where schemaname='public' and tablename='chain_settlement_evidence'`
     );
     expect(policies.rows[0]?.count).toBe(0);
+  });
+
+
+  it('creates activation-only deposit intents and an append-only balance ledger', async () => {
+    const intentColumns = await database.pool.query<{column_name:string}>(
+      `select column_name from information_schema.columns
+       where table_schema='public' and table_name='deposit_intents'`
+    );
+    const intentNames = new Set(intentColumns.rows.map(row => row.column_name));
+    for (const required of [
+      'user_id','amount','asset','chain_id','token_address','sender_wallet_address',
+      'receiver_address','status','tx_hash','transfer_log_index','block_number',
+      'confirmations','verified_at','expires_at'
+    ]) expect(intentNames.has(required)).toBe(true);
+
+    const ledgerColumns = await database.pool.query<{column_name:string}>(
+      `select column_name from information_schema.columns
+       where table_schema='public' and table_name='deposit_ledger_entries'`
+    );
+    const ledgerNames = new Set(ledgerColumns.rows.map(row => row.column_name));
+    for (const required of [
+      'user_id','deposit_intent_id','package_purchase_id','entry_type',
+      'direction','amount','asset','reference','metadata'
+    ]) expect(ledgerNames.has(required)).toBe(true);
+
+    const security = await database.pool.query<{
+      table_name:string; rls:boolean; anon_select:boolean; authenticated_select:boolean;
+      anon_insert:boolean; authenticated_insert:boolean;
+    }>(
+      `select c.relname as table_name,c.relrowsecurity as rls,
+              has_table_privilege('anon',format('public.%I',c.relname),'SELECT') as anon_select,
+              has_table_privilege('authenticated',format('public.%I',c.relname),'SELECT') as authenticated_select,
+              has_table_privilege('anon',format('public.%I',c.relname),'INSERT') as anon_insert,
+              has_table_privilege('authenticated',format('public.%I',c.relname),'INSERT') as authenticated_insert
+       from pg_class c
+       where c.oid in ('public.deposit_intents'::regclass,'public.deposit_ledger_entries'::regclass,'public.chain_transaction_claims'::regclass)
+       order by c.relname`
+    );
+    expect(security.rows).toHaveLength(3);
+    for (const row of security.rows) {
+      expect(row.rls).toBe(true);
+      expect(row.anon_select).toBe(false);
+      expect(row.authenticated_select).toBe(false);
+      expect(row.anon_insert).toBe(false);
+      expect(row.authenticated_insert).toBe(false);
+    }
+
+    const indexes = await database.pool.query<{indexname:string}>(
+      `select indexname from pg_indexes
+       where schemaname='public' and tablename in ('deposit_intents','deposit_ledger_entries','chain_transaction_claims')`
+    );
+    const indexNames = new Set(indexes.rows.map(row => row.indexname));
+    for (const required of [
+      'uq_deposit_intents_chain_transfer','uq_deposit_intents_chain_tx_hash',
+      'uq_deposit_ledger_verified_deposit','uq_deposit_ledger_activation_debit',
+      'uq_deposit_ledger_activation_refund','uq_chain_transaction_claims_chain_hash',
+      'uq_chain_transaction_claims_owner'
+    ]) expect(indexNames.has(required)).toBe(true);
+
+    const claimClient=await database.pool.connect();
+    try{
+      await claimClient.query('begin');
+      const hash=`0x${'a'.repeat(64)}`;
+      await claimClient.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+        values(56,$1,'deposit_intent',$2,$3)`,[hash,randomUUID(),userId]);
+      await expect(claimClient.query(`insert into chain_transaction_claims(chain_id,tx_hash,claim_type,claim_id,user_id)
+        values(56,$1,'package_purchase',$2,$3)`,[hash,randomUUID(),userId])).rejects.toThrow();
+      await claimClient.query('rollback');
+    }finally{claimClient.release();}
+
+    const purchaseColumns = await database.pool.query<{column_name:string;column_default:string|null}>(
+      `select column_name,column_default from information_schema.columns
+       where table_schema='public' and table_name='package_purchases'
+         and column_name in ('funding_source','deposit_balance_debit_entry_id')`
+    );
+    expect(purchaseColumns.rows).toHaveLength(2);
+    expect(purchaseColumns.rows.find(row => row.column_name === 'funding_source')?.column_default).toContain('wallet_direct');
+
+    const trigger = await database.pool.query<{trigger_name:string;event_manipulation:string}>(
+      `select trigger_name,event_manipulation from information_schema.triggers
+       where event_object_schema='public' and event_object_table='deposit_ledger_entries'
+         and trigger_name='deposit_ledger_entries_immutable'`
+    );
+    expect(trigger.rows).toHaveLength(2);
+    expect(new Set(trigger.rows.map(row => row.event_manipulation))).toEqual(new Set(['UPDATE','DELETE']));
+  });
+
+
+  it('creates the separate withdrawal service-fee and network-gas ledger with backend-only access', async () => {
+    const columns = await database.pool.query<{column_name:string}>(`
+      select column_name from information_schema.columns
+      where table_schema='public' and table_name='platform_withdrawal_ledger'
+    `);
+    const names = new Set(columns.rows.map(row=>row.column_name));
+    for (const required of ['withdrawal_request_id','kind','amount','asset','tx_hash','metadata','created_at']) {
+      expect(names.has(required)).toBe(true);
+    }
+    const security = await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+      `select c.relrowsecurity as rls,
+              has_table_privilege('anon','public.platform_withdrawal_ledger','SELECT') as anon_select,
+              has_table_privilege('authenticated','public.platform_withdrawal_ledger','SELECT') as authenticated_select
+       from pg_class c where c.oid='public.platform_withdrawal_ledger'::regclass`
+    );
+    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+    const unique = await database.pool.query<{conname:string}>(
+      `select conname from pg_constraint where conrelid='public.platform_withdrawal_ledger'::regclass and contype='u'`
+    );
+    expect(unique.rows.some(row=>row.conname==='platform_withdrawal_ledger_withdrawal_request_id_kind_key')).toBe(true);
+  });
+
+  it('creates backend-only wallet-confirmed payout intents with duplicate protection', async () => {
+    const columns=await database.pool.query<{column_name:string}>(`
+      select column_name from information_schema.columns
+      where table_schema='public' and table_name='withdrawal_payout_intents'
+    `);
+    const names=new Set(columns.rows.map(row=>row.column_name));
+    for(const required of ['withdrawal_request_id','admin_user_id','submitted_by_admin_id','sender_address','recipient_address','chain_id','nonce','token_address','token_decimals','amount','amount_raw','calldata','gas_estimate','gas_price_wei','status','tx_hash','gas_used','effective_gas_price_wei','actual_gas_cost_wei'])expect(names.has(required)).toBe(true);
+    const security=await database.pool.query<{rls:boolean;anon_select:boolean;authenticated_select:boolean}>(
+      `select c.relrowsecurity as rls,
+        has_table_privilege('anon','public.withdrawal_payout_intents','SELECT') as anon_select,
+        has_table_privilege('authenticated','public.withdrawal_payout_intents','SELECT') as authenticated_select
+       from pg_class c where c.oid='public.withdrawal_payout_intents'::regclass`
+    );
+    expect(security.rows[0]).toEqual({rls:true,anon_select:false,authenticated_select:false});
+    const indexes=await database.pool.query<{indexname:string}>(`
+      select indexname from pg_indexes where schemaname='public' and tablename='withdrawal_payout_intents'
+    `);
+    const indexNames=new Set(indexes.rows.map(row=>row.indexname));
+    expect(indexNames.has('uq_withdrawal_payout_intents_active_withdrawal')).toBe(true);
+    expect(indexNames.has('uq_withdrawal_payout_intents_active_sender_nonce')).toBe(true);
+    expect(indexNames.has('uq_withdrawal_payout_intents_tx_hash')).toBe(true);
   });
 
 });
