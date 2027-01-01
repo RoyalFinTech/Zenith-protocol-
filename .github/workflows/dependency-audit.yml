@@ -3,19 +3,8 @@ name: Dependency security audit
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - "backend/package.json"
-      - "backend/package-lock.json"
-      - "frontend/package.json"
-      - "frontend/package-lock.json"
-      - ".github/workflows/dependency-audit.yml"
   push:
-    paths:
-      - "backend/package.json"
-      - "backend/package-lock.json"
-      - "frontend/package.json"
-      - "frontend/package-lock.json"
-      - ".github/workflows/dependency-audit.yml"
+    branches: [main]
 
 permissions:
   contents: read
@@ -38,7 +27,7 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.workspace }}/package-lock.json
       - name: Install exact locked dependencies
-        run: npm install --ignore-scripts --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Collect full dependency audit (including development dependencies)
         id: full
         shell: bash
@@ -74,8 +63,9 @@ jobs:
               }
               out.push("");
             }
+            out.push("> Report-only gate: findings are recorded for review; this job does not silently modify dependencies or fail solely because advisories exist.");
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,out.join("\n")+"\n");
-          ' 
+          '
       - name: Collect production-only dependency audit
         shell: bash
         run: |
