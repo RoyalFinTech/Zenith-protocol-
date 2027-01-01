@@ -188,7 +188,7 @@ assert.match(html, /const ownPosition=getMatrix\(\)\.find\(node=>node\.participa
 assert.match(html, /Your membership, your matrix, all in one clear view\./);
 assert.match(html, /All balances and activity shown here belong to the demo environment\./);
 
-assert.match(html, /function usdt\(value\)\{return Number\.isFinite\(Number\(value\)\)\?Number\(value\)\.toFixed\(2\):"0\.00"\}/);
+assert.match(html, /function usdt\(value\)\{return Number\.isFinite\(Number\(value\)\)\?Number\(value\)\.toFixed\(2\):"0\.00";\}/);
 assert.match(html, /usdt\(appState\.earnings\.direct\)/);
 assert.match(html, /usdt\(appState\.earnings\.level\)/);
 assert.match(html, /usdt\(appState\.earnings\.total\)/);
