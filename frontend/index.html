@@ -2259,7 +2259,7 @@ if(action==="profile-pin-save"){const token=localStorage.getItem("zenitToken"),p
             const avatarUrl=canvas.toDataURL("image/jpeg",.78);
             if(!avatarUrl.startsWith("data:image/jpeg;base64,")||avatarUrl.length>1024*1024) throw new Error("The prepared photo is too large. Choose a smaller image.");
             const u=appState.currentUser;
-            backendFetch("/api/me/profile",{method:"PATCH",headers:{"content-type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({username:u.username,email:u.email||"",displayName:u.name||"Zenit Member",avatarUrl})})
+            backendFetch("/api/me/profile/avatar",{method:"PUT",headers:{"content-type":"application/json",accept:"application/json",Authorization:"Bearer "+token},body:JSON.stringify({avatarDataUrl:avatarUrl})})
               .then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"The server could not save your photo.");if(!data.user?.avatar_url)throw new Error("The server did not confirm the saved photo.");appState.currentUser={...appState.currentUser,name:data.user.display_name||u.name,username:data.user.username||u.username,email:data.user.email||u.email||"",avatarData:data.user.avatar_url};saveProfileState();render();toast("Profile photo updated","Your photo has been saved to your account.","success");})
               .catch(error=>report("Photo upload failed",error?.message||"Unable to save your profile photo.","error"))
               .finally(()=>{setBusy(false);input.value="";});
