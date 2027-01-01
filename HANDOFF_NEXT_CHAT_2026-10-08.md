@@ -722,3 +722,16 @@ Next: verify demo deployment Live and startup; perform authenticated demo deposi
 - Demo project `ctrnkxqobheuuuxuzsxl` was not changed; its 2x4 and 2x6 programmes both remain active with 3 active packages each.
 - Render production API deploy `dep-dcrqf9gjo6nc73bj4st0` and admin static deploy `dep-dcrqf9gjo6nc73bj4spg` are Live on the merged main commit. API startup logs showed normal service startup and no error-level logs after deployment.
 - Payout sender-wallet / payment-receiver-wallet identity requirement remains unchanged and must continue to be enforced.
+
+
+## My Matrix — complete 2x4 package economics under the diagram — 2027-01-01
+
+- PR #237 introduced complete Starter, Growth and Elite package cards under the My Matrix diagram. PR #238 added precision-aware payout formatting and moved the breakdown section to full width below the diagram. Both are merged to production main; final main commit: `3f931cfb5f3152f6502bb6f66a0dfda6bbbca64d`.
+- Both production PR CI runs passed, including frontend build/login/trust/Telegram UI tests, backend lint/build, migration validation, unit tests and integration tests (runs #4208 and #4220); the merge push CI run #4227 also passed.
+- Each card reads its own package price, direct/matrix/admin percentages and per-level distribution from the authenticated `/api/packages/catalog` response. It does not hardcode settlement rules or alter prices, package upgrade eligibility, sponsor attribution, matrix placement, or financial accounting.
+- Verified package economics in both production and demo: Starter 10 USDT (direct 2.00, matrix 7.00, admin 1.00); Growth 25 USDT (direct 5.00, matrix 17.50, admin 2.50); Elite 50 USDT (direct 10.00, matrix 35.00, admin 5.00). All use 20% / 70% / 10% split.
+- Level distribution for each package: Level 1, 2 positions (#1–#2), 30%; Level 2, 4 positions (#3–#6), 25%; Level 3, 8 positions (#7–#14), 25%; Level 4, 16 positions (#15–#30), 20%.
+- Exact level amounts: Starter 2.10 / 1.75 / 1.75 / 1.40 USDT; Growth 5.25 / 4.375 / 4.375 / 3.50 USDT; Elite 10.50 / 8.75 / 8.75 / 7.00 USDT. Growth uses three decimal places where required so displayed shares sum exactly to the 17.50 USDT matrix pool.
+- Production Render API deployment `dep-dcrrqpmi0phs73cclddg` is Live on main commit `3f931cfb5f3152f6502bb6f66a0dfda6bbbca64d`.
+- Demo Render API deployment `dep-dcrrpucaqiuc73agpg10` is Live on `demo/sandbox-environment` commit `e8fa61fe80b50f4567af54cb4249214112e45ceb`; this includes the precision and full-width-under-diagram UI updates from the preceding demo commits.
+- Demo and production Supabase package catalog values were read-only verified. No database migration or financial record mutation was needed for this UI-only task. Production 2x6 remains locked; demo 2x6 remains unchanged and available in the demo environment.
