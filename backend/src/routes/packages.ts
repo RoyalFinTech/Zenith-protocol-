@@ -215,12 +215,12 @@ router.post('/purchases', async (req, res, next) => {
             where n.program_id=$1
               and n.status='available'
               and (
-                n.position=1
+                n.position in (1,2)
                 or exists (
                   select 1
                   from matrix_nodes parent
                   where parent.program_id=n.program_id
-                    and parent.position=floor(n.position/2)::int
+                    and parent.position=floor((n.position-1)/2)::int
                     and parent.status='active'
                 )
               )
@@ -502,6 +502,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
 
     if (packageInfo.tier === 'starter') {
       if (existingMembership) throw new HttpError(409, 'A position already exists for this program');
+      // Virtual YOU root: positions 1 and 2 are both level-one siblings; position n>=3 has parent floor((n-1)/2).
       if (purchase.referrer_user_id) {
         const sponsor = (await client.query<{node_id:string|null}>(`
           select node_id from matrix_memberships where user_id=$1 and program_id=$2 and status='active' limit 1
@@ -515,7 +516,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
               union all
               select c.id,c.position,c.level
               from matrix_nodes c
-              join subtree p on c.program_id=$1 and c.position in (p.position*2,p.position*2+1)
+              join subtree p on c.program_id=$1 and c.position in (p.position*2+1,p.position*2+2)
               where c.status in ('active','available')
             )
             select n.id,n.position,n.level
@@ -527,7 +528,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
                 select 1
                 from matrix_nodes parent
                 where parent.program_id=n.program_id
-                  and parent.position=floor(n.position/2)::int
+                  and parent.position=floor((n.position-1)/2)::int
                   and parent.status='active'
               )
             order by n.level,n.position
@@ -538,7 +539,7 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
             node=candidate;
             parentNodeId=(await client.query<{id:string}>(`
               select id from matrix_nodes
-              where program_id=$1 and position=floor($2::numeric/2)::int and status='active'
+              where program_id=$1 and position=floor(($2::numeric-1)/2)::int and status='active'
               limit 1
             `,[purchase.program_id,candidate.position])).rows[0]?.id ?? null;
             if (!parentNodeId) { node=undefined; }
@@ -552,11 +553,11 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
           where n.program_id=$1
             and n.status='available'
             and (
-              n.position=1
+              n.position in (1,2)
               or exists (
                 select 1 from matrix_nodes parent
                 where parent.program_id=n.program_id
-                  and parent.position=floor(n.position/2)::int
+                  and parent.position=floor((n.position-1)/2)::int
                   and parent.status='active'
               )
             )
@@ -565,9 +566,9 @@ router.post('/purchases/:purchaseId/confirm', async (req, res, next) => {
         `, [purchase.program_id])).rows[0];
       }
       if (!node) throw new HttpError(409, 'No available matrix position remains in this program');
-      if (!parentNodeId && node.position > 1) {
-        parentNodeId=(await client.query<{id:string}>(`select id from matrix_nodes where program_id=$1 and position=floor($2::numeric/2)::int and status='active' limit 1`,[purchase.program_id,node.position])).rows[0]?.id ?? null;
-        if (node.position > 1 && !parentNodeId) throw new HttpError(409, 'Matrix parent position is not active');
+      if (!parentNodeId && node.position > 2) {
+        parentNodeId=(await client.query<{id:string}>(`select id from matrix_nodes where program_id=$1 and position=floor(($2::numeric-1)/2)::int and status='active' limit 1`,[purchase.program_id,node.position])).rows[0]?.id ?? null;
+        if (node.position > 2 && !parentNodeId) throw new HttpError(409, 'Matrix parent position is not active');
       }
       await client.query(`update matrix_nodes set status='active',user_id=$1,referrer_user_id=$2,activated_at=now() where id=$3`, [req.auth!.userId,purchase.referrer_user_id,node.id]);
       membershipRow=(await client.query<{id:string}>(`
