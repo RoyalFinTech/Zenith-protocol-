@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'node:http';
 import { issueSession } from '../src/services/jwt.js';
+import { env } from '../src/config.js';
 import { completeTelegramLink } from '../src/services/telegram.js';
 import { adminLogin, hashAdminPassword } from '../src/services/admin-auth.js';
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync } from 'node:crypto';
@@ -58,6 +59,71 @@ describeProduction('production API against a real PostgreSQL test database', () 
     if (database) {
       await database.pool.query('delete from app_users where wallet_address=$1', [testAccount().address]);
       await database.pool.end();
+    }
+  });
+
+  it('opens a demo session from a one-time live-member handoff without a wallet signature', async () => {
+    const demoMemberWallet = privateKeyToAccount(`0x${'2'.repeat(64)}`);
+    const demoSponsorWallet = privateKeyToAccount(`0x${'3'.repeat(64)}`);
+    const oldDemoSponsorWallet = privateKeyToAccount(`0x${'4'.repeat(64)}`);
+    const redeemUrl = 'https://zenith-protocol-qvfe.onrender.com/api/auth/demo-launch/redeem';
+    const originalFetch = globalThis.fetch;
+    try {
+      const existingMember = (await database.pool.query<{id:string}>(`
+        insert into app_users(wallet_address,username,email,display_name,role,referral_code)
+        values($1,null,null,'Existing Demo Member','Member','EEEEEEEEEEEE') returning id
+      `,[demoMemberWallet.address])).rows[0]!;
+      const oldSponsor = (await database.pool.query<{id:string}>(`
+        insert into app_users(wallet_address,username,email,display_name,role,referral_code)
+        values($1,null,null,'Previous Demo Sponsor','Member','FFFFFFFFFFFF') returning id
+      `,[oldDemoSponsorWallet.address])).rows[0]!;
+      await database.pool.query(`
+        insert into member_referrals(referred_user_id,referrer_user_id,referral_code)
+        values($1,$2,'FFFFFFFFFFFF')
+      `,[existingMember.id,oldSponsor.id]);
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (url === redeemUrl) return new Response(JSON.stringify({member:{
+          walletAddress:demoMemberWallet.address,
+          displayName:'Demo Integration Member',
+          sponsor:{walletAddress:demoSponsorWallet.address,displayName:'Demo Sponsor',referralCode:'ABCD1234ABCD'}
+        }}),{status:200,headers:{'content-type':'application/json'}});
+        return originalFetch(input,init);
+      });
+      const response = await request('/api/auth/demo-launch',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({ticket:'d'.repeat(43)})
+      });
+      expect(response.status).toBe(200);
+      const body = await response.json() as {token:string;user:{walletAddress:string;role:string}};
+      expect(body.token).toBeTruthy();
+      expect(body.user).toMatchObject({walletAddress:demoMemberWallet.address,role:'Member'});
+      const authenticated = await request('/api/me',{headers:{Authorization:`Bearer ${body.token}`}});
+      expect(authenticated.status).toBe(200);
+      const member = (await database.pool.query<{id:string}>(`select id from app_users where lower(wallet_address)=lower($1)`,[demoMemberWallet.address])).rows[0]!;
+      const sponsor = (await database.pool.query<{id:string}>(`select id from app_users where lower(wallet_address)=lower($1)`,[demoSponsorWallet.address])).rows[0]!;
+      const attribution = await database.pool.query<{referrer_user_id:string;referral_code:string}>(`select referrer_user_id,referral_code from member_referrals where referred_user_id=$1`,[member.id]);
+      expect(attribution.rows[0]).toMatchObject({referrer_user_id:sponsor.id,referral_code:'ABCD1234ABCD'});
+      const sponsorPositions = await database.pool.query(`
+        select id from matrix_memberships where user_id=$1 and status='active'
+      `,[sponsor.id]);
+      expect(sponsorPositions.rowCount).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      await database.pool.query(`
+        update matrix_nodes set status='available',user_id=null,referrer_user_id=null,activated_at=null
+        where user_id in (select id from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3)))
+      `,[demoMemberWallet.address,demoSponsorWallet.address,oldDemoSponsorWallet.address]);
+      await database.pool.query(`
+        delete from member_referrals where referred_user_id in
+          (select id from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3)))
+          or referrer_user_id in
+          (select id from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3)))
+      `,[demoMemberWallet.address,demoSponsorWallet.address,oldDemoSponsorWallet.address]);
+      await database.pool.query(`
+        delete from app_users where lower(wallet_address) in (lower($1),lower($2),lower($3))
+      `,[demoMemberWallet.address,demoSponsorWallet.address,oldDemoSponsorWallet.address]);
     }
   });
 

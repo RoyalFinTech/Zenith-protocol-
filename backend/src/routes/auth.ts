@@ -12,6 +12,103 @@ import { sendWelcomeEmail } from '../services/email.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
+const PRODUCTION_DEMO_REDEEM_URL = 'https://zenith-protocol-qvfe.onrender.com/api/auth/demo-launch/redeem';
+
+router.post('/demo-launch', async (req,res,next) => {
+  const ticket = String(req.body?.ticket ?? '');
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(ticket)) return next(new HttpError(400,'A valid one-time demo launch ticket is required'));
+  let member:any;
+  try {
+    const response = await fetch(PRODUCTION_DEMO_REDEEM_URL,{
+      method:'POST',
+      headers:{'content-type':'application/json',accept:'application/json'},
+      body:JSON.stringify({ticket}),
+      signal:AbortSignal.timeout(20000)
+    });
+    const payload:any = await response.json().catch(()=>({}));
+    if (!response.ok) throw new HttpError(response.status===401?401:response.status===403?403:503,payload.error||'The live member session could not be verified');
+    member = payload.member;
+  } catch (error) {
+    if (error instanceof HttpError) return next(error);
+    return next(new HttpError(503,'The live platform could not verify this demo launch. Return to your live account and try again.'));
+  }
+  const walletAddress = String(member?.walletAddress ?? '');
+  if (!/^0x[a-fA-F0-9]{40}$/.test(walletAddress)) return next(new HttpError(502,'The live platform returned an invalid member identity'));
+  const displayName = String(member?.displayName ?? 'Zenit Member').trim().slice(0,80) || 'Zenit Member';
+  const sponsor = member?.sponsor && /^0x[a-fA-F0-9]{40}$/.test(String(member.sponsor.walletAddress ?? '')) &&
+    /^[A-F0-9]{12}$/.test(String(member.sponsor.referralCode ?? '').toUpperCase()) ? {
+      walletAddress:String(member.sponsor.walletAddress),
+      displayName:String(member.sponsor.displayName ?? 'Zenit Upline').trim().slice(0,80) || 'Zenit Upline',
+      referralCode:String(member.sponsor.referralCode).toUpperCase()
+    } : null;
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    await client.query('select pg_advisory_xact_lock(hashtextextended(lower($1),0))',[walletAddress]);
+    let user = (await client.query<{id:string;role:string;username:string|null;email:string|null;display_name:string;account_status:string}>(`
+      select id,role,username,email,display_name,account_status from app_users
+      where lower(wallet_address)=lower($1) limit 1 for update
+    `,[walletAddress])).rows[0];
+    if (!user) {
+      user = (await client.query<{id:string;role:string;username:string|null;email:string|null;display_name:string;account_status:string}>(`
+        insert into app_users(wallet_address,username,email,display_name,role,referral_code)
+        values($1,null,null,$2,'Member',$3)
+        returning id,role,username,email,display_name,account_status
+      `,[walletAddress,displayName,randomReferralCode()])).rows[0]!;
+    }
+    if (user.account_status !== 'active' || user.role !== 'Member') throw new HttpError(403,'This member is not eligible for a demo session');
+
+    if (sponsor && sponsor.walletAddress.toLowerCase() !== walletAddress.toLowerCase()) {
+      let sponsorUser = (await client.query<{id:string}>(`select id from app_users where lower(wallet_address)=lower($1) limit 1 for update`,[sponsor.walletAddress])).rows[0];
+      if (!sponsorUser) {
+        sponsorUser = (await client.query<{id:string}>(`
+          insert into app_users(wallet_address,username,email,display_name,role,referral_code)
+          values($1,null,null,$2,'Member',$3) returning id
+        `,[sponsor.walletAddress,sponsor.displayName,randomReferralCode()])).rows[0]!;
+      }
+      const existingReferral = (await client.query<{referrer_user_id:string}>(`
+        select referrer_user_id from member_referrals where referred_user_id=$1 for update
+      `,[user.id])).rows[0];
+      if (!existingReferral) {
+        await client.query(`
+          insert into member_referrals(referred_user_id,referrer_user_id,referral_code)
+          values($1,$2,$3) on conflict(referred_user_id) do nothing
+        `,[user.id,sponsorUser.id,sponsor.referralCode]);
+      } else if (existingReferral.referrer_user_id !== sponsorUser.id) {
+        // Repoint future demo activity to the live member's canonical sponsor.
+        // Historical package_purchases and ledger rows retain their own recipient snapshots.
+        await client.query(`
+          update member_referrals set referrer_user_id=$2,referral_code=$3 where referred_user_id=$1
+        `,[user.id,sponsorUser.id,sponsor.referralCode]);
+        await client.query(`
+          update matrix_memberships set referrer_user_id=$2,updated_at=now()
+          where user_id=$1 and status in ('active','completed')
+        `,[user.id,sponsorUser.id]);
+        await client.query(`
+          update matrix_nodes set referrer_user_id=$2
+          where user_id=$1 and status='active'
+        `,[user.id,sponsorUser.id]);
+      }
+
+      // Only the direct referral relationship is mirrored from production.
+      // Matrix placement and higher-level matrix recipients remain demo-local so
+      // a live upline is never silently replaced by an unrelated demo member.
+    }
+
+    const sessionId = uuid();
+    await client.query(`
+      insert into user_sessions(id,user_id,wallet_address,expires_at,ip_address,user_agent)
+      values($1,$2,$3,now()+make_interval(mins => $4),$5,$6)
+    `,[sessionId,user.id,walletAddress,env.sessionTtlMinutes,req.ip,req.get('user-agent')??null]);
+    await client.query('commit');
+    const token = await issueSession({userId:user.id,walletAddress,role:'Member',sessionId});
+    res.setHeader('Cache-Control','no-store');
+    res.json({token,user:{id:user.id,role:'Member',username:user.username,email:user.email,displayName:user.display_name,walletAddress}});
+  } catch (error) {
+    await client.query('rollback').catch(()=>{});
+    next(error);
+  } finally { client.release(); }
+});
 
 // WebAuthn is intentionally frozen. Wallet signature is the sole member sign-in factor; PIN is reserved for protected transactions.
 // Keep the routes and stored credentials intact so passkeys can be re-enabled deliberately later.
