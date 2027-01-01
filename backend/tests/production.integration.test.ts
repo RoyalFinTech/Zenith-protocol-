@@ -1300,6 +1300,14 @@ describeProduction('production API against a real PostgreSQL test database', () 
         [depositId]
       );
       expect(creditCount.rows[0]?.count).toBe(1);
+      await expect(database.pool.query(
+        'update demo_deposit_ledger_entries set amount=amount+1 where deposit_intent_id=$1',
+        [depositId]
+      )).rejects.toThrow(/append-only/);
+      await expect(database.pool.query(
+        'delete from demo_deposit_ledger_entries where deposit_intent_id=$1',
+        [depositId]
+      )).rejects.toThrow(/append-only/);
 
       await database.pool.query(`
         create or replace function public.ci_fail_demo_activation_audit() returns trigger
@@ -1371,7 +1379,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
             and package_id=(select package_id from package_purchases where id=$2))`, [userId,purchaseId]);
         await database.pool.query(`delete from matrix_memberships where user_id=$1
           and package_id=(select package_id from package_purchases where id=$2)`, [userId,purchaseId]);
-        await database.pool.query('delete from demo_deposit_ledger_entries where user_id=$1', [userId]);
+        await database.pool.query('alter table public.demo_deposit_ledger_entries disable trigger demo_deposit_ledger_entries_immutable');
+        try {
+          await database.pool.query('delete from demo_deposit_ledger_entries where user_id=$1', [userId]);
+        } finally {
+          await database.pool.query('alter table public.demo_deposit_ledger_entries enable trigger demo_deposit_ledger_entries_immutable');
+        }
         await database.pool.query('delete from ledger_transactions where reference in ($1,$2)', [`demo-deposit:${depositId}`,`package:${purchaseId}:payment`]);
         await database.pool.query('delete from package_purchases where id=$1', [purchaseId]);
       }
