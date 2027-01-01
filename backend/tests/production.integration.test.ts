@@ -1205,6 +1205,12 @@ describeProduction('production API against a real PostgreSQL test database', () 
     `, [Object.keys(expected)]);
 
     expect(result.rows).toHaveLength(6);
+    const availability = await database.pool.query<{active:boolean;packages_active:boolean}>(`
+      select p.active, bool_and(pp.active) as packages_active
+      from programs p join program_packages pp on pp.program_id=p.id
+      where p.code='2x6' group by p.id
+    `);
+    expect(availability.rows[0]).toEqual({active:false,packages_active:false});
     for (const row of result.rows) {
       const item = expected[row.code as keyof typeof expected];
       expect(item).toBeTruthy();
@@ -1221,12 +1227,10 @@ describeProduction('production API against a real PostgreSQL test database', () 
 
   it('expires only abandoned package activations and preserves submitted transaction attempts', async () => {
     const packageRows = (await database.pool.query<{id:string;code:string}>(
-      `select id,code from program_packages where code in ('2x4-starter','2x6-starter') order by code`
+      `select id,code from program_packages where code='2x4-starter' order by code`
     )).rows;
     const starter = packageRows.find(row => row.code === '2x4-starter');
-    const second = packageRows.find(row => row.code === '2x6-starter');
     expect(starter?.id).toBeTruthy();
-    expect(second?.id).toBeTruthy();
 
     const abandoned = await database.pool.query<{id:string}>(
       `insert into package_purchases(
@@ -1241,9 +1245,9 @@ describeProduction('production API against a real PostgreSQL test database', () 
       `insert into package_purchases(
          user_id,package_id,amount,asset,status,payment_tx_hash,
          package_tier,direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
-       ) values($1,$2,30,'USDT','pending',$3,'starter',20,70,10,'[]'::jsonb)
+       ) values($1,$2,10,'USDT','pending',$3,'starter',20,70,10,'[]'::jsonb)
        returning id`,
-      [userId,second!.id,submittedHash]
+      [userId,starter!.id,submittedHash]
     );
 
     try {
@@ -1388,6 +1392,36 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect((await profileAfter.json()).user.has_pin).toBe(true);
   });
 
+  it('blocks every production 2x6 activation path while preserving the future package definitions', async () => {
+    const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+    const catalog = await request('/api/packages/catalog', { headers: authorization });
+    expect(catalog.status).toBe(200);
+    const packages = (await catalog.json()).packages as Array<{code:string}>;
+    expect(packages.every(item => !item.code.startsWith('2x6-'))).toBe(true);
+
+    const matrix = await request('/api/dashboard/matrix/2x6', { headers: authorization });
+    expect(matrix.status).toBe(423);
+    expect(await matrix.json()).toMatchObject({code:'PROGRAM_COMING_SOON'});
+
+    const activation = await request('/api/packages/purchases', {
+      method:'POST', headers:authorization,
+      body:JSON.stringify({packageCode:'2x6-starter',fundingSource:'deposit_balance'})
+    });
+    expect(activation.status).toBe(409);
+    expect((await activation.json()).error).toMatch(/2×6 Matrix is coming soon/i);
+
+    const packageRow = await database.pool.query<{id:string}>(
+      `select id from program_packages where code='2x6-starter' limit 1`
+    );
+    expect(packageRow.rows[0]?.id).toBeTruthy();
+    await expect(database.pool.query(`
+      insert into package_purchases(
+        user_id,package_id,amount,asset,status,package_tier,
+        direct_percent,matrix_percent,admin_percent,matrix_distribution_rules
+      ) values($1,$2,30,'USDT','pending','starter',20,70,10,'[]'::jsonb)
+    `,[userId,packageRow.rows[0]!.id])).rejects.toThrow(/2x6 Matrix is coming soon/i);
+  });
+
   it('enforces authenticated ownership for wallet, matrix, transactions, and withdrawals', async () => {
     const authorization = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
     expect((await request('/api/wallets/bind', { method: 'POST', headers: authorization, body: JSON.stringify({ address: testAccount().address.toLowerCase() }) })).status).toBe(201);
@@ -1398,7 +1432,7 @@ describeProduction('production API against a real PostgreSQL test database', () 
     expect(catalog.status).toBe(200);
     const packages = (await catalog.json()).packages as Array<{code:string;price:string|null}>;
     expect(packages.find(x => x.code === '2x4-starter')?.price).toBe('10.00000000');
-    expect(packages.find(x => x.code === '2x6-starter')?.price).toBe('30.00000000');
+    expect(packages.some(x => x.code.startsWith('2x6-'))).toBe(false);
     expect((await request('/api/transactions/withdrawals', { method: 'POST', headers: authorization, body: JSON.stringify({ amount: '1.5', address: testAccount().address, pin: '4826' }) })).status).toBe(201);
     const summaryAfterWithdrawal=await request('/api/dashboard/summary',{headers:authorization});
     expect(summaryAfterWithdrawal.status).toBe(200);
