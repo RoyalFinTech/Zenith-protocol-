@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateWithdrawalAmounts, canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, normalizeMatrixDistributionRules, referralCodeForPackage } from '../src/utils/financial.js';
+import { calculateWithdrawalAmounts, canTransitionWithdrawal, comparePackageTiers, isUniqueConstraintViolation, isSameTreasuryWallet, normalizeMatrixDistributionRules, referralCodeForPackage } from '../src/utils/financial.js';
 import { HttpError, parseLimit } from '../src/utils/http.js';
 
 describe('package tier progression', () => {
@@ -14,6 +14,17 @@ describe('package tier progression', () => {
   it('treats unknown tiers as invalid progression', () => {
     expect(comparePackageTiers('unknown','growth')).toBe(2);
     expect(comparePackageTiers('elite','unknown')).toBe(-3);
+  });
+});
+
+describe('shared treasury wallet invariant', () => {
+  it('accepts only the same payment receiver and payout sender wallet', () => {
+    const receiver = '0x1234567890abcdef1234567890abcdef12345678';
+    expect(isSameTreasuryWallet(receiver, receiver)).toBe(true);
+    expect(isSameTreasuryWallet(receiver, receiver.toUpperCase())).toBe(true);
+    expect(isSameTreasuryWallet(receiver, '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd')).toBe(false);
+    expect(isSameTreasuryWallet(receiver, undefined)).toBe(false);
+    expect(isSameTreasuryWallet('', receiver)).toBe(false);
   });
 });
 
