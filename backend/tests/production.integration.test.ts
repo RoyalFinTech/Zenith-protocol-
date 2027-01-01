@@ -145,12 +145,13 @@ describeProduction('production API against a real PostgreSQL test database', () 
         blockNumber:100n,transactionHash:txHash,transactionIndex:0,blockHash,logIndex:4,removed:false
       }]
     } as unknown as TransactionReceipt;
+    const requiredConfirmations=Number(process.env.PAYMENT_CONFIRMATIONS??2);
     const fakeClient={
       getTransactionReceipt:async()=>receipt,
       getTransaction:async()=>({to:token,value:0n}),
-      getBlockNumber:async()=>101n,
+      getBlockNumber:async()=>100n+BigInt(requiredConfirmations-1),
       readContract:async({functionName}:{functionName:string})=>functionName==='decimals'?18:'USDT'
-    } as unknown as typeof import('viem').createPublicClient extends (...args:never[])=>infer T ? T : never;
+    };
     await database.pool.query(`
       insert into deposit_intents(
         id,user_id,amount,asset,chain_id,token_address,sender_wallet_address,receiver_address,status,tx_hash
@@ -163,11 +164,11 @@ describeProduction('production API against a real PostgreSQL test database', () 
         method:'POST',headers,body:JSON.stringify({txHash})
       });
       expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({status:'confirmed',depositId:intentId,amount:'10',asset:'USDT',confirmations:2});
+      expect(await response.json()).toMatchObject({status:'confirmed',depositId:intentId,amount:'10',asset:'USDT',confirmations:requiredConfirmations});
       const persisted=await database.pool.query<{status:string;confirmations:number;tx_hash:string|null}>(`
         select status,confirmations,tx_hash from deposit_intents where id=$1
       `,[intentId]);
-      expect(persisted.rows[0]).toMatchObject({status:'confirmed',confirmations:2,tx_hash:txHash});
+      expect(persisted.rows[0]).toMatchObject({status:'confirmed',confirmations:requiredConfirmations,tx_hash:txHash});
       const credits=await database.pool.query<{count:string;amount:string}>(`
         select count(*)::text as count,coalesce(sum(amount),0)::text as amount
         from deposit_ledger_entries where deposit_intent_id=$1 and entry_type='verified_deposit'
