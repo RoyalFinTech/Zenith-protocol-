@@ -2048,3 +2048,12 @@ The separate frontend dependency review in PR #91 remains a distinct outstanding
 - Payout transaction-hash submission now updates the payout intent and writes the corresponding admin audit event in the same PostgreSQL transaction. This prevents a persisted submitted hash from being returned as successful when its audit write failed.
 - Follow-up commit: `62c4bf552088885e7f648d0bd68ebe7fb412ee18`; backend and frontend CI were queued at the time of this checkpoint. Earlier integrated head `bdad5d98477b92bb068997681586844f4a54e62c` passed both CI jobs.
 - Demo port is tracked separately in draft PR #201; it only adds simulated gross/fee/net withdrawal accounting and does not add a real treasury sender or real deposit route.
+
+
+## 2027-01-01 financial integration continuation
+
+- Financial integration branch reconciled with all nine commits that were on `main` after merge base `06e5255f`. The reconciliation includes the sponsor-placement bind correction (the refactored settlement service uses the sponsor node as parameter $2), clear package/deposit/withdrawal notifications, admin notification-composer guidance, numeric matrix-position casts, and the dashboard Buy / Activate Package entry point while keeping the wallet security notice off the dashboard.
+- Merge commit: `59eb5d75d0da550673ce8f78a489058154f46077`; branch ancestry is now zero commits behind `main`.
+- Added pure unit coverage for exact incoming-transfer matching, ambiguity handling, and intent expiry; added unit coverage for atomic deposit hash claim/link/audit/rollback; added API integration coverage for malformed and unsubmitted deposit-confirmation hashes.
+- CI on `28aeb1f` passed backend and frontend, including backend lint/build, migrations on isolated CI PostgreSQL, unit tests, integration tests, frontend build and UI tests. A fresh CI run on merge commit `59eb5d7` is running; do not treat it as passed until both jobs finish.
+- Production and demo databases/services were not changed or deployed by this work. The scanner links a deposit hash but does not credit balances; the existing receipt-verification confirmation path remains responsible for crediting.
