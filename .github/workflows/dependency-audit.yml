@@ -56,7 +56,7 @@ jobs:
             out.push("Audit exit code: "+process.env.EXIT_CODE);
             out.push("| Severity | Count |","|---|---:|");
             for(const k of ["critical","high","moderate","low","info"]) out.push("| "+k+" | "+(m[k]||0)+" |");
-            const tracked=["viem","ws","vite","@reown/appkit","@reown/appkit-adapter-wagmi","@walletconnect/universal-provider","source-map-js","es-toolkit","semver","zod"];
+            const tracked=["viem","ws","vite","@reown/appkit","@reown/appkit-adapter-wagmi","@reown/appkit-wallet","@walletconnect/universal-provider","@base-org/account","@coinbase/cdp-sdk","source-map-js","es-toolkit","semver","zod"];
             out.push("### Resolved versions");
             for(const name of tracked) {
               const item=lock.packages?.["node_modules/"+name];
