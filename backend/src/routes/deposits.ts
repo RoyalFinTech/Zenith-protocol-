@@ -3,7 +3,7 @@ import { pool, query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError } from '../utils/http.js';
 import { env } from '../config.js';
-import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http } from 'viem';
+import { createPublicClient, decodeFunctionData, erc20Abi, getAddress, http, parseUnits } from 'viem';
 import { verifyDepositReceipt } from '../services/verify-deposit-receipt.js';
 import { bsc } from 'viem/chains';
 
